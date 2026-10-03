@@ -17,7 +17,7 @@ import lombok.*;
 public class Customer {
 
     @Id
-    private Integer id;
+    private Long id;
 
     @MapsId
     @OneToOne(fetch = FetchType.LAZY)
