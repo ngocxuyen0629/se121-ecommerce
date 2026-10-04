@@ -7,7 +7,7 @@ import java.util.List;
 import java.util.Optional;
 
 public interface AddressRepository extends JpaRepository<Address, Long> {
-    List<Address> findByCustomerId(Integer customerId);
+    List<Address> findByCustomerId(Long customerId);
 
-    Optional<Address> findByCustomerIdAndIsDefaultTrue(Integer customerId);
+    Optional<Address> findByCustomerIdAndIsDefaultTrue(Long customerId);
 }
