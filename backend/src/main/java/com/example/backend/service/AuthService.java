@@ -1,0 +1,130 @@
+package com.example.backend.service;
+
+import com.example.backend.dto.auth.LoginRequest;
+import com.example.backend.dto.auth.RefreshTokenRequest;
+import com.example.backend.dto.user.UserRegisterRequest;
+import com.example.backend.dto.auth.AuthResponse;
+import com.example.backend.entity.Customer;
+import com.example.backend.entity.RefreshToken;
+import com.example.backend.entity.User;
+import com.example.backend.entity.Vendor;
+import com.example.backend.enums.AuthProvider;
+import com.example.backend.enums.Role;
+import com.example.backend.enums.UserStatus;
+import com.example.backend.repository.UserRepository;
+import com.example.backend.security.JwtUtils;
+import com.example.backend.service.AuthService;
+import lombok.RequiredArgsConstructor;
+
+import org.springframework.security.authentication.BadCredentialsException;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+@Service
+@RequiredArgsConstructor
+public class AuthService {
+
+    private final UserRepository userRepository;
+    private final PasswordEncoder passwordEncoder;
+    private final JwtUtils jwtUtils;
+    private final RefreshTokenService refreshTokenService;
+
+    @Transactional
+    public AuthResponse register(UserRegisterRequest request) {
+        if (userRepository.existsByEmail(request.getEmail())) {
+            throw new IllegalArgumentException("Email này đã được sử dụng!");
+        }
+
+        Role role = request.getRole() != null ? request.getRole() : Role.CUSTOMER;
+
+        // 1. Tạo User với mật khẩu đã mã hóa BCrypt
+        User user = User.builder()
+                .email(request.getEmail())
+                .password(passwordEncoder.encode(request.getPassword()))
+                .phoneNumber(request.getPhoneNumber())
+                .authProvider(AuthProvider.LOCAL)
+                .status(UserStatus.ACTIVE)
+                .role(role)
+                .build();
+
+        // 2. Tạo profile Customer hoặc Vendor tương ứng
+        if (role == Role.CUSTOMER) {
+            Customer customer = Customer.builder()
+                    .user(user)
+                    .name(request.getFullName())
+                    .build();
+            user.setCustomer(customer);
+        } else if (role == Role.VENDOR) {
+            Vendor vendor = Vendor.builder()
+                    .user(user)
+                    .name(request.getFullName())
+                    .build();
+            user.setVendor(vendor);
+        }
+
+        User savedUser = userRepository.save(user);
+
+        // 3. Tạo Token và trả về thông tin đăng nhập thành công
+        String accessToken = jwtUtils.generateToken(user);
+        RefreshToken refreshToken = refreshTokenService.createRefreshToken(user.getId());
+        return AuthResponse.builder()
+                .accessToken(accessToken)
+                .refreshToken(refreshToken.getToken())
+                .userId(savedUser.getId())
+                .email(user.getEmail())
+                .fullName(request.getFullName())
+                .role(user.getRole())
+                .build();
+    }
+
+    public AuthResponse login(LoginRequest request) {
+        User user = userRepository.findByEmail(request.getEmail())
+                .orElseThrow(() -> new BadCredentialsException("Tài khoản hoặc mật khẩu không chính xác"));
+
+        // Kiểm tra mật khẩu mã hóa
+        if (!passwordEncoder.matches(request.getPassword(), user.getPassword())) {
+            throw new IllegalArgumentException("Tài khoản hoặc mật khẩu không chính xác");
+        }
+
+        if (user.getStatus() != UserStatus.ACTIVE) {
+            throw new IllegalStateException("Tài khoản của bạn đã bị khóa hoặc chưa được kích hoạt");
+        }
+
+        String fullName = "";
+        if (user.getCustomer() != null) {
+            fullName = user.getCustomer().getName();
+        } else if (user.getVendor() != null) {
+            fullName = user.getVendor().getName();
+        }
+
+        String accessToken = jwtUtils.generateToken(user);
+        RefreshToken refreshToken = refreshTokenService.createRefreshToken(user.getId());
+        return AuthResponse.builder()
+                .accessToken(accessToken)
+                .refreshToken(refreshToken.getToken())
+                .userId(user.getId())
+                .email(user.getEmail())
+                .fullName(fullName)
+                .role(user.getRole())
+                .build();
+    }
+
+    public AuthResponse refreshToken(RefreshTokenRequest request) {
+        return refreshTokenService.findByToken(request.getRefreshToken())
+                .map(refreshTokenService::verifyExpiration)
+                .map(RefreshToken::getUser)
+                .map(user -> {
+                    String newAccessToken = jwtUtils.generateToken(user);
+                    return AuthResponse.builder()
+                            .accessToken(newAccessToken)
+                            .refreshToken(request.getRefreshToken())
+                            .userId(user.getId())
+                            .email(user.getEmail())
+                            .role(user.getRole())
+                            .build();
+                })
+                .orElseThrow(() -> new IllegalArgumentException("Refresh token không tồn tại trong hệ thống!"));
+    }
+
+}
