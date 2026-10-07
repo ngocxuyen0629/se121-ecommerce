@@ -1,6 +1,7 @@
 import { useState, type FC } from 'react';
 import { AuthNavbar } from '../components/layout/AuthNavbar';
 import { AuthFooter } from '../components/layout/AuthFooter';
+import { authService } from '../services/authService';
 import { LeftHeroBanner } from '../components/auth/LeftHeroBanner';
 import { LoginForm } from '../components/auth/LoginForm';
 import { RegisterForm } from '../components/auth/RegisterForm';
@@ -19,9 +20,33 @@ export const LoginPage: FC = () => {
     }, 3500);
   };
 
-  const handleLoginSubmit = (data: LoginFormData) => {
-    showToast(`Đăng nhập thành công với tài khoản: ${data.identifier}!`);
+
+
+  const handleLoginSubmit = async (data: LoginFormData) => {
+    try {
+      const res = await authService.login({
+        email: data.identifier, // BE hiện tại nhận email
+        password: data.password,
+      });
+      // 1. Lưu token vào localStorage / sessionStorage
+      if (data.rememberMe) {
+        localStorage.setItem('accessToken', res.data.accessToken);
+        localStorage.setItem('user', JSON.stringify(res.data));
+      } else {
+        sessionStorage.setItem('accessToken', res.data.accessToken);
+      }
+      showToast(`Chào mừng ${res.data.fullName || res.data.email} trở lại!`, 'success');
+      // 2. Chuyển hướng sang trang chủ sau 1s
+      setTimeout(() => {
+        window.location.href = '/';
+      }, 1000);
+    } catch (error: any) {
+      showToast(error.message || 'Đăng nhập thất bại. Vui lòng kiểm tra lại!', 'info');
+    }
   };
+
+
+
 
   const handleRegisterSubmit = (data: RegisterFormData) => {
     showToast(`Chúc mừng ${data.fullName}! Đăng ký thành công, voucher 50.000đ đã được thêm vào ví.`);
