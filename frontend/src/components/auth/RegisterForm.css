@@ -1,0 +1,28 @@
+.register-form-container {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+
+.register-bonus-banner {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  background: linear-gradient(135deg, #fef3c7 0%, #fef9c3 100%);
+  border: 1px solid #fde68a;
+  border-radius: 12px;
+  padding: 10px 14px;
+  margin-bottom: 20px;
+  font-size: 13px;
+  color: #92400e;
+}
+
+.register-bonus-banner__icon {
+  color: #d97706;
+  flex-shrink: 0;
+}
+
+.register-bonus-banner strong {
+  font-weight: 700;
+  color: #b45309;
+}
