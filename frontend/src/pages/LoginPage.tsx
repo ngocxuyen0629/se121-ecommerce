@@ -9,8 +9,13 @@ import type { AuthTab, LoginFormData, RegisterFormData } from '../types/auth';
 import { CheckCircle2, AlertCircle } from 'lucide-react';
 import './LoginPage.css';
 
-export const LoginPage: FC = () => {
-  const [activeTab, setActiveTab] = useState<AuthTab>('login');
+interface LoginPageProps {
+  initialTab?: AuthTab;
+  onNavigateHome?: () => void;
+}
+
+export const LoginPage: FC<LoginPageProps> = ({ initialTab = 'login', onNavigateHome }) => {
+  const [activeTab, setActiveTab] = useState<AuthTab>(initialTab);
   const [toast, setToast] = useState<{ type: 'success' | 'info'; message: string } | null>(null);
 
   const showToast = (message: string, type: 'success' | 'info' = 'success') => {
@@ -19,8 +24,6 @@ export const LoginPage: FC = () => {
       setToast(null);
     }, 3500);
   };
-
-
 
   const handleLoginSubmit = async (data: LoginFormData) => {
     try {
@@ -34,11 +37,16 @@ export const LoginPage: FC = () => {
         localStorage.setItem('user', JSON.stringify(res.data));
       } else {
         sessionStorage.setItem('accessToken', res.data.accessToken);
+        sessionStorage.setItem('user', JSON.stringify(res.data));
       }
       showToast(`Chào mừng ${res.data.fullName || res.data.email} trở lại!`, 'success');
       // 2. Chuyển hướng sang trang chủ sau 1s
       setTimeout(() => {
-        window.location.href = '/';
+        if (onNavigateHome) {
+          onNavigateHome();
+        } else {
+          window.location.href = '/';
+        }
       }, 1000);
     } catch (error: any) {
       showToast(error.message || 'Đăng nhập thất bại. Vui lòng kiểm tra lại!', 'info');
@@ -77,7 +85,7 @@ export const LoginPage: FC = () => {
   return (
     <div className="auth-page">
       {/* Top Navbar */}
-      <AuthNavbar onBackToHome={() => showToast('Chuyển hướng về trang chủ...', 'info')} />
+      <AuthNavbar onBackToHome={onNavigateHome ? onNavigateHome : () => showToast('Chuyển hướng về trang chủ...', 'info')} />
 
       {/* Main Center Content */}
       <main className="auth-page__main">
