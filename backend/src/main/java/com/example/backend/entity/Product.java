@@ -1,6 +1,5 @@
 package com.example.backend.entity;
 
-import com.example.backend.enums.Certification;
 import com.example.backend.enums.ProductStatus;
 import com.example.backend.enums.ProductUnit;
 import com.example.backend.enums.Season;
@@ -10,12 +9,9 @@ import org.hibernate.annotations.CreationTimestamp;
 import org.hibernate.annotations.UpdateTimestamp;
 
 import java.math.BigDecimal;
-import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
-import java.util.HashSet;
 import java.util.List;
-import java.util.Set;
 
 @Entity
 @Table(name = "products")
@@ -62,34 +58,30 @@ public class Product {
     @Column(name = "season")
     private Season season;
 
-    @ElementCollection(fetch = FetchType.LAZY)
-    @CollectionTable(name = "product_certifications", joinColumns = @JoinColumn(name = "product_id"))
-    @Enumerated(EnumType.STRING)
-    @Column(name = "certification")
-    @Builder.Default
-    private Set<Certification> certifications = new HashSet<>();
-
+    // Quy trình canh tác tóm tắt của sản phẩm (chi tiết lịch sử ghi ở farming_logs)
     @Column(name = "cultivation_process", columnDefinition = "TEXT")
     private String cultivationProcess;
 
-    @Column(name = "harvest_date")
-    private LocalDate harvestDate;
-
-    @Column(name = "expiry_date")
-    private LocalDate expiryDate;
-
+    // Ghi chú độ tươi / hướng dẫn bảo quản cho người tiêu dùng
     @Column(name = "freshness_note")
     private String freshnessNote;
 
-    @ElementCollection(fetch = FetchType.LAZY)
-    @CollectionTable(name = "product_images", joinColumns = @JoinColumn(name = "product_id"))
-    @OrderColumn(name = "position")
-    @Column(name = "image_url")
+    // Quản lý hình ảnh và video tách sang bảng product_media
+    @OneToMany(mappedBy = "product", cascade = CascadeType.ALL, orphanRemoval = true)
+    @OrderBy("displayOrder ASC")
     @Builder.Default
-    private List<String> imageUrls = new ArrayList<>();
+    private List<ProductMedia> mediaList = new ArrayList<>();
 
-    @Column(name = "video_url")
-    private String videoUrl;
+    // Quản lý các lô hàng, ngày thu hoạch, hạn dùng tách sang product_batches
+    @OneToMany(mappedBy = "product", cascade = CascadeType.ALL, orphanRemoval = true)
+    @OrderBy("productionDate DESC")
+    @Builder.Default
+    private List<ProductBatch> batches = new ArrayList<>();
+
+    // Liên kết chứng nhận của nhà vườn cấp cho sản phẩm qua product_certifications
+    @OneToMany(mappedBy = "product", cascade = CascadeType.ALL, orphanRemoval = true)
+    @Builder.Default
+    private List<ProductCertification> productCertifications = new ArrayList<>();
 
     @Enumerated(EnumType.STRING)
     @Column(name = "status", nullable = false)
@@ -108,4 +100,48 @@ public class Product {
     @UpdateTimestamp
     @Column(name = "updated_at")
     private LocalDateTime updatedAt;
+
+    // ===== Helper Methods =====
+
+    public void addMedia(ProductMedia media) {
+        mediaList.add(media);
+        media.setProduct(this);
+    }
+
+    public void removeMedia(ProductMedia media) {
+        mediaList.remove(media);
+        media.setProduct(null);
+    }
+
+    public void addBatch(ProductBatch batch) {
+        batches.add(batch);
+        batch.setProduct(this);
+    }
+
+    public void removeBatch(ProductBatch batch) {
+        batches.remove(batch);
+        batch.setProduct(null);
+    }
+
+    public void addCertification(ProductCertification certification) {
+        productCertifications.add(certification);
+        certification.setProduct(this);
+    }
+
+    public void removeCertification(ProductCertification certification) {
+        productCertifications.remove(certification);
+        certification.setProduct(null);
+    }
+
+    @Transient
+    public String getPrimaryImageUrl() {
+        if (mediaList == null || mediaList.isEmpty()) {
+            return null;
+        }
+        return mediaList.stream()
+                .filter(m -> Boolean.TRUE.equals(m.getIsPrimary()))
+                .findFirst()
+                .map(ProductMedia::getUrl)
+                .orElse(mediaList.get(0).getUrl());
+    }
 }
