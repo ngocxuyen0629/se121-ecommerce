@@ -48,11 +48,22 @@ export const LoginPage: FC = () => {
 
 
 
-  const handleRegisterSubmit = (data: RegisterFormData) => {
-    showToast(`Chúc mừng ${data.fullName}! Đăng ký thành công, voucher 50.000đ đã được thêm vào ví.`);
-    setTimeout(() => {
-      setActiveTab('login');
-    }, 1500);
+  const handleRegisterSubmit = async (data: RegisterFormData) => {
+    try {
+      const res = await authService.register({
+        fullName: data.fullName,
+        email: data.identifier, // BE nhận email
+        password: data.password,
+        role: 'CUSTOMER',
+      });
+
+      showToast(`Chúc mừng ${res.data.fullName || data.fullName}! Đăng ký thành công. Đang chuyển sang đăng nhập...`, 'success');
+      setTimeout(() => {
+        setActiveTab('login');
+      }, 1500);
+    } catch (error: any) {
+      showToast(error.message || 'Đăng ký thất bại. Vui lòng kiểm tra lại!', 'info');
+    }
   };
 
   const handleGoogleLogin = () => {

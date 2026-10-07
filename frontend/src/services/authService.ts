@@ -9,7 +9,8 @@ export interface RegisterPayload {
   email: string;
   password: string;
   fullName: string;
-  phone?: string;
+  phoneNumber?: string;
+  role?: 'CUSTOMER' | 'VENDOR';
 }
 
 export interface BackendAuthResponse {
