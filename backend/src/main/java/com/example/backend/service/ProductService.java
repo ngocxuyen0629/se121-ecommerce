@@ -4,9 +4,9 @@ import com.example.backend.dto.PageResponse;
 import com.example.backend.dto.product.ProductFilter;
 import com.example.backend.dto.product.ProductRequest;
 import com.example.backend.dto.product.ProductResponse;
-import com.example.backend.entity.Category;
-import com.example.backend.entity.Product;
-import com.example.backend.entity.Vendor;
+import com.example.backend.entity.*;
+import com.example.backend.enums.BatchStatus;
+import com.example.backend.enums.MediaType;
 import com.example.backend.enums.ProductStatus;
 import com.example.backend.exception.ResourceNotFoundException;
 import com.example.backend.mapper.ProductMapper;
@@ -24,7 +24,6 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.ArrayList;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 
@@ -124,17 +123,47 @@ public class ProductService {
         product.setUnit(request.getUnit());
         product.setRegion(request.getRegion());
         product.setSeason(request.getSeason());
-        product.setCertifications(request.getCertifications() != null
-                ? new HashSet<>(request.getCertifications())
-                : new HashSet<>());
         product.setCultivationProcess(request.getCultivationProcess());
-        product.setHarvestDate(request.getHarvestDate());
-        product.setExpiryDate(request.getExpiryDate());
         product.setFreshnessNote(request.getFreshnessNote());
-        product.setImageUrls(request.getImageUrls() != null
-                ? new ArrayList<>(request.getImageUrls())
-                : new ArrayList<>());
-        product.setVideoUrl(request.getVideoUrl());
+
+        // Xử lý media (hình ảnh / video)
+        if (request.getImageUrls() != null) {
+            product.getMediaList().clear();
+            int order = 0;
+            for (String url : request.getImageUrls()) {
+                product.addMedia(ProductMedia.builder()
+                        .url(url)
+                        .mediaType(MediaType.IMAGE)
+                        .isPrimary(order == 0)
+                        .displayOrder(order++)
+                        .build());
+            }
+            if (request.getVideoUrl() != null && !request.getVideoUrl().isBlank()) {
+                product.addMedia(ProductMedia.builder()
+                        .url(request.getVideoUrl())
+                        .mediaType(MediaType.VIDEO)
+                        .isPrimary(false)
+                        .displayOrder(order++)
+                        .build());
+            }
+        }
+
+        // Xử lý lô hàng mặc định khi có thông tin ngày thu hoạch / hạn sử dụng
+        if (request.getHarvestDate() != null || request.getExpiryDate() != null) {
+            ProductBatch batch;
+            if (product.getBatches() == null || product.getBatches().isEmpty()) {
+                batch = ProductBatch.builder()
+                        .batchCode("BATCH-" + System.currentTimeMillis())
+                        .status(BatchStatus.IN_STOCK)
+                        .build();
+                product.addBatch(batch);
+            } else {
+                batch = product.getBatches().get(0);
+            }
+            batch.setHarvestDate(request.getHarvestDate());
+            batch.setExpiryDate(request.getExpiryDate());
+        }
+
         if (request.getStatus() != null) {
             product.setStatus(request.getStatus());
         }
@@ -188,7 +217,15 @@ public class ProductService {
                 p.add(cb.equal(root.get("season"), f.getSeason()));
             }
             if (f.getCertification() != null) {
-                p.add(cb.isMember(f.getCertification(), root.get("certifications")));
+                if (query != null) {
+                    query.distinct(true);
+                }
+                p.add(cb.equal(
+                        root.join("productCertifications")
+                                .join("vendorCertification")
+                                .get("certificationType"),
+                        f.getCertification()
+                ));
             }
             if (f.getStatus() != null) {
                 p.add(cb.equal(root.get("status"), f.getStatus()));
