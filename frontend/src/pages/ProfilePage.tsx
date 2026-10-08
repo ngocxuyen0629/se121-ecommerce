@@ -1,0 +1,208 @@
+import { useState, useEffect, type FC } from 'react';
+import { CheckCircle2 } from 'lucide-react';
+import { mockUserProfile, mockNavItems } from '../data/mockProfileData';
+import { ProfileNavbar } from '../components/profile/ProfileNavbar';
+import { ProfileBreadcrumb } from '../components/profile/ProfileBreadcrumb';
+import { ProfileSidebar } from '../components/profile/ProfileSidebar';
+import { PersonalInfoSection } from '../components/profile/PersonalInfoSection';
+import { OrderManagementSection } from '../components/profile/OrderManagementSection';
+import { AddressBookSection } from '../components/profile/subviews/AddressBookSection';
+import { VoucherPointsSection } from '../components/profile/vouchers/VoucherPointsSection';
+import { PlaceholderSection } from '../components/profile/subviews/PlaceholderSection';
+import { ProfileFooter } from '../components/profile/ProfileFooter';
+import './ProfilePage.css';
+
+interface ProfilePageProps {
+  onNavigateHome: () => void;
+  onNavigateAuth: () => void;
+  initialTab?: string;
+  onTabChange?: (tabId: string) => void;
+}
+
+const getTabFromUrl = (fallback: string = 'personal_info'): string => {
+  const params = new URLSearchParams(window.location.search);
+  const tab = params.get('tab');
+  if (tab) return tab;
+  const path = window.location.pathname.toLowerCase();
+  if (path.startsWith('/profile/')) {
+    const sub = path.replace('/profile/', '').replace('/', '');
+    if (sub) return sub === 'personal-info' ? 'personal_info' : sub;
+  }
+  return fallback;
+};
+
+export const ProfilePage: FC<ProfilePageProps> = ({
+  onNavigateHome,
+  onNavigateAuth,
+  initialTab,
+  onTabChange,
+}) => {
+  const [user] = useState(mockUserProfile);
+  // Read active tab from URL or fallback to initialTab / personal_info
+  const [activeNavId, setActiveNavId] = useState<string>(() =>
+    getTabFromUrl(initialTab || 'personal_info')
+  );
+  const [cartCount, setCartCount] = useState(3);
+  const [toastMessage, setToastMessage] = useState<string | null>(null);
+
+  // Switch tab and immediately sync browser URL
+  const handleSelectTab = (id: string, replace = false) => {
+    setActiveNavId(id);
+    const newUrl = `/profile?tab=${id}`;
+    if (replace) {
+      window.history.replaceState({ page: 'profile', tab: id }, '', newUrl);
+    } else {
+      const currentTab = new URLSearchParams(window.location.search).get('tab');
+      if (currentTab !== id || !window.location.pathname.startsWith('/profile')) {
+        window.history.pushState({ page: 'profile', tab: id }, '', newUrl);
+      }
+    }
+    if (onTabChange) onTabChange(id);
+  };
+
+  // Sync with browser back/forward buttons (popstate)
+  useEffect(() => {
+    const handlePopState = () => {
+      const tab = getTabFromUrl(initialTab || 'personal_info');
+      setActiveNavId(tab);
+      if (onTabChange) onTabChange(tab);
+    };
+    window.addEventListener('popstate', handlePopState);
+    return () => window.removeEventListener('popstate', handlePopState);
+  }, [initialTab, onTabChange]);
+
+  // Ensure current URL reflects the active tab
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    if (!params.get('tab')) {
+      window.history.replaceState(
+        { page: 'profile', tab: activeNavId },
+        '',
+        `/profile?tab=${activeNavId}`
+      );
+    }
+  }, [activeNavId]);
+
+  const showToast = (msg: string) => {
+    setToastMessage(msg);
+    setTimeout(() => {
+      setToastMessage(null);
+    }, 3200);
+  };
+
+  const handleLogout = () => {
+    showToast('Đang đăng xuất khỏi tài khoản...');
+    setTimeout(() => {
+      onNavigateAuth();
+    }, 800);
+  };
+
+  const handleAddToCartCount = (count: number) => {
+    setCartCount((prev) => prev + count);
+  };
+
+  // Breadcrumb dynamic labels corresponding to each active tab
+  const tabBreadcrumbLabels: Record<string, string> = {
+    personal_info: 'Thông tin cá nhân',
+    orders: 'Đơn hàng',
+    addresses: 'Địa chỉ',
+    vouchers: 'Ví voucher & Điểm thưởng',
+    farms: 'Yêu thích',
+    traceability: 'Nhật ký truy xuất đã lưu',
+  };
+
+  const currentTabLabel = tabBreadcrumbLabels[activeNavId] || 'Thông tin tài khoản';
+
+  const renderActiveSection = () => {
+    switch (activeNavId) {
+      case 'personal_info':
+        return (
+          <PersonalInfoSection
+            user={user}
+            onShowToast={showToast}
+          />
+        );
+      case 'orders':
+        return (
+          <OrderManagementSection
+            onShowToast={showToast}
+            onAddToCartCount={handleAddToCartCount}
+          />
+        );
+      case 'addresses':
+        return (
+          <AddressBookSection
+            initialAddresses={user.addresses}
+            onShowToast={showToast}
+          />
+        );
+      case 'vouchers':
+        return (
+          <VoucherPointsSection
+            user={user}
+            onShowToast={showToast}
+          />
+        );
+      default:
+        return (
+          <PlaceholderSection
+            sectionId={activeNavId}
+            user={user}
+            onBackToOrders={() => handleSelectTab('orders')}
+            onShowToast={showToast}
+          />
+        );
+    }
+  };
+
+  return (
+    <div className="profile-page">
+      {/* Toast Alert */}
+      {toastMessage && (
+        <div className="profile-toast" role="alert">
+          <CheckCircle2 size={18} className="profile-toast__icon" />
+          <span>{toastMessage}</span>
+        </div>
+      )}
+
+      {/* 1. Top Navbar */}
+      <ProfileNavbar
+        user={user}
+        cartCount={cartCount}
+        onNavigateHome={onNavigateHome}
+        onNavigateAuth={onNavigateAuth}
+        onLogout={handleLogout}
+        onSelectTab={(id) => handleSelectTab(id)}
+      />
+
+      {/* 2. Dynamic Breadcrumb that updates whenever activeNavId changes */}
+      <ProfileBreadcrumb
+        currentTabLabel={currentTabLabel}
+        onNavigateHome={onNavigateHome}
+        onNavigateAccountRoot={() => handleSelectTab('personal_info')}
+      />
+
+      {/* 3. Main Content: Sidebar + Dynamic Section */}
+      <main className="profile-page__main">
+        <div className="profile-page__container">
+          {/* Left Sidebar */}
+          <ProfileSidebar
+            user={user}
+            navItems={mockNavItems}
+            activeNavId={activeNavId}
+            onSelectNav={(id) => handleSelectTab(id)}
+            onLogout={handleLogout}
+          />
+
+          {/* Right Section Content */}
+          {renderActiveSection()}
+        </div>
+      </main>
+
+      {/* 4. Footer */}
+      <ProfileFooter />
+    </div>
+  );
+};
+
+export default ProfilePage;

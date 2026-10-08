@@ -17,6 +17,7 @@ import './HomeHeader.css';
 interface HomeHeaderProps {
   onNavigateAuth: (tab: 'login' | 'register') => void;
   onNavigateHome: () => void;
+  onNavigateProfile?: () => void;
   currentUser?: { fullName?: string; email?: string } | null;
   onLogout?: () => void;
   cartCount?: number;
@@ -25,6 +26,7 @@ interface HomeHeaderProps {
 export const HomeHeader: FC<HomeHeaderProps> = ({
   onNavigateAuth,
   onNavigateHome,
+  onNavigateProfile,
   currentUser,
   onLogout,
   cartCount = 2,
@@ -163,11 +165,25 @@ export const HomeHeader: FC<HomeHeaderProps> = ({
                         <p className="home-header__dropdown-email">{currentUser.email}</p>
                       </div>
                       <div className="home-header__dropdown-divider" />
-                      <button type="button" className="home-header__dropdown-item">
+                      <button
+                        type="button"
+                        className="home-header__dropdown-item"
+                        onClick={() => {
+                          setShowUserDropdown(false);
+                          if (onNavigateProfile) onNavigateProfile();
+                        }}
+                      >
                         <UserIcon size={16} />
                         <span>Tài khoản của tôi</span>
                       </button>
-                      <button type="button" className="home-header__dropdown-item">
+                      <button
+                        type="button"
+                        className="home-header__dropdown-item"
+                        onClick={() => {
+                          setShowUserDropdown(false);
+                          if (onNavigateProfile) onNavigateProfile();
+                        }}
+                      >
                         <Package size={16} />
                         <span>Đơn mua của tôi</span>
                       </button>
