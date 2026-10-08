@@ -50,6 +50,13 @@ export const AddressBookSection: FC<AddressBookSectionProps> = ({
   );
   const isAuthenticated = Boolean(authToken);
 
+  // Đồng bộ ban đầu nếu initialAddresses có dữ liệu
+  useEffect(() => {
+    if (initialAddresses && initialAddresses.length > 0 && addresses.length === 0) {
+      setAddresses(initialAddresses);
+    }
+  }, [initialAddresses]);
+
   // Fetch addresses from BE
   const fetchAddresses = useCallback(async (showRefreshIndicator = false) => {
     const currentToken = localStorage.getItem('accessToken') || sessionStorage.getItem('accessToken');
@@ -71,10 +78,10 @@ export const AddressBookSection: FC<AddressBookSectionProps> = ({
       const data = await addressService.getMyAddresses();
       setAddresses(data || []);
     } catch (err: any) {
-      console.error('Lỗi khi tải địa chỉ từ Backend:', err);
+      console.error('Lỗi khi tải địa chỉ:', err);
       const updatedToken = localStorage.getItem('accessToken') || sessionStorage.getItem('accessToken');
       setAuthToken(updatedToken);
-      setError(err.message || 'Không thể kết nối đến máy chủ. Vui lòng kiểm tra lại Backend.');
+      setError(err.message || 'Không thể kết nối đến máy chủ. Vui lòng thử lại sau.');
     } finally {
       setIsLoading(false);
       setIsRefreshing(false);
@@ -115,7 +122,7 @@ export const AddressBookSection: FC<AddressBookSectionProps> = ({
     setFormError(null);
   };
 
-  // Set default address via BE PATCH /api/v1/addresses/{id}/default
+  // Set default address
   const handleSetDefault = async (id: number) => {
     try {
       await addressService.setDefaultAddress(id);
@@ -125,28 +132,27 @@ export const AddressBookSection: FC<AddressBookSectionProps> = ({
           isDefault: a.id === id,
         }))
       );
-      onShowToast('Đã đặt làm địa chỉ giao hàng mặc định trên hệ thống!');
+      onShowToast('Đã đặt làm địa chỉ giao hàng mặc định!');
     } catch (err: any) {
       console.error('Lỗi thiết lập địa chỉ mặc định:', err);
       onShowToast(err.message || 'Không thể đặt địa chỉ mặc định.');
     }
   };
 
-  // Delete address via BE DELETE /api/v1/addresses/{id}
+  // Delete address
   const handleDelete = async (id: number) => {
     if (addresses.length <= 1) {
       onShowToast('Bạn cần giữ lại ít nhất 1 địa chỉ nhận hàng!');
       return;
     }
 
-    if (!window.confirm('Bạn có chắc chắn muốn xóa địa chỉ này khỏi cơ sở dữ liệu?')) {
+    if (!window.confirm('Bạn có chắc chắn muốn xóa địa chỉ này?')) {
       return;
     }
 
     try {
       await addressService.deleteAddress(id);
-      onShowToast('Đã xóa địa chỉ thành công khỏi hệ thống!');
-      // Refresh list to update any auto-reassigned default address
+      onShowToast('Đã xóa địa chỉ thành công!');
       await fetchAddresses(false);
     } catch (err: any) {
       console.error('Lỗi khi xóa địa chỉ:', err);
@@ -168,10 +174,10 @@ export const AddressBookSection: FC<AddressBookSectionProps> = ({
       return;
     }
 
-    // Phone validation matching backend regex ^(0|\+84)[3|5|7|8|9][0-9]{8}$
+    // Phone validation VN (10 số)
     const phoneRegex = /^(0|\+84)[3|5|7|8|9][0-9]{8}$/;
     if (!phoneRegex.test(cleanPhone)) {
-      setFormError('Số điện thoại không đúng định dạng VN (VD: 0988123456 hoặc +84988123456)');
+      setFormError('Số điện thoại không đúng định dạng (VD: 0988123456 hoặc +84988123456)');
       return;
     }
 
@@ -184,7 +190,7 @@ export const AddressBookSection: FC<AddressBookSectionProps> = ({
 
     try {
       if (editingAddress) {
-        // Cập nhật địa chỉ PUT /api/v1/addresses/{id}
+        // Cập nhật địa chỉ
         const updated = await addressService.updateAddress(editingAddress.id, {
           receiverName: trimmedName,
           receiverPhone: cleanPhone,
@@ -201,7 +207,7 @@ export const AddressBookSection: FC<AddressBookSectionProps> = ({
           })
         );
       } else {
-        // Thêm mới địa chỉ POST /api/v1/addresses
+        // Thêm mới địa chỉ
         const created = await addressService.createAddress({
           receiverName: trimmedName,
           receiverPhone: cleanPhone,
@@ -220,13 +226,13 @@ export const AddressBookSection: FC<AddressBookSectionProps> = ({
       handleCloseModal();
     } catch (err: any) {
       console.error('Lỗi khi lưu địa chỉ:', err);
-      setFormError(err.message || 'Lỗi lưu địa chỉ vào Backend. Vui lòng thử lại.');
+      setFormError(err.message || 'Không thể lưu địa chỉ. Vui lòng thử lại.');
     } finally {
       setIsSubmitting(false);
     }
   };
 
-  // Quick Demo Login for testing seeded customer
+  // Quick Demo Login for testing
   const handleQuickDemoLogin = async () => {
     setIsLoggingInDemo(true);
     try {
@@ -237,11 +243,11 @@ export const AddressBookSection: FC<AddressBookSectionProps> = ({
       localStorage.setItem('accessToken', res.data.accessToken);
       localStorage.setItem('user', JSON.stringify(res.data));
       setAuthToken(res.data.accessToken);
-      onShowToast(`Đã kết nối tài khoản mẫu: ${res.data.fullName || res.data.email}`);
+      onShowToast(`Đã kết nối tài khoản: ${res.data.fullName || res.data.email}`);
       await fetchAddresses(false);
     } catch (err: any) {
       console.error('Không thể đăng nhập tài khoản mẫu:', err);
-      onShowToast(err.message || 'Tài khoản mẫu chưa được tạo trong DB. Vui lòng đăng ký hoặc chạy Seeder.');
+      onShowToast(err.message || 'Tài khoản mẫu chưa sẵn sàng. Vui lòng đăng ký hoặc đăng nhập tài khoản của bạn.');
     } finally {
       setIsLoggingInDemo(false);
     }
@@ -252,19 +258,9 @@ export const AddressBookSection: FC<AddressBookSectionProps> = ({
       {/* Header */}
       <div className="address-book__header">
         <div>
-          <div className="address-book__title-row">
-            <h1 className="address-book__title">Địa chỉ nhận hàng</h1>
-            <span
-              className={`address-book__be-badge ${
-                isAuthenticated ? 'address-book__be-badge--connected' : 'address-book__be-badge--unauth'
-              }`}
-            >
-              <span className="address-book__be-dot" />
-              {isAuthenticated ? 'Đã kết nối Backend API' : 'Chưa có Token'}
-            </span>
-          </div>
+          <h1 className="address-book__title">Địa chỉ nhận hàng</h1>
           <p className="address-book__subtitle">
-            Dữ liệu trực tiếp từ bảng cơ sở dữ liệu <code>addresses</code> (API: <code>/api/v1/addresses</code>)
+            Quản lý danh sách địa chỉ giao nhận nông sản sạch và chuỗi lạnh
           </p>
         </div>
 
@@ -275,7 +271,7 @@ export const AddressBookSection: FC<AddressBookSectionProps> = ({
               className="address-book__refresh-btn"
               onClick={() => fetchAddresses(true)}
               disabled={isRefreshing || isLoading}
-              title="Làm mới danh sách từ Backend"
+              title="Tải lại danh sách địa chỉ"
             >
               <RotateCw size={15} className={isRefreshing ? 'spin-icon' : ''} />
               <span>{isRefreshing ? 'Đang tải...' : 'Làm mới'}</span>
@@ -295,16 +291,16 @@ export const AddressBookSection: FC<AddressBookSectionProps> = ({
         </div>
       </div>
 
-      {/* Notice if user is not authenticated */}
+      {/* Thông báo nhắc nhở khi chưa đăng nhập */}
       {!isAuthenticated && (
         <div className="address-auth-notice">
           <div className="address-auth-notice__icon">
             <AlertCircle size={22} />
           </div>
           <div className="address-auth-notice__content">
-            <h4 className="address-auth-notice__title">Chưa xác thực tài khoản với Backend</h4>
+            <h4 className="address-auth-notice__title">Vui lòng đăng nhập tài khoản</h4>
             <p className="address-auth-notice__text">
-              Bạn cần đăng nhập để tải danh sách địa chỉ đã lưu trong cơ sở dữ liệu PostgreSQL cũng như thêm hoặc chỉnh sửa địa chỉ thực tế.
+              Bạn cần đăng nhập để xem, thêm mới và quản lý sổ địa chỉ giao nhận nông sản của mình.
             </p>
             <div className="address-auth-notice__actions">
               {onNavigateAuth && (
@@ -314,7 +310,7 @@ export const AddressBookSection: FC<AddressBookSectionProps> = ({
                   onClick={onNavigateAuth}
                 >
                   <LogIn size={15} />
-                  <span>Đi đến trang Đăng nhập</span>
+                  <span>Đăng nhập ngay</span>
                 </button>
               )}
 
@@ -329,7 +325,7 @@ export const AddressBookSection: FC<AddressBookSectionProps> = ({
                 ) : (
                   <Check size={15} />
                 )}
-                <span>Kết nối tài khoản Seeder (mai.nguyen@example.com)</span>
+                <span>Đăng nhập tài khoản mẫu</span>
               </button>
             </div>
           </div>
@@ -339,8 +335,8 @@ export const AddressBookSection: FC<AddressBookSectionProps> = ({
       {/* Loading State */}
       {isLoading && isAuthenticated && (
         <div className="address-book__loading">
-          <Loader2 size={28} className="spin-icon" />
-          <p>Đang đồng bộ sổ địa chỉ từ máy chủ Backend...</p>
+          <Loader2 size={26} className="spin-icon" />
+          <p>Đang tải danh sách địa chỉ...</p>
         </div>
       )}
 
@@ -355,7 +351,7 @@ export const AddressBookSection: FC<AddressBookSectionProps> = ({
               className="address-book__retry-btn"
               onClick={() => fetchAddresses(false)}
             >
-              Thử lại kết nối
+              Thử lại
             </button>
           </div>
         </div>
@@ -369,7 +365,7 @@ export const AddressBookSection: FC<AddressBookSectionProps> = ({
               <MapPin size={42} className="address-book__empty-icon" />
               <h3 className="address-book__empty-title">Chưa có địa chỉ nhận hàng nào</h3>
               <p className="address-book__empty-text">
-                Hãy thêm địa chỉ giao hàng đầu tiên của bạn để thuận tiện đặt nông sản sạch chuỗi lạnh.
+                Hãy thêm địa chỉ giao hàng đầu tiên của bạn để thuận tiện đặt hàng và nhận nông sản tận nơi.
               </p>
               <button
                 type="button"
@@ -407,18 +403,13 @@ export const AddressBookSection: FC<AddressBookSectionProps> = ({
                       <span>{addr.detailAddress}</span>
                     </p>
 
-                    <div className="address-item-card__meta">
-                      {addr.id && (
-                        <span className="address-item-card__db-id">
-                          Mã ID: <code>#{addr.id}</code>
-                        </span>
-                      )}
-                      {addr.createdAt && (
+                    {addr.createdAt && (
+                      <div className="address-item-card__meta">
                         <span className="address-item-card__created">
-                          Ngày tạo: {new Date(addr.createdAt).toLocaleDateString('vi-VN')}
+                          Ngày thêm: {new Date(addr.createdAt).toLocaleDateString('vi-VN')}
                         </span>
-                      )}
-                    </div>
+                      </div>
+                    )}
                   </div>
 
                   <div className="address-item-card__actions">
@@ -426,7 +417,7 @@ export const AddressBookSection: FC<AddressBookSectionProps> = ({
                       type="button"
                       className="address-action-btn address-action-btn--edit"
                       onClick={() => handleOpenEditModal(addr)}
-                      title="Chỉnh sửa thông tin địa chỉ"
+                      title="Chỉnh sửa địa chỉ"
                     >
                       <Edit3 size={13} />
                       <span>Sửa</span>
@@ -461,7 +452,7 @@ export const AddressBookSection: FC<AddressBookSectionProps> = ({
       {/* Add / Edit Address Modal */}
       {showModal && (
         <div className="modal-backdrop" onClick={handleCloseModal}>
-          <div className="modal-container" style={{ maxWidth: '540px' }} onClick={(e) => e.stopPropagation()}>
+          <div className="modal-container" style={{ maxWidth: '520px' }} onClick={(e) => e.stopPropagation()}>
             <div className="modal-header">
               <h3 className="modal-title">
                 {editingAddress ? 'Chỉnh sửa địa chỉ nhận hàng' : 'Thêm địa chỉ nhận hàng mới'}
@@ -486,7 +477,7 @@ export const AddressBookSection: FC<AddressBookSectionProps> = ({
                 )}
 
                 <div>
-                  <label className="field-lbl">Tên người nhận (receiver_name) *</label>
+                  <label className="field-lbl">Họ và tên người nhận *</label>
                   <input
                     type="text"
                     className="personal-info__input"
@@ -499,25 +490,25 @@ export const AddressBookSection: FC<AddressBookSectionProps> = ({
                 </div>
 
                 <div>
-                  <label className="field-lbl">Số điện thoại nhận (receiver_phone) *</label>
+                  <label className="field-lbl">Số điện thoại nhận hàng *</label>
                   <input
                     type="tel"
                     className="personal-info__input"
-                    placeholder="Ví dụ: 0988123456 hoặc +84988123456"
+                    placeholder="Ví dụ: 0988123456"
                     value={receiverPhone}
                     onChange={(e) => setReceiverPhone(e.target.value)}
                     disabled={isSubmitting}
                     required
                   />
-                  <span className="field-hint">Hệ thống chấp nhận định dạng số điện thoại di động Việt Nam.</span>
+                  <span className="field-hint">Số điện thoại gồm 10 chữ số (VD: 0988123456 hoặc +84988123456)</span>
                 </div>
 
                 <div>
-                  <label className="field-lbl">Địa chỉ chi tiết (detail_address) *</label>
+                  <label className="field-lbl">Địa chỉ nhận hàng chi tiết *</label>
                   <textarea
                     rows={3}
                     className="personal-info__input"
-                    placeholder="Số nhà, tên tòa nhà, tên đường, ngõ ngách, phường/xã, quận/huyện, tỉnh/thành..."
+                    placeholder="Số nhà, tên đường, ngõ ngách, phường/xã, quận/huyện, tỉnh/thành..."
                     value={detailAddress}
                     onChange={(e) => setDetailAddress(e.target.value)}
                     disabled={isSubmitting}
@@ -545,7 +536,7 @@ export const AddressBookSection: FC<AddressBookSectionProps> = ({
                   />
                   <span>
                     Đặt làm địa chỉ nhận hàng mặc định{' '}
-                    {editingAddress?.isDefault && '(Địa chỉ này hiện đang là mặc định)'}
+                    {editingAddress?.isDefault && '(Hiện đang là mặc định)'}
                   </span>
                 </label>
               </div>
@@ -566,7 +557,7 @@ export const AddressBookSection: FC<AddressBookSectionProps> = ({
                   style={{ display: 'inline-flex', alignItems: 'center', gap: '8px' }}
                 >
                   {isSubmitting && <Loader2 size={16} className="spin-icon" />}
-                  <span>{isSubmitting ? 'Đang lưu vào BE...' : editingAddress ? 'Cập nhật địa chỉ' : 'Lưu vào Database'}</span>
+                  <span>{isSubmitting ? 'Đang lưu...' : editingAddress ? 'Cập nhật địa chỉ' : 'Lưu địa chỉ'}</span>
                 </button>
               </div>
             </form>
