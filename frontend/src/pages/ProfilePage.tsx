@@ -134,6 +134,7 @@ export const ProfilePage: FC<ProfilePageProps> = ({
           <AddressBookSection
             initialAddresses={user.addresses}
             onShowToast={showToast}
+            onNavigateAuth={onNavigateAuth}
           />
         );
       case 'vouchers':
