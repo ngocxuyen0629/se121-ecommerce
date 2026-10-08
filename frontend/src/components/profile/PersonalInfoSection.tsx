@@ -1,4 +1,4 @@
-import { useState, type FC } from 'react';
+import { useState, useEffect, type FC } from 'react';
 import {
   ShieldCheck,
   CheckCircle2,
@@ -11,43 +11,70 @@ import {
   Bell,
   Pencil,
   X,
+  Loader2,
 } from 'lucide-react';
 import type { UserProfile } from '../../types/profile';
+import { userService, mapBackendToUserProfile } from '../../services/userService';
 import './PersonalInfoSection.css';
 
 interface PersonalInfoSectionProps {
   user: UserProfile;
   onShowToast: (msg: string) => void;
+  onUserUpdated?: (updated: UserProfile) => void;
 }
 
 export const PersonalInfoSection: FC<PersonalInfoSectionProps> = ({
   user,
   onShowToast,
+  onUserUpdated,
 }) => {
   // Edit mode state for customer profile
   const [isEditing, setIsEditing] = useState(false);
+  const [isSaving, setIsSaving] = useState(false);
 
   // Customer fields
-  const [customerName, setCustomerName] = useState(user.name);
+  const [customerName, setCustomerName] = useState(user.name || '');
   const [avatarUrl, setAvatarUrl] = useState(user.avatarUrl || '');
-  const [dateOfBirth, setDateOfBirth] = useState(user.dateOfBirth || '1992-06-15');
-  const [gender, setGender] = useState<'FEMALE' | 'MALE' | 'OTHER'>(
-    (user.gender?.toUpperCase() as 'FEMALE' | 'MALE' | 'OTHER') || 'FEMALE'
+  const [dateOfBirth, setDateOfBirth] = useState(user.dateOfBirth || '');
+  const [gender, setGender] = useState<'FEMALE' | 'MALE' | 'OTHER' | undefined>(
+    user.gender ? (user.gender.toUpperCase() as 'FEMALE' | 'MALE' | 'OTHER') : undefined
   );
 
   // User fields
-  const [phoneNumber, setPhoneNumber] = useState(user.phone);
-  const [email, setEmail] = useState(user.email);
+  const [phoneNumber, setPhoneNumber] = useState(user.phone || '');
+  const [email, setEmail] = useState(user.email || '');
 
   // Backup for cancel action
   const [savedProfile, setSavedProfile] = useState({
-    name: user.name,
+    name: user.name || '',
     avatarUrl: user.avatarUrl || '',
-    dateOfBirth: user.dateOfBirth || '1992-06-15',
-    gender: (user.gender?.toUpperCase() as 'FEMALE' | 'MALE' | 'OTHER') || 'FEMALE',
-    phone: user.phone,
-    email: user.email,
+    dateOfBirth: user.dateOfBirth || '',
+    gender: user.gender ? (user.gender.toUpperCase() as 'FEMALE' | 'MALE' | 'OTHER') : undefined,
+    phone: user.phone || '',
+    email: user.email || '',
   });
+
+  // Đồng bộ lại state khi dữ liệu user từ Backend thay đổi (nếu không đang trong chế độ chỉnh sửa)
+  useEffect(() => {
+    if (!isEditing) {
+      setCustomerName(user.name || '');
+      setAvatarUrl(user.avatarUrl || '');
+      setDateOfBirth(user.dateOfBirth || '');
+      setGender(
+        user.gender ? (user.gender.toUpperCase() as 'FEMALE' | 'MALE' | 'OTHER') : undefined
+      );
+      setPhoneNumber(user.phone || '');
+      setEmail(user.email || '');
+      setSavedProfile({
+        name: user.name || '',
+        avatarUrl: user.avatarUrl || '',
+        dateOfBirth: user.dateOfBirth || '',
+        gender: user.gender ? (user.gender.toUpperCase() as 'FEMALE' | 'MALE' | 'OTHER') : undefined,
+        phone: user.phone || '',
+        email: user.email || '',
+      });
+    }
+  }, [user, isEditing]);
 
   // Avatar edit input toggle
   const [isEditingAvatarInput, setIsEditingAvatarInput] = useState(false);
@@ -75,20 +102,43 @@ export const PersonalInfoSection: FC<PersonalInfoSectionProps> = ({
     setIsEditing(false);
   };
 
-  // Save profile updates
-  const handleSaveCustomer = (e: React.FormEvent) => {
+  // Save profile updates to Backend
+  const handleSaveCustomer = async (e: React.FormEvent) => {
     e.preventDefault();
-    setSavedProfile({
-      name: customerName,
-      avatarUrl,
-      dateOfBirth,
-      gender,
-      phone: phoneNumber,
-      email,
-    });
-    setIsEditingAvatarInput(false);
-    setIsEditing(false);
-    onShowToast(`Đã lưu thay đổi hồ sơ khách hàng "${customerName}" thành công!`);
+    setIsSaving(true);
+    try {
+      const cleanPhone = phoneNumber ? phoneNumber.replace(/\s+/g, '') : undefined;
+      const updatedBackend = await userService.updateMyProfile({
+        name: customerName.trim(),
+        avatarUrl: avatarUrl.trim() || undefined,
+        dateOfBirth: dateOfBirth || undefined,
+        gender,
+        phoneNumber: cleanPhone,
+      });
+
+      const updatedFull = mapBackendToUserProfile(updatedBackend, user);
+      setSavedProfile({
+        name: updatedFull.name,
+        avatarUrl: updatedFull.avatarUrl || '',
+        dateOfBirth: updatedFull.dateOfBirth || '',
+        gender: (updatedFull.gender?.toUpperCase() as 'FEMALE' | 'MALE' | 'OTHER') || 'FEMALE',
+        phone: updatedFull.phone,
+        email: updatedFull.email,
+      });
+
+      setIsEditingAvatarInput(false);
+      setIsEditing(false);
+
+      if (onUserUpdated) {
+        onUserUpdated(updatedFull);
+      }
+      onShowToast(`Đã lưu thay đổi hồ sơ "${customerName}" vào Cơ sở dữ liệu thành công!`);
+    } catch (err: any) {
+      console.error('Lỗi cập nhật hồ sơ:', err);
+      onShowToast(err.message || 'Lỗi khi lưu thông tin người dùng vào máy chủ.');
+    } finally {
+      setIsSaving(false);
+    }
   };
 
   // Change password
@@ -314,19 +364,33 @@ export const PersonalInfoSection: FC<PersonalInfoSectionProps> = ({
             <div className="personal-info__form-row">
               <div className="personal-info__form-group">
                 <div className="personal-info__label-row">
-                  <label className="personal-info__label">Số điện thoại *</label>
-                  <span className="personal-info__verified-pill">
-                    <CheckCircle2 size={12} /> Đã xác thực
-                  </span>
+                  <label className="personal-info__label">Số điện thoại</label>
+                  {phoneNumber ? (
+                    <span className="personal-info__verified-pill">
+                      <CheckCircle2 size={12} /> Đã xác thực
+                    </span>
+                  ) : (
+                    <span
+                      style={{
+                        fontSize: '11px',
+                        color: '#b45309',
+                        background: '#fef3c7',
+                        padding: '2px 8px',
+                        borderRadius: '9999px',
+                        fontWeight: 600,
+                      }}
+                    >
+                      Chưa cập nhật
+                    </span>
+                  )}
                 </div>
                 <input
                   type="tel"
                   className="personal-info__input"
                   value={phoneNumber}
                   onChange={(e) => setPhoneNumber(e.target.value)}
-                  placeholder="0988 123 456"
+                  placeholder="Nhập số điện thoại..."
                   disabled={!isEditing}
-                  required
                 />
               </div>
 
@@ -352,13 +416,20 @@ export const PersonalInfoSection: FC<PersonalInfoSectionProps> = ({
             {/* Save Buttons - only visible when editing */}
             {isEditing && (
               <div className="personal-info__form-actions">
-                <button type="submit" className="personal-info__submit-btn">
-                  Lưu thay đổi thông tin
+                <button
+                  type="submit"
+                  className="personal-info__submit-btn"
+                  disabled={isSaving}
+                  style={{ display: 'inline-flex', alignItems: 'center', gap: '8px' }}
+                >
+                  {isSaving && <Loader2 size={16} className="spin-icon" />}
+                  <span>{isSaving ? 'Đang lưu vào máy chủ...' : 'Lưu thay đổi thông tin'}</span>
                 </button>
                 <button
                   type="button"
                   className="personal-info__btn-cancel-action"
                   onClick={handleCancelEdit}
+                  disabled={isSaving}
                 >
                   Hủy
                 </button>

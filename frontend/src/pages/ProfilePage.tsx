@@ -1,6 +1,8 @@
 import { useState, useEffect, type FC } from 'react';
 import { CheckCircle2 } from 'lucide-react';
 import { mockUserProfile, mockNavItems } from '../data/mockProfileData';
+import { userService, mapBackendToUserProfile } from '../services/userService';
+import type { UserProfile } from '../types/profile';
 import { ProfileNavbar } from '../components/profile/ProfileNavbar';
 import { ProfileBreadcrumb } from '../components/profile/ProfileBreadcrumb';
 import { ProfileSidebar } from '../components/profile/ProfileSidebar';
@@ -37,7 +39,54 @@ export const ProfilePage: FC<ProfilePageProps> = ({
   initialTab,
   onTabChange,
 }) => {
-  const [user] = useState(mockUserProfile);
+  // Khởi tạo thông tin người dùng từ dữ liệu đăng nhập nếu có
+  const [user, setUser] = useState<UserProfile>(() => {
+    const storedUser = localStorage.getItem('user') || sessionStorage.getItem('user');
+    if (storedUser) {
+      try {
+        const parsed = JSON.parse(storedUser);
+        return {
+          ...mockUserProfile,
+          id: parsed.userId || 0,
+          name: parsed.fullName || parsed.email || '',
+          email: parsed.email || '',
+          phone: parsed.phoneNumber || '',
+          dateOfBirth: '',
+          gender: undefined,
+          avatarUrl: '',
+          addresses: [],
+          loyaltyPoints: 0,
+          points: 0,
+          totalSpent: 0,
+          tier: 'Sen Đồng',
+          nextTier: 'Sen Bạc',
+          minPointsForTier: 0,
+          maxPointsForTier: 500,
+          pointsNeeded: 500,
+          role: parsed.role || 'CUSTOMER',
+        };
+      } catch {
+        return mockUserProfile;
+      }
+    }
+    return mockUserProfile;
+  });
+
+  // Tải thông tin người dùng thực tế từ Backend khi đã đăng nhập
+  useEffect(() => {
+    const token = localStorage.getItem('accessToken') || sessionStorage.getItem('accessToken');
+    if (!token) return;
+
+    userService
+      .getMyProfile()
+      .then((data) => {
+        setUser((prev) => mapBackendToUserProfile(data, prev));
+      })
+      .catch((err) => {
+        console.warn('Chưa thể tải dữ liệu profile từ Backend, tiếp tục dùng dữ liệu hiện có:', err);
+      });
+  }, []);
+
   // Read active tab from URL or fallback to initialTab / personal_info
   const [activeNavId, setActiveNavId] = useState<string>(() =>
     getTabFromUrl(initialTab || 'personal_info')
@@ -91,6 +140,10 @@ export const ProfilePage: FC<ProfilePageProps> = ({
   };
 
   const handleLogout = () => {
+    localStorage.removeItem('accessToken');
+    sessionStorage.removeItem('accessToken');
+    localStorage.removeItem('user');
+    sessionStorage.removeItem('user');
     showToast('Đang đăng xuất khỏi tài khoản...');
     setTimeout(() => {
       onNavigateAuth();
@@ -120,6 +173,7 @@ export const ProfilePage: FC<ProfilePageProps> = ({
           <PersonalInfoSection
             user={user}
             onShowToast={showToast}
+            onUserUpdated={(updated) => setUser(updated)}
           />
         );
       case 'orders':
