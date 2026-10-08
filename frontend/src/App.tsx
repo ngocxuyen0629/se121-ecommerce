@@ -1,28 +1,107 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { HomePage } from './pages/HomePage';
 import { LoginPage } from './pages/LoginPage';
+import { ProfilePage } from './pages/ProfilePage';
 import type { AuthTab } from './types/auth';
 
+interface RouteInfo {
+  page: 'home' | 'auth' | 'profile';
+  authTab: AuthTab;
+  profileTab: string;
+}
+
+function parseInitialRoute(): RouteInfo {
+  const path = window.location.pathname.toLowerCase().replace(/\/$/, '') || '/';
+  const params = new URLSearchParams(window.location.search);
+  const tabParam = params.get('tab');
+
+  if (path === '/login' || path === '/auth') {
+    return {
+      page: 'auth',
+      authTab: (tabParam === 'register' ? 'register' : 'login') as AuthTab,
+      profileTab: 'personal_info',
+    };
+  }
+
+  if (path === '/home') {
+    return {
+      page: 'home',
+      authTab: 'login',
+      profileTab: 'personal_info',
+    };
+  }
+
+  if (path.startsWith('/profile') || tabParam) {
+    let resolvedTab = tabParam || 'personal_info';
+    if (path.startsWith('/profile/')) {
+      const sub = path.replace('/profile/', '').replace('/', '');
+      if (sub) resolvedTab = sub === 'personal-info' ? 'personal_info' : sub;
+    }
+    return {
+      page: 'profile',
+      authTab: 'login',
+      profileTab: resolvedTab,
+    };
+  }
+
+  // Root '/' defaults to profile during development
+  return {
+    page: 'profile',
+    authTab: 'login',
+    profileTab: 'personal_info',
+  };
+}
+
 function App() {
-  const [currentPage, setCurrentPage] = useState<'home' | 'auth'>('home');
-  const [authTab, setAuthTab] = useState<AuthTab>('login');
+  const [routeInfo, setRouteInfo] = useState<RouteInfo>(parseInitialRoute);
+
+  // Sync state on browser Back / Forward (popstate)
+  useEffect(() => {
+    const handlePopState = () => {
+      setRouteInfo(parseInitialRoute());
+    };
+
+    window.addEventListener('popstate', handlePopState);
+    return () => window.removeEventListener('popstate', handlePopState);
+  }, []);
 
   const handleNavigateAuth = (tab: AuthTab) => {
-    setAuthTab(tab);
-    setCurrentPage('auth');
+    const newUrl = tab === 'register' ? '/login?tab=register' : '/login';
+    window.history.pushState({ page: 'auth', authTab: tab }, '', newUrl);
+    setRouteInfo({ page: 'auth', authTab: tab, profileTab: 'personal_info' });
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
   const handleNavigateHome = () => {
-    setCurrentPage('home');
+    window.history.pushState({ page: 'home' }, '', '/home');
+    setRouteInfo({ page: 'home', authTab: 'login', profileTab: 'personal_info' });
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
-  if (currentPage === 'auth') {
+  const handleNavigateProfile = (tab: string = 'personal_info') => {
+    window.history.pushState({ page: 'profile', tab }, '', `/profile?tab=${tab}`);
+    setRouteInfo({ page: 'profile', authTab: 'login', profileTab: tab });
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  if (routeInfo.page === 'auth') {
     return (
       <LoginPage
-        initialTab={authTab}
+        initialTab={routeInfo.authTab}
         onNavigateHome={handleNavigateHome}
+      />
+    );
+  }
+
+  if (routeInfo.page === 'profile') {
+    return (
+      <ProfilePage
+        initialTab={routeInfo.profileTab}
+        onNavigateHome={handleNavigateHome}
+        onNavigateAuth={() => handleNavigateAuth('login')}
+        onTabChange={(tab) => {
+          setRouteInfo((prev) => ({ ...prev, profileTab: tab }));
+        }}
       />
     );
   }
@@ -30,6 +109,7 @@ function App() {
   return (
     <HomePage
       onNavigateAuth={handleNavigateAuth}
+      onNavigateProfile={() => handleNavigateProfile('personal_info')}
     />
   );
 }

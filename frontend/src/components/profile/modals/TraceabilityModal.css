@@ -1,0 +1,172 @@
+.traceability-modal__title-box {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.traceability-modal__badge {
+  font-size: 10.5px;
+  font-weight: 800;
+  color: #15803d;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  letter-spacing: 0.3px;
+}
+
+.traceability-cert-banner {
+  background: #f0fdf4;
+  border: 1px solid #bbf7d0;
+  border-radius: 12px;
+  padding: 14px 16px;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.traceability-cert-banner__icon {
+  background: #ffffff;
+  padding: 8px;
+  border-radius: 10px;
+  border: 1px solid #86efac;
+  color: #15803d;
+}
+
+.traceability-cert-banner__info h4 {
+  font-size: 14px;
+  font-weight: 700;
+  color: #14532d;
+  margin: 0 0 3px 0;
+}
+
+.traceability-cert-banner__info p {
+  font-size: 12px;
+  color: #166534;
+  margin: 0 0 8px 0;
+}
+
+.traceability-cert-tags {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.tag-safe {
+  background: #ffffff;
+  color: #15803d;
+  border: 1px solid #86efac;
+  font-size: 10.5px;
+  font-weight: 600;
+  padding: 2px 8px;
+  border-radius: 9999px;
+}
+
+.traceability-section-title {
+  font-size: 13.5px;
+  font-weight: 700;
+  color: #1e293b;
+  margin: 10px 0 14px 0;
+}
+
+.traceability-timeline {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  position: relative;
+}
+
+.timeline-item {
+  display: flex;
+  gap: 14px;
+  position: relative;
+  padding-bottom: 20px;
+}
+
+.timeline-item::before {
+  content: '';
+  position: absolute;
+  top: 24px;
+  left: 11px;
+  bottom: 0;
+  width: 2px;
+  background-color: #cbd5e1;
+}
+
+.timeline-item:last-child::before {
+  display: none;
+}
+
+.timeline-marker {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  z-index: 2;
+  background: #ffffff;
+}
+
+.timeline-marker--done {
+  color: #16a34a;
+}
+
+.timeline-marker--active {
+  background: #dcfce7;
+  border: 2px solid #16a34a;
+}
+
+.timeline-pulse-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #16a34a;
+  animation: pulse 1.2s infinite;
+}
+
+.timeline-content {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.timeline-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 13px;
+  color: #1e293b;
+}
+
+.timeline-time {
+  font-size: 11.5px;
+  color: #64748b;
+  font-weight: 500;
+}
+
+.timeline-desc {
+  font-size: 12px;
+  color: #475569;
+  margin: 0;
+  line-height: 1.4;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.traceability-external-link {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: #15803d;
+  font-weight: 500;
+  text-decoration: none;
+  margin-right: auto;
+}
+
+.traceability-external-link:hover {
+  text-decoration: underline;
+}

@@ -12,6 +12,7 @@ import './HomePage.css';
 
 interface HomePageProps {
   onNavigateAuth: (tab: 'login' | 'register') => void;
+  onNavigateProfile?: () => void;
 }
 
 interface UserSession {
@@ -20,7 +21,7 @@ interface UserSession {
   role?: string;
 }
 
-export const HomePage: FC<HomePageProps> = ({ onNavigateAuth }) => {
+export const HomePage: FC<HomePageProps> = ({ onNavigateAuth, onNavigateProfile }) => {
   const [currentUser, setCurrentUser] = useState<UserSession | null>(null);
   const [cartCount, setCartCount] = useState(2);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
@@ -75,6 +76,7 @@ export const HomePage: FC<HomePageProps> = ({ onNavigateAuth }) => {
       <HomeHeader
         onNavigateAuth={onNavigateAuth}
         onNavigateHome={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
+        onNavigateProfile={onNavigateProfile}
         currentUser={currentUser}
         onLogout={handleLogout}
         cartCount={cartCount}
