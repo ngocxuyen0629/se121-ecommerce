@@ -24,8 +24,13 @@ public class CategoryService {
 
     @Transactional(readOnly = true)
     public List<CategoryResponse> getAll() {
+        java.util.Map<Long, Long> counts = new java.util.HashMap<>();
+        for (Object[] row : productRepository.countVisibleByCategory()) {
+            counts.put((Long) row[0], (Long) row[1]);
+        }
         return categoryRepository.findAll(Sort.by("name")).stream()
                 .map(categoryMapper::toResponse)
+                .peek(c -> c.setProductCount(counts.getOrDefault(c.getId(), 0L)))
                 .toList();
     }
 
