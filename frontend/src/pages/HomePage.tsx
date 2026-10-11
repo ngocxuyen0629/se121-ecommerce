@@ -1,6 +1,7 @@
 import { useState, useEffect, type FC } from 'react';
 import { HomeHeader } from '../components/home/HomeHeader';
 import { HeroSection } from '../components/home/HeroSection';
+import { AiChatWidget } from '../components/home/AiChatWidget';
 import { CategoryList } from '../components/home/CategoryList';
 import { SeasonalProducts } from '../components/home/SeasonalProducts';
 import { TraceabilitySection } from '../components/home/TraceabilitySection';
@@ -8,11 +9,14 @@ import { FlashDeals } from '../components/home/FlashDeals';
 import { FarmerStories } from '../components/home/FarmerStories';
 import { HomeFooter } from '../components/home/HomeFooter';
 import { CheckCircle2 } from 'lucide-react';
+import { shoppingService, isLoggedIn } from '../services/shoppingService';
 import './HomePage.css';
 
 interface HomePageProps {
   onNavigateAuth: (tab: 'login' | 'register') => void;
   onNavigateProfile?: () => void;
+  onNavigateCart?: () => void;
+  onExploreCategory?: (categoryId: number) => void;
 }
 
 interface UserSession {
@@ -21,9 +25,9 @@ interface UserSession {
   role?: string;
 }
 
-export const HomePage: FC<HomePageProps> = ({ onNavigateAuth, onNavigateProfile }) => {
+export const HomePage: FC<HomePageProps> = ({ onNavigateAuth, onNavigateProfile, onNavigateCart, onExploreCategory }) => {
   const [currentUser, setCurrentUser] = useState<UserSession | null>(null);
-  const [cartCount, setCartCount] = useState(2);
+  const [cartCount, setCartCount] = useState(0);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
 
   useEffect(() => {
@@ -37,6 +41,11 @@ export const HomePage: FC<HomePageProps> = ({ onNavigateAuth, onNavigateProfile 
         setCurrentUser(null);
       }
     }
+  }, []);
+
+  useEffect(() => {
+    if (!isLoggedIn()) return;
+    shoppingService.getCart().then((c) => setCartCount(c.totalItems)).catch(() => setCartCount(0));
   }, []);
 
   const showToast = (msg: string) => {
@@ -57,9 +66,29 @@ export const HomePage: FC<HomePageProps> = ({ onNavigateAuth, onNavigateProfile 
     showToast('Đã đăng xuất thành công!');
   };
 
-  const handleAddToCart = (productName: string) => {
-    setCartCount((prev) => prev + 1);
-    showToast(`Đã thêm "${productName}" vào giỏ hàng!`);
+  const handleAddToCart = async (productName: string, productId?: number) => {
+    if (!isLoggedIn()) {
+      onNavigateAuth('login');
+      return;
+    }
+    try {
+      // Các khối khuyến mãi chỉ có tên: tra sản phẩm thật theo tên trước khi thêm
+      const id = productId ?? (await shoppingService.findProductIdByName(productName));
+      if (!id) {
+        showToast('Sản phẩm này hiện chưa mở bán.');
+        return;
+      }
+      const cart = await shoppingService.addToCart(id, 1);
+      setCartCount(cart.totalItems);
+      showToast(`Đã thêm "${productName}" vào giỏ hàng!`);
+    } catch (e) {
+      // Phiên hết hạn hẳn (không làm mới được): đưa về trang đăng nhập
+      if (!isLoggedIn()) {
+        onNavigateAuth('login');
+        return;
+      }
+      showToast(e instanceof Error ? e.message : 'Không thể thêm vào giỏ hàng');
+    }
   };
 
   return (
@@ -80,12 +109,13 @@ export const HomePage: FC<HomePageProps> = ({ onNavigateAuth, onNavigateProfile 
         currentUser={currentUser}
         onLogout={handleLogout}
         cartCount={cartCount}
+        onNavigateCart={onNavigateCart}
       />
 
       {/* Main Content Sections */}
       <main className="home-page__main">
         <HeroSection />
-        <CategoryList />
+        <CategoryList onExplore={onExploreCategory} />
         <SeasonalProducts onAddToCart={handleAddToCart} />
         <TraceabilitySection />
         <FlashDeals onAddToCart={handleAddToCart} />
@@ -94,6 +124,9 @@ export const HomePage: FC<HomePageProps> = ({ onNavigateAuth, onNavigateProfile 
 
       {/* Footer */}
       <HomeFooter />
+
+      {/* Trợ lý AI cố định góc dưới bên phải */}
+      <AiChatWidget />
     </div>
   );
 };
