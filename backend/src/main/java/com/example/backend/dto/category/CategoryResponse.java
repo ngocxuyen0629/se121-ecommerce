@@ -16,4 +16,6 @@ public class CategoryResponse {
     private String description;
     private String imageUrl;
     private LocalDateTime createdAt;
+    // Số sản phẩm đang bán (chỉ điền ở danh sách công khai)
+    private Long productCount;
 }

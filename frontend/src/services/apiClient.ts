@@ -1,6 +1,33 @@
 const BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8080/api/v1';
 
-export async function request<T>(endpoint: string, options: RequestInit = {}): Promise<T> {
+const findStorage = (): Storage | null =>
+  localStorage.getItem('accessToken') ? localStorage : sessionStorage.getItem('accessToken') ? sessionStorage : null;
+
+let refreshing: Promise<boolean> | null = null;
+
+// Access token chỉ sống 15 phút: dùng refresh token (lưu trong object 'user') để lấy token mới
+async function refreshAccessToken(): Promise<boolean> {
+  const storage = findStorage();
+  if (!storage) return false;
+  try {
+    const user = JSON.parse(storage.getItem('user') || '{}');
+    if (!user.refreshToken) return false;
+    const res = await fetch(`${BASE_URL}/auth/refresh-token`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ refreshToken: user.refreshToken }),
+    });
+    if (!res.ok) return false;
+    const data = (await res.json()).data;
+    storage.setItem('accessToken', data.accessToken);
+    storage.setItem('user', JSON.stringify({ ...user, ...data }));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export async function request<T>(endpoint: string, options: RequestInit = {}, retried = false): Promise<T> {
   const token = localStorage.getItem('accessToken') || sessionStorage.getItem('accessToken');
 
   const headers: HeadersInit = {
@@ -28,6 +55,12 @@ export async function request<T>(endpoint: string, options: RequestInit = {}): P
     } catch {
       resData = { message: text };
     }
+  }
+
+  // Token hết hạn: thử làm mới một lần rồi gọi lại (bỏ qua các endpoint /auth)
+  if (response.status === 401 && token && !retried && !endpoint.startsWith('/auth/')) {
+    refreshing = refreshing ?? refreshAccessToken().finally(() => { refreshing = null; });
+    if (await refreshing) return request<T>(endpoint, options, true);
   }
 
   // Xử lý khi Token hết hạn hoặc không hợp lệ (401)

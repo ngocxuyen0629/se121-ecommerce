@@ -46,6 +46,11 @@ public class ProductController {
                 "Lấy danh sách sản phẩm thành công");
     }
 
+    @GetMapping("/products/regions")
+    public ResponseEntity<ApiResponse<java.util.List<String>>> regions() {
+        return ApiResponse.success(productService.getRegions(), "Lấy danh sách vùng miền thành công");
+    }
+
     @GetMapping("/products/{id}")
     public ResponseEntity<ApiResponse<ProductResponse>> getById(@PathVariable Long id) {
         return ApiResponse.success(productService.getPublicById(id), "Lấy chi tiết sản phẩm thành công");

@@ -3,6 +3,9 @@ package com.example.backend.repository;
 import com.example.backend.entity.Product;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
+import org.springframework.data.jpa.repository.Query;
+
+import java.util.List;
 
 import java.util.Optional;
 
@@ -12,4 +15,15 @@ public interface ProductRepository extends JpaRepository<Product, Long>, JpaSpec
     boolean existsBySlug(String slug);
 
     boolean existsByCategoryIdAndDeletedFalse(Long categoryId);
+
+    // Số sản phẩm đang bán theo danh mục: [categoryId, count]
+    @Query("select p.category.id, count(p) from Product p "
+            + "where p.deleted = false and p.status <> com.example.backend.enums.ProductStatus.HIDDEN "
+            + "group by p.category.id")
+    List<Object[]> countVisibleByCategory();
+
+    @Query("select distinct p.region from Product p "
+            + "where p.deleted = false and p.status <> com.example.backend.enums.ProductStatus.HIDDEN "
+            + "and p.region is not null order by p.region")
+    List<String> findDistinctRegions();
 }
