@@ -9,12 +9,13 @@ import { FlashDeals } from '../components/home/FlashDeals';
 import { FarmerStories } from '../components/home/FarmerStories';
 import { HomeFooter } from '../components/home/HomeFooter';
 import { CheckCircle2 } from 'lucide-react';
+import { userService } from '../services/userService';
 import { shoppingService, isLoggedIn } from '../services/shoppingService';
 import './HomePage.css';
 
 interface HomePageProps {
   onNavigateAuth: (tab: 'login' | 'register') => void;
-  onNavigateProfile?: () => void;
+  onNavigateProfile?: (tab?: string) => void;
   onNavigateCart?: () => void;
   onExploreCategory?: (categoryId: number) => void;
 }
@@ -32,7 +33,14 @@ export const HomePage: FC<HomePageProps> = ({ onNavigateAuth, onNavigateProfile,
 
   useEffect(() => {
     // Read saved user session from localStorage or sessionStorage
+    const token = localStorage.getItem('accessToken') || sessionStorage.getItem('accessToken');
     const savedUserStr = localStorage.getItem('user') || sessionStorage.getItem('user');
+
+    if (!token) {
+      setCurrentUser(null);
+      return;
+    }
+
     if (savedUserStr) {
       try {
         const parsed = JSON.parse(savedUserStr);
@@ -41,6 +49,19 @@ export const HomePage: FC<HomePageProps> = ({ onNavigateAuth, onNavigateProfile,
         setCurrentUser(null);
       }
     }
+
+    // Refresh profile in background if logged in
+    userService.getMyProfile().then((profile) => {
+      if (profile) {
+        setCurrentUser((prev) => ({
+          ...prev,
+          fullName: profile.name || prev?.fullName,
+          email: profile.email || prev?.email,
+        }));
+      }
+    }).catch(() => {
+      // Ignored if offline or session expired
+    });
   }, []);
 
   useEffect(() => {
@@ -68,6 +89,7 @@ export const HomePage: FC<HomePageProps> = ({ onNavigateAuth, onNavigateProfile,
 
   const handleAddToCart = async (productName: string, productId?: number) => {
     if (!isLoggedIn()) {
+      showToast('Vui lòng đăng nhập để thêm sản phẩm vào giỏ hàng!');
       onNavigateAuth('login');
       return;
     }
@@ -84,6 +106,7 @@ export const HomePage: FC<HomePageProps> = ({ onNavigateAuth, onNavigateProfile,
     } catch (e) {
       // Phiên hết hạn hẳn (không làm mới được): đưa về trang đăng nhập
       if (!isLoggedIn()) {
+        showToast('Phiên đăng nhập đã hết hạn, vui lòng đăng nhập lại!');
         onNavigateAuth('login');
         return;
       }

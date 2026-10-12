@@ -56,7 +56,7 @@ function parseInitialRoute(): RouteInfo {
     };
   }
 
-  if (path.startsWith('/profile') || tabParam) {
+  if (path.startsWith('/profile')) {
     let resolvedTab = tabParam || 'personal_info';
     if (path.startsWith('/profile/')) {
       const sub = path.replace('/profile/', '').replace('/', '');
@@ -69,9 +69,9 @@ function parseInitialRoute(): RouteInfo {
     };
   }
 
-  // Root '/' defaults to profile during development
+  // Root '/' and '/home' load HomePage
   return {
-    page: 'profile',
+    page: 'home',
     authTab: 'login',
     profileTab: 'personal_info',
   };
@@ -183,7 +183,7 @@ function App() {
   return (
     <HomePage
       onNavigateAuth={handleNavigateAuth}
-      onNavigateProfile={() => handleNavigateProfile('personal_info')}
+      onNavigateProfile={(tab?: string) => handleNavigateProfile(tab || 'personal_info')}
       onNavigateCart={() => go('cart', '/cart')}
       onExploreCategory={(id) => go('products', `/products?category=${id}`, undefined, id)}
     />
