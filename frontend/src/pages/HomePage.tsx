@@ -8,11 +8,12 @@ import { FlashDeals } from '../components/home/FlashDeals';
 import { FarmerStories } from '../components/home/FarmerStories';
 import { HomeFooter } from '../components/home/HomeFooter';
 import { CheckCircle2 } from 'lucide-react';
+import { userService } from '../services/userService';
 import './HomePage.css';
 
 interface HomePageProps {
   onNavigateAuth: (tab: 'login' | 'register') => void;
-  onNavigateProfile?: () => void;
+  onNavigateProfile?: (tab?: string) => void;
 }
 
 interface UserSession {
@@ -28,7 +29,14 @@ export const HomePage: FC<HomePageProps> = ({ onNavigateAuth, onNavigateProfile 
 
   useEffect(() => {
     // Read saved user session from localStorage or sessionStorage
+    const token = localStorage.getItem('accessToken') || sessionStorage.getItem('accessToken');
     const savedUserStr = localStorage.getItem('user') || sessionStorage.getItem('user');
+
+    if (!token) {
+      setCurrentUser(null);
+      return;
+    }
+
     if (savedUserStr) {
       try {
         const parsed = JSON.parse(savedUserStr);
@@ -37,6 +45,19 @@ export const HomePage: FC<HomePageProps> = ({ onNavigateAuth, onNavigateProfile 
         setCurrentUser(null);
       }
     }
+
+    // Refresh profile in background if logged in
+    userService.getMyProfile().then((profile) => {
+      if (profile) {
+        setCurrentUser((prev) => ({
+          ...prev,
+          fullName: profile.name || prev?.fullName,
+          email: profile.email || prev?.email,
+        }));
+      }
+    }).catch(() => {
+      // Ignored if offline or session expired
+    });
   }, []);
 
   const showToast = (msg: string) => {
@@ -58,6 +79,11 @@ export const HomePage: FC<HomePageProps> = ({ onNavigateAuth, onNavigateProfile 
   };
 
   const handleAddToCart = (productName: string) => {
+    if (!currentUser) {
+      showToast('Vui lòng đăng nhập để thêm sản phẩm vào giỏ hàng!');
+      onNavigateAuth('login');
+      return;
+    }
     setCartCount((prev) => prev + 1);
     showToast(`Đã thêm "${productName}" vào giỏ hàng!`);
   };

@@ -1,4 +1,4 @@
-import { useState, type FC } from 'react';
+import { useState, useEffect, useRef, type FC } from 'react';
 import {
   MapPin,
   Search,
@@ -10,14 +10,21 @@ import {
   ChevronDown,
   LogOut,
   Sparkles,
+  Check,
+  Plus,
+  LogIn,
+  Pencil,
+  X,
 } from 'lucide-react';
 import { Logo } from '../common/Logo';
+import { addressService } from '../../services/addressService';
+import type { AddressItem } from '../../types/profile';
 import './HomeHeader.css';
 
 interface HomeHeaderProps {
   onNavigateAuth: (tab: 'login' | 'register') => void;
   onNavigateHome: () => void;
-  onNavigateProfile?: () => void;
+  onNavigateProfile?: (tab?: string) => void;
   currentUser?: { fullName?: string; email?: string } | null;
   onLogout?: () => void;
   cartCount?: number;
@@ -33,6 +40,89 @@ export const HomeHeader: FC<HomeHeaderProps> = ({
 }) => {
   const [searchQuery, setSearchQuery] = useState('');
   const [showUserDropdown, setShowUserDropdown] = useState(false);
+  const [showNotifications, setShowNotifications] = useState(false);
+  const [showLocationDropdown, setShowLocationDropdown] = useState(false);
+  const [addresses, setAddresses] = useState<AddressItem[]>([]);
+  const [selectedAddress, setSelectedAddress] = useState<AddressItem | null>(null);
+
+  // Guest address state (persisted in localStorage)
+  const [guestAddress, setGuestAddress] = useState<string>(() => {
+    return localStorage.getItem('guestDeliveryAddress') || '';
+  });
+  const [guestAddressInput, setGuestAddressInput] = useState<string>('');
+  const [isEditingGuestAddress, setIsEditingGuestAddress] = useState<boolean>(false);
+
+  const userWrapperRef = useRef<HTMLDivElement>(null);
+  const notifWrapperRef = useRef<HTMLDivElement>(null);
+  const locationWrapperRef = useRef<HTMLDivElement>(null);
+
+  // Fetch addresses when logged in
+  useEffect(() => {
+    if (currentUser) {
+      addressService
+        .getMyAddresses()
+        .then((data) => {
+          if (data && data.length > 0) {
+            setAddresses(data);
+            const def = data.find((a) => a.isDefault) || data[0];
+            setSelectedAddress(def);
+          } else {
+            setAddresses([]);
+            setSelectedAddress(null);
+          }
+        })
+        .catch(() => {
+          setAddresses([]);
+          setSelectedAddress(null);
+        });
+    } else {
+      setAddresses([]);
+      setSelectedAddress(null);
+    }
+  }, [currentUser]);
+
+  useEffect(() => {
+    const handleClickOutside = (e: MouseEvent) => {
+      const target = e.target as Node;
+      if (userWrapperRef.current && !userWrapperRef.current.contains(target)) {
+        setShowUserDropdown(false);
+      }
+      if (notifWrapperRef.current && !notifWrapperRef.current.contains(target)) {
+        setShowNotifications(false);
+      }
+      if (locationWrapperRef.current && !locationWrapperRef.current.contains(target)) {
+        setShowLocationDropdown(false);
+      }
+    };
+
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => document.removeEventListener('mousedown', handleClickOutside);
+  }, []);
+
+  const handleSaveGuestAddress = (e?: React.FormEvent) => {
+    if (e) e.preventDefault();
+    const trimmed = guestAddressInput.trim();
+    if (!trimmed) return;
+    localStorage.setItem('guestDeliveryAddress', trimmed);
+    setGuestAddress(trimmed);
+    setIsEditingGuestAddress(false);
+    setShowLocationDropdown(false);
+  };
+
+  const handleQuickSelectCity = (city: string) => {
+    localStorage.setItem('guestDeliveryAddress', city);
+    setGuestAddress(city);
+    setGuestAddressInput(city);
+    setIsEditingGuestAddress(false);
+    setShowLocationDropdown(false);
+  };
+
+  const handleClearGuestAddress = () => {
+    localStorage.removeItem('guestDeliveryAddress');
+    setGuestAddress('');
+    setGuestAddressInput('');
+    setIsEditingGuestAddress(false);
+  };
 
   const popularTags = [
     'Rau xà lách',
@@ -71,15 +161,246 @@ export const HomeHeader: FC<HomeHeaderProps> = ({
           </div>
 
           {/* Location Delivery Selector */}
-          <div className="home-header__location">
-            <div className="home-header__location-btn">
+          <div className="home-header__location" ref={locationWrapperRef}>
+            <button
+              type="button"
+              className="home-header__location-btn"
+              onClick={() => {
+                setShowLocationDropdown((prev) => !prev);
+                setShowUserDropdown(false);
+                setShowNotifications(false);
+              }}
+              title={
+                currentUser
+                  ? 'Chọn địa chỉ nhận hàng'
+                  : guestAddress
+                  ? `Giao tới: ${guestAddress}`
+                  : 'Bạn ở đâu? Nhấn để chọn khu vực giao hàng'
+              }
+            >
               <MapPin size={16} className="home-header__location-icon" />
               <div className="home-header__location-text">
-                <span className="home-header__location-label">Giao tới:</span>
-                <span className="home-header__location-address">Ba Đình, Hà Nội</span>
+                {currentUser ? (
+                  <>
+                    <span className="home-header__location-label">Giao tới:</span>
+                    <span
+                      className="home-header__location-address"
+                      title={selectedAddress?.detailAddress || 'Chưa có địa chỉ'}
+                    >
+                      {selectedAddress ? selectedAddress.detailAddress : 'Chưa có địa chỉ'}
+                    </span>
+                  </>
+                ) : guestAddress ? (
+                  <>
+                    <span className="home-header__location-label">Giao tới:</span>
+                    <span className="home-header__location-address" title={guestAddress}>
+                      {guestAddress}
+                    </span>
+                  </>
+                ) : (
+                  <span className="home-header__location-question">Bạn ở đâu?</span>
+                )}
               </div>
-              <ChevronDown size={14} className="home-header__chevron" />
-            </div>
+              <ChevronDown
+                size={14}
+                className={`home-header__chevron ${showLocationDropdown ? 'home-header__chevron--rotated' : ''}`}
+              />
+            </button>
+
+            {/* Dropdown danh sách địa chỉ hoặc 2 option cho khách */}
+            {showLocationDropdown && (
+              <div className="home-header__location-dropdown">
+                <div className="home-header__location-dropdown-header">
+                  <span className="home-header__location-dropdown-title">
+                    {currentUser ? 'Địa chỉ nhận hàng' : 'Địa chỉ giao hàng'}
+                  </span>
+                  {currentUser && (
+                    <button
+                      type="button"
+                      className="home-header__location-manage-btn"
+                      onClick={() => {
+                        setShowLocationDropdown(false);
+                        if (onNavigateProfile) onNavigateProfile('address_book');
+                      }}
+                    >
+                      <span>Sổ địa chỉ</span>
+                    </button>
+                  )}
+                </div>
+
+                {currentUser ? (
+                  /* ĐÃ ĐĂNG NHẬP: Danh sách địa chỉ từ BE */
+                  addresses.length > 0 ? (
+                    <div className="home-header__location-list">
+                      {addresses.map((addr) => {
+                        const isSelected = selectedAddress?.id === addr.id;
+                        return (
+                          <div
+                            key={addr.id}
+                            className={`home-header__location-item ${isSelected ? 'home-header__location-item--selected' : ''}`}
+                            onClick={() => {
+                              setSelectedAddress(addr);
+                              setShowLocationDropdown(false);
+                            }}
+                          >
+                            <div className="home-header__location-item-info">
+                              <div className="home-header__location-item-top">
+                                <span className="home-header__location-item-name">{addr.receiverName}</span>
+                                <span className="home-header__location-item-phone">({addr.receiverPhone})</span>
+                                {addr.isDefault && (
+                                  <span className="home-header__location-item-badge">Mặc định</span>
+                                )}
+                              </div>
+                              <p className="home-header__location-item-address">{addr.detailAddress}</p>
+                            </div>
+                            {isSelected && <Check size={16} className="home-header__location-item-check" />}
+                          </div>
+                        );
+                      })}
+                    </div>
+                  ) : (
+                    <div className="home-header__location-empty">
+                      <p>Bạn chưa lưu địa chỉ nhận hàng nào.</p>
+                      <button
+                        type="button"
+                        className="home-header__location-add-btn"
+                        onClick={() => {
+                          setShowLocationDropdown(false);
+                          if (onNavigateProfile) onNavigateProfile('address_book');
+                        }}
+                      >
+                        <Plus size={14} />
+                        <span>Thêm địa chỉ mới</span>
+                      </button>
+                    </div>
+                  )
+                ) : (
+                  /* GIAO DIỆN CHỌN ĐỊA CHỈ CHO KHÁCH (CHƯA ĐĂNG NHẬP) */
+                  <div className="home-header__guest-location">
+                    {/* 1. Đăng nhập để xem địa chỉ đã lưu */}
+                    <div className="home-header__guest-auth-banner">
+                      <div className="home-header__guest-auth-info">
+                        <span className="home-header__guest-auth-title">
+                          Đăng nhập để xem địa chỉ giao hàng
+                        </span>
+                        <p className="home-header__guest-auth-desc">
+                          Chọn nhanh từ sổ địa chỉ đã lưu và nhận nhiều ưu đãi
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        className="home-header__guest-auth-btn"
+                        onClick={() => {
+                          setShowLocationDropdown(false);
+                          onNavigateAuth('login');
+                        }}
+                      >
+                        <LogIn size={14} />
+                        <span>Đăng nhập</span>
+                      </button>
+                    </div>
+
+                    <div className="home-header__guest-divider">
+                      <span>Hoặc giao đến khu vực khác</span>
+                    </div>
+
+                    {/* 2. Nhập hoặc chọn khu vực nhận hàng */}
+                    <div className="home-header__guest-manual-box">
+                      {guestAddress && !isEditingGuestAddress ? (
+                        <div className="home-header__guest-saved-address">
+                          <div className="home-header__guest-saved-info">
+                            <MapPin size={15} className="home-header__guest-saved-icon" />
+                            <div className="home-header__guest-saved-texts">
+                              <span className="home-header__guest-saved-tag">Đang giao đến:</span>
+                              <span className="home-header__guest-saved-text" title={guestAddress}>
+                                {guestAddress}
+                              </span>
+                            </div>
+                          </div>
+                          <div className="home-header__guest-saved-actions">
+                            <button
+                              type="button"
+                              className="home-header__guest-action-btn"
+                              title="Thay đổi khu vực"
+                              onClick={() => {
+                                setGuestAddressInput(guestAddress);
+                                setIsEditingGuestAddress(true);
+                              }}
+                            >
+                              <Pencil size={12} />
+                              <span>Đổi</span>
+                            </button>
+                            <button
+                              type="button"
+                              className="home-header__guest-action-btn home-header__guest-action-btn--delete"
+                              title="Xóa khu vực này"
+                              onClick={handleClearGuestAddress}
+                            >
+                              <X size={12} />
+                            </button>
+                          </div>
+                        </div>
+                      ) : (
+                        <div className="home-header__guest-input-wrap">
+                          <label className="home-header__guest-input-label">
+                            Nhập địa chỉ hoặc khu vực:
+                          </label>
+                          <form onSubmit={handleSaveGuestAddress} className="home-header__guest-form">
+                            <div className="home-header__guest-input-group">
+                              <input
+                                type="text"
+                                className="home-header__guest-input"
+                                placeholder="Ví dụ: Ba Đình, Hà Nội hoặc Q.1, TP.HCM..."
+                                value={guestAddressInput}
+                                onChange={(e) => setGuestAddressInput(e.target.value)}
+                                autoFocus={isEditingGuestAddress}
+                              />
+                              <button
+                                type="submit"
+                                className="home-header__guest-submit-btn"
+                                disabled={!guestAddressInput.trim()}
+                              >
+                                Áp dụng
+                              </button>
+                            </div>
+                            {isEditingGuestAddress && (
+                              <button
+                                type="button"
+                                className="home-header__guest-cancel-btn"
+                                onClick={() => setIsEditingGuestAddress(false)}
+                              >
+                                Hủy bỏ
+                              </button>
+                            )}
+                          </form>
+                        </div>
+                      )}
+
+                      {/* Gợi ý khu vực nhanh */}
+                      <div className="home-header__guest-chips-area">
+                        <span className="home-header__guest-chips-title">Khu vực phổ biến:</span>
+                        <div className="home-header__guest-chips-list">
+                          {['Hà Nội', 'TP. Hồ Chí Minh', 'Đà Nẵng', 'Cần Thơ', 'Hải Phòng'].map((city) => (
+                            <button
+                              key={city}
+                              type="button"
+                              className={`home-header__guest-chip ${guestAddress === city ? 'home-header__guest-chip--active' : ''}`}
+                              onClick={() => handleQuickSelectCity(city)}
+                            >
+                              {city}
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+
+                      <div className="home-header__guest-hint">
+                        <span>💡 Dùng để ước tính thời gian giao hàng và phí vận chuyển.</span>
+                      </div>
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
           </div>
 
           {/* Search Bar with Popular Keywords */}
@@ -119,111 +440,176 @@ export const HomeHeader: FC<HomeHeaderProps> = ({
 
           {/* Right Action Icons & User Account Area */}
           <div className="home-header__actions">
-            <button className="home-header__action-icon" aria-label="Thông báo">
-              <Bell size={20} />
-              <span className="home-header__badge">3</span>
-            </button>
-
-            <button className="home-header__action-icon" aria-label="Đơn hàng">
-              <Package size={20} />
-            </button>
-
-            <button className="home-header__action-icon" aria-label="Giỏ hàng">
-              <ShoppingBag size={20} />
-              <span className="home-header__badge">{cartCount}</span>
-            </button>
-
-            {/* User Account / Login & Register */}
-            <div className="home-header__user-wrapper">
-              {currentUser ? (
-                /* ĐÃ ĐĂNG NHẬP: Hiển thị tên người dùng */
-                <div className="home-header__logged-user">
+            {currentUser ? (
+              <>
+                {/* 1. Notifications */}
+                <div className="home-header__notif-wrapper" ref={notifWrapperRef}>
                   <button
                     type="button"
-                    className="home-header__user-btn"
-                    onClick={() => setShowUserDropdown(!showUserDropdown)}
+                    className="home-header__action-icon"
+                    aria-label="Thông báo"
+                    title="Thông báo"
+                    onClick={() => {
+                      setShowNotifications((prev) => !prev);
+                      setShowUserDropdown(false);
+                    }}
                   >
-                    <div className="home-header__avatar">
-                      {(currentUser.fullName || currentUser.email || 'U')[0].toUpperCase()}
-                    </div>
-                    <div className="home-header__user-info">
-                      <span className="home-header__user-name">
-                        {currentUser.fullName || currentUser.email?.split('@')[0]}
-                      </span>
-                      <span className="home-header__user-role">Thành viên VIP</span>
-                    </div>
-                    <ChevronDown size={14} />
+                    <Bell size={20} />
+                    <span className="home-header__badge">3</span>
                   </button>
 
-                  {/* Dropdown menu */}
-                  {showUserDropdown && (
-                    <div className="home-header__dropdown-menu">
+                  {showNotifications && (
+                    <div className="home-header__dropdown-menu home-header__notif-dropdown">
                       <div className="home-header__dropdown-header">
-                        <p className="home-header__dropdown-name">
-                          {currentUser.fullName || 'Khách hàng'}
-                        </p>
-                        <p className="home-header__dropdown-email">{currentUser.email}</p>
+                        <p className="home-header__dropdown-name">Thông báo của bạn</p>
+                        <p className="home-header__dropdown-email">3 thông báo mới chưa đọc</p>
                       </div>
-                      <div className="home-header__dropdown-divider" />
-                      <button
-                        type="button"
-                        className="home-header__dropdown-item"
-                        onClick={() => {
-                          setShowUserDropdown(false);
-                          if (onNavigateProfile) onNavigateProfile();
-                        }}
-                      >
-                        <UserIcon size={16} />
-                        <span>Tài khoản của tôi</span>
-                      </button>
-                      <button
-                        type="button"
-                        className="home-header__dropdown-item"
-                        onClick={() => {
-                          setShowUserDropdown(false);
-                          if (onNavigateProfile) onNavigateProfile();
-                        }}
-                      >
-                        <Package size={16} />
-                        <span>Đơn mua của tôi</span>
-                      </button>
-                      <div className="home-header__dropdown-divider" />
-                      <button
-                        type="button"
-                        className="home-header__dropdown-item home-header__dropdown-item--logout"
-                        onClick={() => {
-                          setShowUserDropdown(false);
-                          if (onLogout) onLogout();
-                        }}
-                      >
-                        <LogOut size={16} />
-                        <span>Đăng xuất</span>
-                      </button>
+                      <div className="home-header__notif-list">
+                        <div className="home-header__notif-item">
+                          <span className="home-header__notif-dot" />
+                          <div className="home-header__notif-content">
+                            <p className="home-header__notif-title">Đơn hàng #DH-2024-8849</p>
+                            <p className="home-header__notif-desc">Đơn hàng nông sản đang trên đường giao tới bạn.</p>
+                            <span className="home-header__notif-time">15 phút trước</span>
+                          </div>
+                        </div>
+                        <div className="home-header__notif-item">
+                          <span className="home-header__notif-dot" />
+                          <div className="home-header__notif-content">
+                            <p className="home-header__notif-title">Ưu đãi mùa vụ 15%</p>
+                            <p className="home-header__notif-desc">Mã GIAM15 áp dụng cho tất cả trái cây miền Tây.</p>
+                            <span className="home-header__notif-time">2 giờ trước</span>
+                          </div>
+                        </div>
+                        <div className="home-header__notif-item">
+                          <span className="home-header__notif-dot" />
+                          <div className="home-header__notif-content">
+                            <p className="home-header__notif-title">Chào mừng thành viên mới!</p>
+                            <p className="home-header__notif-desc">Bạn đã nhận được voucher 50.000đ cho đơn đầu tiên.</p>
+                            <span className="home-header__notif-time">1 ngày trước</span>
+                          </div>
+                        </div>
+                      </div>
                     </div>
                   )}
                 </div>
-              ) : (
-                /* CHƯA ĐĂNG NHẬP: Nút Đăng nhập & Đăng ký */
-                <div className="home-header__auth-buttons">
-                  <button
-                    type="button"
-                    className="home-header__btn-login"
-                    onClick={() => onNavigateAuth('login')}
-                  >
-                    Đăng nhập
-                  </button>
-                  <button
-                    type="button"
-                    className="home-header__btn-register"
-                    onClick={() => onNavigateAuth('register')}
-                  >
-                    <Sparkles size={14} />
-                    <span>Đăng ký</span>
-                    <span className="home-header__register-bonus">+50K</span>
-                  </button>
+
+                {/* 2. My Orders */}
+                <button
+                  type="button"
+                  className="home-header__action-icon"
+                  aria-label="Đơn mua của tôi"
+                  title="Đơn mua của tôi"
+                  onClick={() => onNavigateProfile && onNavigateProfile('orders')}
+                >
+                  <Package size={20} />
+                </button>
+
+                {/* 3. Shopping Cart */}
+                <button
+                  type="button"
+                  className="home-header__action-icon"
+                  aria-label="Giỏ hàng"
+                  title="Giỏ hàng của bạn"
+                  onClick={() => onNavigateProfile && onNavigateProfile('orders')}
+                >
+                  <ShoppingBag size={20} />
+                  {cartCount > 0 && <span className="home-header__badge">{cartCount}</span>}
+                </button>
+
+                {/* 4. Logged User Avatar & Dropdown */}
+                <div className="home-header__user-wrapper" ref={userWrapperRef}>
+                  <div className="home-header__logged-user">
+                    <button
+                      type="button"
+                      className="home-header__user-btn"
+                      onClick={() => {
+                        setShowUserDropdown((prev) => !prev);
+                        setShowNotifications(false);
+                      }}
+                    >
+                      <div className="home-header__avatar">
+                        {(currentUser.fullName || currentUser.email || 'U')[0].toUpperCase()}
+                      </div>
+                      <div className="home-header__user-info">
+                        <span className="home-header__user-name">
+                          {currentUser.fullName || currentUser.email?.split('@')[0]}
+                        </span>
+                        <span className="home-header__user-role">Thành viên VIP</span>
+                      </div>
+                      <ChevronDown size={14} />
+                    </button>
+
+                    {/* Dropdown menu */}
+                    {showUserDropdown && (
+                      <div className="home-header__dropdown-menu">
+                        <div className="home-header__dropdown-header">
+                          <p className="home-header__dropdown-name">
+                            {currentUser.fullName || 'Khách hàng'}
+                          </p>
+                          <p className="home-header__dropdown-email">{currentUser.email}</p>
+                        </div>
+                        <div className="home-header__dropdown-divider" />
+                        <button
+                          type="button"
+                          className="home-header__dropdown-item"
+                          onClick={() => {
+                            setShowUserDropdown(false);
+                            if (onNavigateProfile) onNavigateProfile('personal_info');
+                          }}
+                        >
+                          <UserIcon size={16} />
+                          <span>Tài khoản của tôi</span>
+                        </button>
+                        <button
+                          type="button"
+                          className="home-header__dropdown-item"
+                          onClick={() => {
+                            setShowUserDropdown(false);
+                            if (onNavigateProfile) onNavigateProfile('orders');
+                          }}
+                        >
+                          <Package size={16} />
+                          <span>Đơn mua của tôi</span>
+                        </button>
+                        <div className="home-header__dropdown-divider" />
+                        <button
+                          type="button"
+                          className="home-header__dropdown-item home-header__dropdown-item--logout"
+                          onClick={() => {
+                            setShowUserDropdown(false);
+                            if (onLogout) onLogout();
+                          }}
+                        >
+                          <LogOut size={16} />
+                          <span>Đăng xuất</span>
+                        </button>
+                      </div>
+                    )}
+                  </div>
                 </div>
-              )}
-            </div>
+              </>
+            ) : (
+              /* CHƯA ĐĂNG NHẬP: KHÔNG CÓ THÔNG BÁO, GIỎ HÀNG, ĐƠN HÀNG -> CHỈ HIỆN ĐĂNG NHẬP / ĐĂNG KÝ */
+              <div className="home-header__auth-buttons">
+                <button
+                  type="button"
+                  className="home-header__btn-login"
+                  onClick={() => onNavigateAuth('login')}
+                >
+                  Đăng nhập
+                </button>
+                <button
+                  type="button"
+                  className="home-header__btn-register"
+                  onClick={() => onNavigateAuth('register')}
+                >
+                  <Sparkles size={14} />
+                  <span>Đăng ký</span>
+                  <span className="home-header__register-bonus">+50K</span>
+                </button>
+              </div>
+            )}
           </div>
         </div>
       </div>
