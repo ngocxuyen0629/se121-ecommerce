@@ -36,11 +36,11 @@
   margin: 0;
 }
 
-/* 5 Cards Grid */
+/* 6 Cards Grid */
 .category-section__grid {
   display: grid;
-  grid-template-columns: repeat(5, 1fr);
-  gap: 18px;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 16px;
 }
 
 .category-card {
@@ -132,7 +132,7 @@
   gap: 8px;
 }
 
-@media (max-width: 1100px) {
+@media (max-width: 1200px) {
   .category-section__grid {
     grid-template-columns: repeat(3, 1fr);
   }

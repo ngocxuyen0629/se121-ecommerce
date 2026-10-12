@@ -131,7 +131,7 @@ export const HomePage: FC<HomePageProps> = ({ onNavigateAuth, onNavigateProfile,
         onLogout={handleLogout}
         cartCount={cartCount}
         onNavigateCart={onNavigateCart}
-        onNavigateProducts={() => onExploreCategory?.(0)}
+        onNavigateProducts={(catId) => onExploreCategory?.(catId ?? 0)}
       />
 
       {/* Main Content Sections */}

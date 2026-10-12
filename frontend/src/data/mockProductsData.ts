@@ -23,22 +23,84 @@ export interface ProductItemData {
   season?: string;
 }
 
+export interface AppCategory {
+  id: string;
+  numId: number;
+  name: string;
+  slug: string;
+  count: number;
+  description: string;
+  imageUrl: string;
+}
+
+export const APP_CATEGORIES: AppCategory[] = [
+  {
+    id: 'rau-la',
+    numId: 1,
+    name: 'Rau ăn lá & Rau xanh',
+    slug: 'rau-la',
+    count: 142,
+    description: 'Rau xanh, cải bó xôi, măng tây tươi giòn chuẩn VietGAP & chuỗi lạnh bảo quản.',
+    imageUrl: 'https://images.unsplash.com/photo-1540420773420-3366772f4999?w=500&q=80',
+  },
+  {
+    id: 'cu-qua',
+    numId: 2,
+    name: 'Củ & Quả tươi',
+    slug: 'cu-qua',
+    count: 86,
+    description: 'Khoai lang, cà chua bi, củ quả sạch tươi ngọt thu hái trực tiếp từ nhà vườn.',
+    imageUrl: 'https://images.unsplash.com/photo-1592924357228-91a4daadcfea?w=500&q=80',
+  },
+  {
+    id: 'trai-cay',
+    numId: 3,
+    name: 'Trái cây nhiệt đới',
+    slug: 'trai-cay',
+    count: 95,
+    description: 'Trái cây chín tự nhiên ngọt thơm từ miệt vườn Bến Tre, Tiền Giang.',
+    imageUrl: 'https://images.unsplash.com/photo-1619566636858-adf3ef46400b?w=500&q=80',
+  },
+  {
+    id: 'nam-thao-moc',
+    numId: 4,
+    name: 'Nấm tươi & Thảo mộc',
+    slug: 'nam-thao-moc',
+    count: 48,
+    description: 'Nấm đùi gà, nấm hương, thảo mộc tươi thơm ngon giàu dinh dưỡng.',
+    imageUrl: 'https://images.unsplash.com/photo-1509358271058-acd22cc93898?w=500&q=80',
+  },
+  {
+    id: 'gao-nep',
+    numId: 5,
+    name: 'Gạo & Ngũ cốc sạch',
+    slug: 'gao-nep',
+    count: 32,
+    description: 'Gạo ST25 chính hãng lúa tôm Sóc Trăng, nếp nương và ngũ cốc sạch.',
+    imageUrl: 'https://images.unsplash.com/photo-1586201375761-83865001e31c?w=500&q=80',
+  },
+  {
+    id: 'dac-san-ocop',
+    numId: 6,
+    name: 'Đặc sản OCOP',
+    slug: 'dac-san-ocop',
+    count: 25,
+    description: 'Sản phẩm OCOP 3–5 sao: mật ong rừng, mứt sấy, hạt điều rang củi.',
+    imageUrl: 'https://images.unsplash.com/photo-1587049352846-4a222e784d38?w=500&q=80',
+  },
+];
+
 export const MOCK_CATEGORIES = [
-  { id: 'all', name: 'Tất cả sản phẩm', count: 520, slug: 'all' },
-  { id: 'rau-la', name: 'Rau lá, ăn củ & nấm', count: 142, slug: 'rau-cu-huu-co' },
-  { id: 'cu-qua-dalat', name: 'Củ quả Đà Lạt', count: 86, slug: 'cu-qua-dalat' },
-  { id: 'trai-cay', name: 'Trái cây nhiệt đới', count: 95, slug: 'trai-cay-nhiet-doi' },
-  { id: 'nam-thao-moc', name: 'Nấm tươi & Thảo mộc', count: 48, slug: 'nam-thao-moc' },
-  { id: 'gao-nep', name: 'Gạo & Nếp', count: 32, slug: 'gao-ngu-coc-sach' },
-  { id: 'dac-san-ocop', name: 'Đặc sản OCOP', count: 25, slug: 'dac-san-ocop' },
+  { id: 'all', name: 'Tất cả sản phẩm', count: 520, slug: 'all', numId: 0, description: '', imageUrl: '' },
+  ...APP_CATEGORIES,
 ];
 
 export const MOCK_PRODUCTS: ProductItemData[] = [
   {
     id: 101,
     name: 'Cà chua bi Cherry Thủy canh Đà Lạt',
-    category: 'Rau lá, ăn củ & nấm',
-    categorySlug: 'rau-cu-huu-co',
+    category: 'Củ & Quả tươi',
+    categorySlug: 'cu-qua',
     price: 38000,
     originalPrice: 45000,
     unit: '500g',
@@ -106,8 +168,8 @@ export const MOCK_PRODUCTS: ProductItemData[] = [
   {
     id: 104,
     name: 'Cải bó xôi Baby hữu cơ VietGAP tươi giòn',
-    category: 'Rau lá, ăn củ & nấm',
-    categorySlug: 'rau-cu-huu-co',
+    category: 'Rau ăn lá & Rau xanh',
+    categorySlug: 'rau-la',
     price: 28000,
     originalPrice: 32000,
     unit: '350g',
@@ -152,8 +214,8 @@ export const MOCK_PRODUCTS: ProductItemData[] = [
   {
     id: 106,
     name: 'Gạo ST25 Ông Cua lúa tôm chính hãng (Túi...',
-    category: 'Gạo & Nếp',
-    categorySlug: 'gao-ngu-coc-sach',
+    category: 'Gạo & Ngũ cốc sạch',
+    categorySlug: 'gao-nep',
     price: 195000,
     originalPrice: 21000,
     unit: 'túi 5kg',
@@ -224,8 +286,8 @@ export const MOCK_PRODUCTS: ProductItemData[] = [
   {
     id: 109,
     name: 'Khoai lang mật Đà Lạt ủ ngọt tự nhiên loại c...',
-    category: 'Củ quả Đà Lạt',
-    categorySlug: 'cu-qua-dalat',
+    category: 'Củ & Quả tươi',
+    categorySlug: 'cu-qua',
     price: 35000,
     originalPrice: 42000,
     unit: 'kg',
@@ -272,8 +334,8 @@ export const MOCK_PRODUCTS: ProductItemData[] = [
   {
     id: 111,
     name: 'Măng tây xanh loại 1 thân giòn ngọt khôn...',
-    category: 'Rau lá, ăn củ & nấm',
-    categorySlug: 'rau-cu-huu-co',
+    category: 'Rau ăn lá & Rau xanh',
+    categorySlug: 'rau-la',
     price: 48000,
     originalPrice: 55000,
     unit: '500g',

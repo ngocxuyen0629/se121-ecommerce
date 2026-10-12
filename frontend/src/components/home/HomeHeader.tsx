@@ -19,12 +19,13 @@ import {
 import { Logo } from '../common/Logo';
 import { addressService } from '../../services/addressService';
 import type { AddressItem } from '../../types/profile';
+import { APP_CATEGORIES } from '../../data/mockProductsData';
 import './HomeHeader.css';
 
 // id trùng với id của các section trên trang chủ ('home' = đầu trang)
 const NAV_ITEMS = [
   { id: 'home', label: 'Trang chủ' },
-  { id: 'san-pham', label: 'Sản phẩm' },
+  { id: 'danh-muc', label: 'Danh mục' },
   { id: 'giao-nhanh', label: 'Giao nhanh' },
   { id: 'truy-xuat', label: 'Truy xuất nguồn gốc' },
   { id: 'khuyen-mai', label: 'Khuyến mãi' },
@@ -40,7 +41,7 @@ interface HomeHeaderProps {
   cartCount?: number;
   onNavigateCart?: () => void;
   activeNavId?: string;
-  onNavigateProducts?: () => void;
+  onNavigateProducts?: (categoryId?: number) => void;
 }
 
 export const HomeHeader: FC<HomeHeaderProps> = ({
@@ -56,6 +57,8 @@ export const HomeHeader: FC<HomeHeaderProps> = ({
 }) => {
   const [searchQuery, setSearchQuery] = useState('');
   const [showUserDropdown, setShowUserDropdown] = useState(false);
+  const [showCategoryDropdown, setShowCategoryDropdown] = useState(false);
+  const catDropdownTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   // --- Tính năng từ feat/home: Notifications, Address, Click outside ---
   const [showNotifications, setShowNotifications] = useState(false);
@@ -179,13 +182,14 @@ export const HomeHeader: FC<HomeHeaderProps> = ({
       window.scrollTo({ top: 0, behavior: 'smooth' });
       return;
     }
-    if (id === 'san-pham' && onNavigateProducts) {
-      onNavigateProducts();
+    if ((id === 'danh-muc' || id === 'san-pham') && onNavigateProducts) {
+      onNavigateProducts(0);
       return;
     }
-    const el = document.getElementById(id);
+    const targetId = id === 'danh-muc' ? 'san-pham' : id;
+    const el = document.getElementById(targetId);
     if (!el) {
-      if (id === 'san-pham' && onNavigateProducts) onNavigateProducts();
+      if ((id === 'danh-muc' || id === 'san-pham') && onNavigateProducts) onNavigateProducts(0);
       return;
     }
     const headerOffset = (document.querySelector('.home-header') as HTMLElement | null)?.offsetHeight ?? 0;
@@ -667,20 +671,90 @@ export const HomeHeader: FC<HomeHeaderProps> = ({
       <nav className="home-header__subnav">
         <div className="home-header__container home-header__subnav-inner">
           <ul className="home-header__nav-list">
-            {NAV_ITEMS.map((item) => (
-              <li
-                key={item.id}
-                className={`home-header__nav-item ${activeNav === item.id ? 'home-header__nav-item--active' : ''}`}
-              >
-                <a
-                  href={`#${item.id}`}
-                  aria-current={activeNav === item.id ? 'true' : undefined}
-                  onClick={(e) => handleNavClick(e, item.id)}
+            {NAV_ITEMS.map((item) => {
+              if (item.id === 'danh-muc') {
+                const isActive = activeNav === 'danh-muc' || activeNav === 'san-pham';
+                return (
+                  <li
+                    key={item.id}
+                    className={`home-header__nav-item home-header__nav-item--dropdown ${isActive ? 'home-header__nav-item--active' : ''}`}
+                    onMouseEnter={() => {
+                      if (catDropdownTimeoutRef.current) clearTimeout(catDropdownTimeoutRef.current);
+                      setShowCategoryDropdown(true);
+                    }}
+                    onMouseLeave={() => {
+                      catDropdownTimeoutRef.current = setTimeout(() => setShowCategoryDropdown(false), 200);
+                    }}
+                  >
+                    <a
+                      href="#san-pham"
+                      aria-current={isActive ? 'true' : undefined}
+                      className="home-header__nav-link--dropdown"
+                      onClick={(e) => {
+                        e.preventDefault();
+                        setShowCategoryDropdown(false);
+                        if (onNavigateProducts) onNavigateProducts(0);
+                      }}
+                    >
+                      <span>{item.label}</span>
+                      <ChevronDown size={14} className={`home-header__nav-chevron ${showCategoryDropdown ? 'is-open' : ''}`} />
+                    </a>
+
+                    {/* Category Dropdown Menu */}
+                    {showCategoryDropdown && (
+                      <div
+                        className="home-header__cat-dropdown"
+                        onMouseEnter={() => {
+                          if (catDropdownTimeoutRef.current) clearTimeout(catDropdownTimeoutRef.current);
+                          setShowCategoryDropdown(true);
+                        }}
+                        onMouseLeave={() => {
+                          catDropdownTimeoutRef.current = setTimeout(() => setShowCategoryDropdown(false), 200);
+                        }}
+                      >
+                        <div className="home-header__cat-dropdown-inner">
+                          {/* 6 Danh mục */}
+                          <div className="home-header__cat-grid">
+                            {APP_CATEGORIES.map((cat) => (
+                              <button
+                                key={cat.id}
+                                type="button"
+                                className="home-header__cat-item"
+                                onClick={() => {
+                                  setShowCategoryDropdown(false);
+                                  if (onNavigateProducts) onNavigateProducts(cat.numId);
+                                }}
+                              >
+                                <img src={cat.imageUrl} alt="" className="home-header__cat-thumb" />
+                                <div className="home-header__cat-info">
+                                  <strong>{cat.name}</strong>
+                                  <small>{cat.count} sản phẩm</small>
+                                </div>
+                              </button>
+                            ))}
+                          </div>
+                        </div>
+                      </div>
+                    )}
+                  </li>
+                );
+              }
+
+              return (
+                <li
+                  key={item.id}
+                  className={`home-header__nav-item ${activeNav === item.id ? 'home-header__nav-item--active' : ''}`}
                 >
-                  {item.label}
-                </a>
-              </li>
-            ))}
+                  <a
+                    href={`#${item.id}`}
+                    aria-current={activeNav === item.id ? 'true' : undefined}
+                    onClick={(e) => handleNavClick(e, item.id)}
+                  >
+                    {item.label}
+                  </a>
+                </li>
+              );
+            })}
           </ul>
 
           <div className="home-header__subnav-right">

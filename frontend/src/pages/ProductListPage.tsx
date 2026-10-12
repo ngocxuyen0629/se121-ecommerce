@@ -23,6 +23,7 @@ import { HomeHeader } from '../components/home/HomeHeader';
 import { HomeFooter } from '../components/home/HomeFooter';
 import { AiChatWidget } from '../components/home/AiChatWidget';
 import {
+  APP_CATEGORIES,
   MOCK_CATEGORIES,
   MOCK_PRODUCTS,
   type ProductItemData,
@@ -49,6 +50,27 @@ interface UserSession {
   email?: string;
   role?: string;
 }
+
+const mapCategoryIdToCatId = (catId?: number | string): string => {
+  const target = catId ?? (typeof window !== 'undefined' ? new URLSearchParams(window.location.search).get('category') : null);
+  if (target == null || target === '' || target === '0' || target === 0 || target === 'all') return 'all';
+  const num = Number(target);
+  if (!isNaN(num)) {
+    const foundByNum = APP_CATEGORIES.find((c) => c.numId === num);
+    if (foundByNum) return foundByNum.id;
+    if (num > 0 && num < MOCK_CATEGORIES.length) return MOCK_CATEGORIES[num].id;
+  }
+  const str = String(target).toLowerCase();
+  const found = MOCK_CATEGORIES.find((c) => c.id === str || c.slug === str);
+  if (found) return found.id;
+  if (str.includes('rau')) return 'rau-la';
+  if (str.includes('cu-qua') || str.includes('cu') || str.includes('qua')) return 'cu-qua';
+  if (str.includes('trai-cay') || str.includes('trai')) return 'trai-cay';
+  if (str.includes('nam')) return 'nam-thao-moc';
+  if (str.includes('gao')) return 'gao-nep';
+  if (str.includes('ocop')) return 'dac-san-ocop';
+  return 'all';
+};
 
 export const ProductListPage: FC<ProductListPageProps> = ({
   categoryId,
@@ -105,25 +127,35 @@ export const ProductListPage: FC<ProductListPageProps> = ({
     showToast('Đã đăng xuất thành công!');
   };
 
-  // 2. Category selection
-  const [selectedCatId, setSelectedCatId] = useState<string>(() => {
-    if (categoryId) {
-      const idx = categoryId % MOCK_CATEGORIES.length;
-      return MOCK_CATEGORIES[idx]?.id || 'all';
-    }
-    return 'all';
-  });
+  // 2. Pagination state
+  const [currentPage, setCurrentPage] = useState<number>(1);
+  const [pageSize, setPageSize] = useState<number>(16);
+
+  // 3. Category selection: derived with user override support
+  const [prevCategoryId, setPrevCategoryId] = useState(categoryId);
+  const [overrideCatId, setOverrideCatId] = useState<string | null>(null);
+
+  if (categoryId !== prevCategoryId) {
+    setPrevCategoryId(categoryId);
+    setOverrideCatId(null);
+  }
+
+  const selectedCatId = overrideCatId ?? mapCategoryIdToCatId(categoryId);
 
   const handleSelectCategory = (id: string) => {
-    setSelectedCatId(id);
+    setOverrideCatId(id);
     setCurrentPage(1);
     if (onSelectCategory) {
-      const idx = MOCK_CATEGORIES.findIndex((c) => c.id === id);
-      onSelectCategory(idx > 0 ? idx : undefined);
+      if (id === 'all') {
+        onSelectCategory(undefined);
+      } else {
+        const found = APP_CATEGORIES.find((c) => c.id === id);
+        onSelectCategory(found ? found.numId : undefined);
+      }
     }
   };
 
-  // 3. Filters State (Clean initial state - no filters pre-selected)
+  // 4. Filters State (Clean initial state - no filters pre-selected)
   const [selectedCerts, setSelectedCerts] = useState<string[]>([]);
   const [selectedRegions, setSelectedRegions] = useState<string[]>([]);
   const [priceRadio, setPriceRadio] = useState<string>('all');
@@ -132,13 +164,9 @@ export const ProductListPage: FC<ProductListPageProps> = ({
   const [selectedHarvests, setSelectedHarvests] = useState<string[]>([]);
   const [selectedPackagings, setSelectedPackagings] = useState<string[]>([]);
 
-  // 4. Sort & View Mode
+  // 5. Sort & View Mode
   const [sortOrder, setSortOrder] = useState<string>('popular');
   const [viewMode, setViewMode] = useState<'grid' | 'list'>('grid');
-
-  // 5. Pagination
-  const [currentPage, setCurrentPage] = useState<number>(1);
-  const [pageSize, setPageSize] = useState<number>(16);
 
   // 6. Interactive states (Favorites, Selected Product Modal, Toast)
   const [favorites, setFavorites] = useState<Record<number, boolean>>({});
@@ -188,7 +216,7 @@ export const ProductListPage: FC<ProductListPageProps> = ({
     setMaxPriceInput('');
     setSelectedHarvests([]);
     setSelectedPackagings([]);
-    setSelectedCatId('all');
+    setOverrideCatId('all');
     setCurrentPage(1);
     showToast('Đã xóa tất cả bộ lọc');
   };
@@ -207,7 +235,18 @@ export const ProductListPage: FC<ProductListPageProps> = ({
       // Category filter
       if (selectedCatId !== 'all') {
         const cat = MOCK_CATEGORIES.find((c) => c.id === selectedCatId);
-        if (cat && p.category !== cat.name) return false;
+        if (cat) {
+          const match =
+            p.category === cat.name ||
+            p.categorySlug === cat.slug ||
+            (selectedCatId === 'rau-la' && (p.categorySlug === 'rau-la' || p.category.includes('Rau'))) ||
+            (selectedCatId === 'cu-qua' && (p.categorySlug === 'cu-qua' || p.category.includes('Củ') || p.categorySlug === 'cu-qua-dalat')) ||
+            (selectedCatId === 'trai-cay' && (p.categorySlug === 'trai-cay' || p.categorySlug === 'trai-cay-nhiet-doi' || p.category.includes('Trái cây'))) ||
+            (selectedCatId === 'nam-thao-moc' && (p.categorySlug === 'nam-thao-moc' || p.category.includes('Nấm'))) ||
+            (selectedCatId === 'gao-nep' && (p.categorySlug === 'gao-nep' || p.categorySlug === 'gao-ngu-coc-sach' || p.category.includes('Gạo'))) ||
+            (selectedCatId === 'dac-san-ocop' && (p.categorySlug === 'dac-san-ocop' || p.category.includes('OCOP') || p.certType === 'OCOP'));
+          if (!match) return false;
+        }
       }
 
       // Certifications filter
@@ -264,6 +303,9 @@ export const ProductListPage: FC<ProductListPageProps> = ({
 
   // Active filter chips list
   const handleRemoveChip = (type: string, val?: string) => {
+    if (type === 'category') {
+      handleSelectCategory('all');
+    }
     if (type === 'cert' && val) setSelectedCerts((prev) => prev.filter((i) => i !== val));
     if (type === 'region' && val) setSelectedRegions((prev) => prev.filter((i) => i !== val));
     if (type === 'price') {
@@ -274,6 +316,16 @@ export const ProductListPage: FC<ProductListPageProps> = ({
   };
 
   const activeChips: { id: string; type: string; value?: string; label: string }[] = [];
+  if (selectedCatId !== 'all') {
+    const cat = MOCK_CATEGORIES.find((c) => c.id === selectedCatId);
+    if (cat) {
+      activeChips.push({
+        id: `cat-${selectedCatId}`,
+        type: 'category',
+        label: `Danh mục: ${cat.name}`,
+      });
+    }
+  }
   selectedCerts.forEach((c) => {
     const label = c === 'VIETGAP' ? 'Tiêu chuẩn: VietGAP' : c === 'OCOP' ? 'OCOP 4-5 Sao' : c;
     activeChips.push({ id: `cert-${c}`, type: 'cert', value: c, label });
@@ -308,8 +360,15 @@ export const ProductListPage: FC<ProductListPageProps> = ({
         onLogout={handleLogout}
         cartCount={cartCount}
         onNavigateCart={onNavigateCart}
-        activeNavId="san-pham"
-        onNavigateProducts={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
+        activeNavId="danh-muc"
+        onNavigateProducts={(catId) => {
+          if (!catId || catId === 0) {
+            handleSelectCategory('all');
+          } else {
+            const found = APP_CATEGORIES.find((c) => c.numId === catId);
+            handleSelectCategory(found ? found.id : 'all');
+          }
+        }}
       />
 
       {/* Main Container */}
@@ -318,11 +377,11 @@ export const ProductListPage: FC<ProductListPageProps> = ({
         <nav className="plist-breadcrumb" aria-label="Breadcrumb">
           <button type="button" onClick={onNavigateHome}>Trang chủ</button>
           <span className="plist-breadcrumb__sep">›</span>
-          <button type="button" onClick={() => handleSelectCategory('all')}>Nông sản tươi sạch</button>
+          <button type="button" onClick={() => handleSelectCategory('all')}>Danh mục</button>
           <span className="plist-breadcrumb__sep">›</span>
           <span className="plist-breadcrumb__current">
             {selectedCatId === 'all'
-              ? 'Rau củ & Trái cây tuyển chọn'
+              ? 'Tất cả nông sản tuyển chọn'
               : MOCK_CATEGORIES.find((c) => c.id === selectedCatId)?.name}
           </span>
         </nav>
@@ -357,25 +416,7 @@ export const ProductListPage: FC<ProductListPageProps> = ({
           </svg>
         </section>
 
-        {/* 4. Horizontal Category Pills Bar */}
-        <div className="plist-categories">
-          {MOCK_CATEGORIES.map((cat) => {
-            const isActive = selectedCatId === cat.id;
-            return (
-              <button
-                key={cat.id}
-                type="button"
-                className={`plist-cat-pill ${isActive ? 'plist-cat-pill--active' : ''}`}
-                onClick={() => handleSelectCategory(cat.id)}
-              >
-                <span>{cat.name}</span>
-                <span className="plist-cat-pill__count">{cat.count}</span>
-              </button>
-            );
-          })}
-        </div>
-
-        {/* 5. Two-Column Layout (Sidebar + Grid) */}
+        {/* 4. Two-Column Layout (Sidebar + Grid) */}
         <div className="plist-layout">
           {/* Left Column: Filter Sidebar */}
           <aside className="plist-sidebar">
@@ -388,7 +429,32 @@ export const ProductListPage: FC<ProductListPageProps> = ({
               </button>
             </div>
 
-            {/* Filter 1: Tiêu chuẩn & Chứng nhận */}
+            {/* Filter 1: Danh mục sản phẩm */}
+            <div className="plist-filter-group">
+              <div className="plist-filter-group__header">
+                <span>Danh mục sản phẩm</span>
+                <LayoutGrid size={14} />
+              </div>
+              <div className="plist-filter-group__list">
+                {MOCK_CATEGORIES.map((cat) => (
+                  <label key={cat.id} className="plist-filter-item">
+                    <span className="plist-filter-item__left">
+                      <input
+                        type="radio"
+                        name="sidebarCategoryFilter"
+                        checked={selectedCatId === cat.id}
+                        onChange={() => {}}
+                        onClick={() => handleSelectCategory(cat.id)}
+                      />
+                      <span>{cat.name}</span>
+                    </span>
+                    <span className="plist-filter-item__count">{cat.count}</span>
+                  </label>
+                ))}
+              </div>
+            </div>
+
+            {/* Filter 2: Tiêu chuẩn & Chứng nhận */}
             <div className="plist-filter-group">
               <div className="plist-filter-group__header">
                 <span>Tiêu chuẩn &amp; Chứng nhận</span>
@@ -564,9 +630,13 @@ export const ProductListPage: FC<ProductListPageProps> = ({
             {/* Top Toolbar */}
             <div className="plist-main__head">
               <div>
-                <h2 className="plist-main__title">Rau củ quả sạch tuyển chọn</h2>
+                <h2 className="plist-main__title">
+                  {selectedCatId === 'all'
+                    ? 'Rau củ quả sạch tuyển chọn'
+                    : MOCK_CATEGORIES.find((c) => c.id === selectedCatId)?.name || 'Nông sản tuyển chọn'}
+                </h2>
                 <p className="plist-main__count">
-                  Hiển thị 1 – {filteredProducts.length} trong số 524 sản phẩm nông sản sạch
+                  Hiển thị 1 – {filteredProducts.length} trong số {filteredProducts.length} sản phẩm {selectedCatId === 'all' ? 'nông sản sạch' : 'thuộc danh mục'}
                 </p>
               </div>
 
