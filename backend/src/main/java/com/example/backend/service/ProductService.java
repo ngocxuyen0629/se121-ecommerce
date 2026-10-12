@@ -40,6 +40,11 @@ public class ProductService {
     // ===== Public / Client =====
 
     @Transactional(readOnly = true)
+    public java.util.List<String> getRegions() {
+        return productRepository.findDistinctRegions();
+    }
+
+    @Transactional(readOnly = true)
     public PageResponse<ProductResponse> search(ProductFilter filter, String sort, int page, int size) {
         // Khách hàng không thấy sản phẩm đã ẩn
         Specification<Product> spec = buildSpec(filter).and((root, query, cb) -> cb.notEqual(root.get("status"), ProductStatus.HIDDEN));

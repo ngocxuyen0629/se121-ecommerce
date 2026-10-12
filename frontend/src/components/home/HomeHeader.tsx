@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef, type FC } from 'react';
+import { useEffect, useRef, useState, type FC, type MouseEvent } from 'react';
 import {
   MapPin,
   Search,
@@ -21,6 +21,16 @@ import { addressService } from '../../services/addressService';
 import type { AddressItem } from '../../types/profile';
 import './HomeHeader.css';
 
+// id trùng với id của các section trên trang chủ ('home' = đầu trang)
+const NAV_ITEMS = [
+  { id: 'home', label: 'Trang chủ' },
+  { id: 'san-pham', label: 'Sản phẩm' },
+  { id: 'giao-nhanh', label: 'Giao nhanh' },
+  { id: 'truy-xuat', label: 'Truy xuất nguồn gốc' },
+  { id: 'khuyen-mai', label: 'Khuyến mãi' },
+  { id: 've-chung-toi', label: 'Về chúng tôi' },
+];
+
 interface HomeHeaderProps {
   onNavigateAuth: (tab: 'login' | 'register') => void;
   onNavigateHome: () => void;
@@ -28,6 +38,7 @@ interface HomeHeaderProps {
   currentUser?: { fullName?: string; email?: string } | null;
   onLogout?: () => void;
   cartCount?: number;
+  onNavigateCart?: () => void;
 }
 
 export const HomeHeader: FC<HomeHeaderProps> = ({
@@ -36,10 +47,13 @@ export const HomeHeader: FC<HomeHeaderProps> = ({
   onNavigateProfile,
   currentUser,
   onLogout,
-  cartCount = 2,
+  cartCount = 0,
+  onNavigateCart,
 }) => {
   const [searchQuery, setSearchQuery] = useState('');
   const [showUserDropdown, setShowUserDropdown] = useState(false);
+
+  // --- Tính năng từ feat/home: Notifications, Address, Click outside ---
   const [showNotifications, setShowNotifications] = useState(false);
   const [showLocationDropdown, setShowLocationDropdown] = useState(false);
   const [addresses, setAddresses] = useState<AddressItem[]>([]);
@@ -124,12 +138,45 @@ export const HomeHeader: FC<HomeHeaderProps> = ({
     setIsEditingGuestAddress(false);
   };
 
-  const popularTags = [
-    'Rau xà lách',
-    'Dưa lưới Huỳnh Long',
-    'Cà chua bi Dalat',
-    'Gạo ST25',
-  ];
+  // --- Tính năng từ develop: Scroll-spy Navigation ---
+  const [activeNav, setActiveNav] = useState('home');
+  // Khi vừa bấm menu, tạm dừng scroll-spy để mục được chọn không bị nhảy trong lúc cuộn
+  const lockUntil = useRef(0);
+
+  useEffect(() => {
+    const onScroll = () => {
+      if (performance.now() < lockUntil.current) return;
+      const headerOffset = (document.querySelector('.home-header') as HTMLElement | null)?.offsetHeight ?? 0;
+      const line = headerOffset + 40;
+      const atBottom = window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 4;
+      let current = 'home';
+      for (const item of NAV_ITEMS) {
+        if (item.id === 'home') continue;
+        const el = document.getElementById(item.id);
+        if (el && el.getBoundingClientRect().top <= line) current = item.id;
+      }
+      // Cuối trang: section cuối có thể quá ngắn để chạm tới đường kẻ, chọn mục cuối cùng
+      if (atBottom && window.scrollY > 0) current = NAV_ITEMS[NAV_ITEMS.length - 1].id;
+      setActiveNav(current);
+    };
+    onScroll();
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => window.removeEventListener('scroll', onScroll);
+  }, []);
+
+  const handleNavClick = (e: MouseEvent<HTMLAnchorElement>, id: string) => {
+    e.preventDefault();
+    setActiveNav(id);
+    lockUntil.current = e.timeStamp + 900;
+    if (id === 'home') {
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      return;
+    }
+    const el = document.getElementById(id);
+    if (!el) return;
+    const headerOffset = (document.querySelector('.home-header') as HTMLElement | null)?.offsetHeight ?? 0;
+    window.scrollTo({ top: el.getBoundingClientRect().top + window.scrollY - headerOffset, behavior: 'smooth' });
+  };
 
   return (
     <header className="home-header">
@@ -423,26 +470,24 @@ export const HomeHeader: FC<HomeHeaderProps> = ({
                 <span>Tìm kiếm</span>
               </button>
             </form>
-
-            <div className="home-header__search-tags">
-              {popularTags.map((tag) => (
-                <button
-                  key={tag}
-                  type="button"
-                  className="home-header__tag-btn"
-                  onClick={() => setSearchQuery(tag)}
-                >
-                  {tag}
-                </button>
-              ))}
-            </div>
           </div>
 
           {/* Right Action Icons & User Account Area */}
           <div className="home-header__actions">
+            {/* Các tiện ích chung bên ngoài */}
+            <button className="home-header__action-icon" aria-label="Đơn hàng">
+              <Package size={20} />
+            </button>
+
+            <button className="home-header__action-icon" aria-label="Giỏ hàng" onClick={onNavigateCart}>
+              <ShoppingBag size={20} />
+              <span className="home-header__badge">{cartCount}</span>
+            </button>
+
+            {/* Khu vực tài khoản / thông báo cá nhân */}
             {currentUser ? (
-              <>
-                {/* 1. Notifications */}
+              <div className="home-header__user-wrapper">
+                {/* 1. Notifications với dropdown */}
                 <div className="home-header__notif-wrapper" ref={notifWrapperRef}>
                   <button
                     type="button"
@@ -618,24 +663,20 @@ export const HomeHeader: FC<HomeHeaderProps> = ({
       <nav className="home-header__subnav">
         <div className="home-header__container home-header__subnav-inner">
           <ul className="home-header__nav-list">
-            <li className="home-header__nav-item home-header__nav-item--active">
-              <a href="#home">Trang chủ</a>
-            </li>
-            <li className="home-header__nav-item">
-              <a href="#san-pham">Sản phẩm</a>
-            </li>
-            <li className="home-header__nav-item">
-              <a href="#giao-nhanh">Giao nhanh</a>
-            </li>
-            <li className="home-header__nav-item">
-              <a href="#truy-xuat">Truy xuất nguồn gốc</a>
-            </li>
-            <li className="home-header__nav-item">
-              <a href="#khuyen-mai">Khuyến mãi</a>
-            </li>
-            <li className="home-header__nav-item">
-              <a href="#ve-chung-toi">Về chúng tôi</a>
-            </li>
+            {NAV_ITEMS.map((item) => (
+              <li
+                key={item.id}
+                className={`home-header__nav-item ${activeNav === item.id ? 'home-header__nav-item--active' : ''}`}
+              >
+                <a
+                  href={`#${item.id}`}
+                  aria-current={activeNav === item.id ? 'true' : undefined}
+                  onClick={(e) => handleNavClick(e, item.id)}
+                >
+                  {item.label}
+                </a>
+              </li>
+            ))}
           </ul>
 
           <div className="home-header__subnav-right">

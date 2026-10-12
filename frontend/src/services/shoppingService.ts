@@ -1,0 +1,221 @@
+import { request } from './apiClient';
+import type { ApiResponse } from './addressService';
+
+export interface CartItem {
+  id: number;
+  productId: number;
+  productName: string;
+  imageUrl: string | null;
+  unit: string;
+  unitPrice: number;
+  quantity: number;
+  lineTotal: number;
+  available: boolean;
+}
+
+export interface Cart {
+  items: CartItem[];
+  totalItems: number;
+  subtotal: number;
+}
+
+export interface CheckoutPreview {
+  subtotal: number;
+  voucherCode: string | null;
+  discountAmount: number;
+  shippingFee: number;
+  totalAmount: number;
+}
+
+export type PaymentMethod = 'COD' | 'MOCK_ONLINE';
+
+export interface CreateOrderPayload {
+  addressId: number;
+  paymentMethod: PaymentMethod;
+  voucherCode?: string;
+  note?: string;
+}
+
+export interface OrderItem {
+  productId: number;
+  productName: string;
+  imageUrl: string | null;
+  unit: string;
+  unitPrice: number;
+  quantity: number;
+  lineTotal: number;
+}
+
+export interface Order {
+  id: number;
+  orderCode: string;
+  status: string;
+  paymentMethod: PaymentMethod;
+  receiverName: string;
+  receiverPhone: string;
+  shippingAddress: string;
+  note: string | null;
+  voucherCode: string | null;
+  subtotal: number;
+  discountAmount: number;
+  shippingFee: number;
+  totalAmount: number;
+  items: OrderItem[];
+  createdAt: string;
+}
+
+export interface ProductSummary {
+  id: number;
+  name: string;
+  categoryName: string;
+  price: number;
+  unit: string;
+  imageUrls: string[] | null;
+  status: string;
+  description?: string | null;
+  vendorName?: string | null;
+  region?: string | null;
+  season?: string | null;
+  certifications?: string[] | null;
+  cultivationProcess?: string | null;
+  harvestDate?: string | null;
+  expiryDate?: string | null;
+  freshnessNote?: string | null;
+}
+
+export const SEASON_LABELS: Record<string, string> = {
+  SPRING: 'Mùa xuân',
+  SUMMER: 'Mùa hè',
+  AUTUMN: 'Mùa thu',
+  WINTER: 'Mùa đông',
+  ALL_YEAR: 'Quanh năm',
+};
+
+export const CERT_LABELS: Record<string, string> = {
+  VIETGAP: 'VietGAP',
+  GLOBALGAP: 'GlobalGAP',
+  OCOP: 'OCOP',
+  ORGANIC: 'Hữu cơ',
+};
+
+export interface Category {
+  id: number;
+  name: string;
+  slug: string;
+  description: string | null;
+  imageUrl: string | null;
+  productCount?: number;
+}
+
+export interface ProductPage {
+  content: ProductSummary[];
+  page: number;
+  size: number;
+  totalElements: number;
+  totalPages: number;
+}
+
+export const UNIT_LABELS: Record<string, string> = {
+  KG: 'kg',
+  GRAM: 'g',
+  BUNDLE: 'bó',
+  TRAY: 'khay',
+  BOX: 'hộp',
+  BAG: 'túi',
+  PIECE: 'cái',
+};
+
+export const formatVnd = (n: number) => Math.round(n).toLocaleString('vi-VN') + 'đ';
+
+export const isLoggedIn = () =>
+  !!(localStorage.getItem('accessToken') || sessionStorage.getItem('accessToken'));
+
+export const shoppingService = {
+  getProducts: async (size = 8): Promise<ProductSummary[]> => {
+    const res = await request<ApiResponse<{ content: ProductSummary[] }>>(`/products?size=${size}`);
+    return res.data.content;
+  },
+
+  getCategories: async (): Promise<Category[]> =>
+    // API không đảm bảo thứ tự: sắp theo id để thẻ danh mục ổn định
+    (await request<ApiResponse<Category[]>>('/categories')).data.sort((a, b) => a.id - b.id),
+
+  getRegions: async (): Promise<string[]> =>
+    (await request<ApiResponse<string[]>>('/products/regions')).data,
+
+  searchProducts: async (opts: {
+    categoryId?: number;
+    keyword?: string;
+    region?: string;
+    season?: string;
+    certification?: string;
+    minPrice?: number;
+    maxPrice?: number;
+    sort?: string;
+    page?: number;
+    size?: number;
+  }): Promise<ProductPage> => {
+    const q = new URLSearchParams();
+    if (opts.categoryId) q.set('categoryId', String(opts.categoryId));
+    if (opts.keyword) q.set('keyword', opts.keyword);
+    if (opts.region) q.set('region', opts.region);
+    if (opts.season) q.set('season', opts.season);
+    if (opts.certification) q.set('certification', opts.certification);
+    if (opts.minPrice != null) q.set('minPrice', String(opts.minPrice));
+    if (opts.maxPrice != null) q.set('maxPrice', String(opts.maxPrice));
+    q.set('sort', opts.sort ?? 'newest');
+    q.set('page', String(opts.page ?? 0));
+    q.set('size', String(opts.size ?? 12));
+    return (await request<ApiResponse<ProductPage>>(`/products?${q.toString()}`)).data;
+  },
+
+  findProductIdByName: async (name: string): Promise<number | null> => {
+    const res = await request<ApiResponse<{ content: ProductSummary[] }>>(
+      `/products?size=1&keyword=${encodeURIComponent(name)}`,
+    );
+    return res.data.content[0]?.id ?? null;
+  },
+
+  getCart: async (): Promise<Cart> => (await request<ApiResponse<Cart>>('/cart')).data,
+
+  addToCart: async (productId: number, quantity = 1): Promise<Cart> =>
+    (
+      await request<ApiResponse<Cart>>('/cart/items', {
+        method: 'POST',
+        body: JSON.stringify({ productId, quantity }),
+      })
+    ).data,
+
+  updateQuantity: async (itemId: number, quantity: number): Promise<Cart> =>
+    (
+      await request<ApiResponse<Cart>>(`/cart/items/${itemId}`, {
+        method: 'PUT',
+        body: JSON.stringify({ quantity }),
+      })
+    ).data,
+
+  removeItem: async (itemId: number): Promise<Cart> =>
+    (await request<ApiResponse<Cart>>(`/cart/items/${itemId}`, { method: 'DELETE' })).data,
+
+  clearCart: async (): Promise<Cart> =>
+    (await request<ApiResponse<Cart>>('/cart', { method: 'DELETE' })).data,
+
+  previewCheckout: async (voucherCode?: string): Promise<CheckoutPreview> =>
+    (
+      await request<ApiResponse<CheckoutPreview>>('/checkout/preview', {
+        method: 'POST',
+        body: JSON.stringify({ voucherCode: voucherCode || null }),
+      })
+    ).data,
+
+  createOrder: async (payload: CreateOrderPayload): Promise<Order> =>
+    (
+      await request<ApiResponse<Order>>('/orders', {
+        method: 'POST',
+        body: JSON.stringify(payload),
+      })
+    ).data,
+
+  getOrder: async (id: number): Promise<Order> =>
+    (await request<ApiResponse<Order>>(`/orders/${id}`)).data,
+};
