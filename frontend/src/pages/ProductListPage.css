@@ -1,56 +1,974 @@
-.plist-banner { background: #14532d center / cover no-repeat; }
-.plist-banner__overlay { background: linear-gradient(90deg, rgba(20, 83, 45, .9), rgba(20, 83, 45, .55)); color: #fff; padding: 32px max(24px, calc((100% - 1400px) / 2 + 24px)); }
-.plist-banner__overlay h2 { margin: 0 0 6px; font-size: 28px; }
-.plist-banner__overlay p { margin: 0 0 10px; opacity: .92; }
-.plist-banner__count { display: inline-block; background: rgba(255, 255, 255, .18); padding: 4px 12px; border-radius: 999px; font-size: 13px; }
+/* =====================================================================
+   PRODUCT LIST PAGE (NÔNG SẢN TƯƠI TUYỂN CHỌN)
+   Style based on Modern Clean Organic Design System
+===================================================================== */
 
-/* Khung nội dung rộng hơn, bộ lọc nằm sát trái; minmax(0, 1fr) để cột sản phẩm không bị nội dung đẩy tràn/đè */
-.plist.plist--with-side { max-width: 1400px; padding: 0 24px; display: grid; grid-template-columns: 260px minmax(0, 1fr); gap: 24px; align-items: start; }
-@media (max-width: 860px) { .plist.plist--with-side { grid-template-columns: minmax(0, 1fr); padding: 0 16px; } }
-.plist-side { min-width: 0; position: sticky; top: 16px; align-self: start; max-height: calc(100vh - 32px); overflow-y: auto; }
-@media (max-width: 860px) { .plist-side { position: static; max-height: none; } }
-.plist-main { min-width: 0; }
-.plist-filter { display: grid; gap: 12px; }
-.plist-filter label { display: grid; gap: 4px; min-width: 0; font-size: 13px; color: #374151; font-weight: 600; }
-.plist-filter input, .plist-filter select, .plist__head select { box-sizing: border-box; width: 100%; min-width: 0; border: 1px solid #d1d5db; border-radius: 8px; padding: 8px 10px; font: inherit; background: #fff; }
-.plist-filter__price { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px; }
-.plist__head select { width: auto; min-width: 160px; }
-.plist__grid--3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-@media (max-width: 1000px) { .plist__grid--3 { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-@media (max-width: 520px) { .plist__grid--3 { grid-template-columns: minmax(0, 1fr); } }
-.plist__grid--loading { opacity: .55; transition: opacity .15s; }
-.plist-active { display: flex; gap: 6px; flex-wrap: wrap; }
-.plist-active__chip { display: inline-flex; align-items: center; gap: 4px; background: #ecfdf5; color: #166534; border: 1px solid #bbf7d0; border-radius: 999px; padding: 3px 10px; font-size: 12.5px; cursor: pointer; }
+.plist-page {
+  min-height: 100vh;
+  background-color: #f8faf8;
+  color: #111827;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+}
 
-.pcard__img { position: relative; padding: 0; border: none; background: none; cursor: pointer; display: block; }
-.pcard__status { position: absolute; top: 8px; left: 8px; background: #f59e0b; color: #fff; font-size: 12px; font-weight: 700; padding: 3px 9px; border-radius: 999px; }
-.pcard__status--out { background: #6b7280; }
-.pcard__certs { display: flex; flex-wrap: wrap; gap: 4px; min-height: 20px; }
-.badge-cert { display: inline-flex; align-items: center; gap: 3px; background: #dcfce7; color: #166534; font-size: 11px; font-weight: 700; padding: 2px 7px; border-radius: 999px; }
-.badge-cert--status { background: #fef3c7; color: #92400e; }
-.pcard__name--link { background: none; border: none; padding: 0; text-align: left; cursor: pointer; font: inherit; font-weight: 600; font-size: 14px; color: inherit; }
-.pcard__name--link:hover { color: #15803d; }
-.pcard__meta { display: flex; align-items: center; gap: 4px; }
-.pcard__price span { color: #6b7280; font-weight: 400; font-size: 12.5px; }
-.pcard__actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: auto; }
-.pcard__actions .shop-btn { margin-top: 0; }
+.plist-container {
+  max-width: 1360px;
+  margin: 0 auto;
+  padding: 0 20px;
+}
 
-.pmodal { position: fixed; inset: 0; background: rgba(15, 23, 42, .55); display: flex; align-items: center; justify-content: center; padding: 16px; z-index: 2000; }
-.pmodal__box { position: relative; background: #fff; border-radius: 16px; width: min(920px, 100%); max-height: 92vh; overflow: auto; display: grid; grid-template-columns: 1fr 1fr; gap: 24px; padding: 24px; }
-@media (max-width: 760px) { .pmodal__box { grid-template-columns: 1fr; } }
-.pmodal__close { position: absolute; top: 10px; right: 10px; border: none; background: #f3f4f6; border-radius: 50%; width: 32px; height: 32px; cursor: pointer; display: flex; align-items: center; justify-content: center; }
-.pmodal__main { width: 100%; aspect-ratio: 1 / 1; object-fit: cover; border-radius: 12px; background: #e5e7eb; }
-.pmodal__thumbs { display: flex; gap: 8px; margin-top: 8px; }
-.pmodal__thumbs button { border: 2px solid transparent; padding: 0; border-radius: 8px; overflow: hidden; width: 64px; height: 64px; cursor: pointer; background: none; }
-.pmodal__thumbs button.is-active { border-color: #16a34a; }
-.pmodal__thumbs img { width: 100%; height: 100%; object-fit: cover; }
-.pmodal__info h2 { margin: 8px 0 4px; font-size: 22px; }
-.pmodal__price { font-size: 24px; font-weight: 800; color: #15803d; margin-bottom: 8px; }
-.pmodal__price span { font-size: 14px; color: #6b7280; font-weight: 400; }
-.pmodal__facts { display: grid; grid-template-columns: 120px 1fr; gap: 6px 12px; margin: 12px 0; font-size: 14px; }
-.pmodal__facts dt { color: #6b7280; }
-.pmodal__facts dd { margin: 0; font-weight: 600; }
-.pmodal__block { background: #f6f8f5; border-radius: 10px; padding: 10px 12px; margin-bottom: 10px; font-size: 14px; }
-.pmodal__block p { margin: 4px 0 0; color: #374151; }
-.pmodal__buy { display: flex; gap: 12px; align-items: center; margin-top: 14px; }
-.pmodal__buy .shop-btn { flex: 1; }
+/* 1. Breadcrumbs */
+.plist-breadcrumb {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 14px 0;
+  font-size: 13px;
+  color: #6b7280;
+}
+
+.plist-breadcrumb a,
+.plist-breadcrumb button {
+  background: none;
+  border: none;
+  padding: 0;
+  color: #6b7280;
+  font-size: 13px;
+  cursor: pointer;
+  text-decoration: none;
+  transition: color 0.15s;
+}
+
+.plist-breadcrumb a:hover,
+.plist-breadcrumb button:hover {
+  color: #166534;
+  text-decoration: underline;
+}
+
+.plist-breadcrumb__sep {
+  color: #9ca3af;
+  font-size: 12px;
+}
+
+.plist-breadcrumb__current {
+  color: #111827;
+  font-weight: 600;
+}
+
+/* 2. Hero Green Banner */
+.plist-hero {
+  position: relative;
+  background: linear-gradient(135deg, #1b6336 0%, #17522d 60%, #134625 100%);
+  border-radius: 18px;
+  padding: 34px 40px;
+  color: #ffffff;
+  overflow: hidden;
+  box-shadow: 0 4px 20px rgba(22, 101, 52, 0.12);
+  margin-bottom: 24px;
+}
+
+.plist-hero__content {
+  position: relative;
+  z-index: 2;
+  max-width: 820px;
+}
+
+.plist-hero__badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: rgba(255, 255, 255, 0.15);
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  color: #bbf7d0;
+  font-size: 11.5px;
+  font-weight: 700;
+  letter-spacing: 0.5px;
+  padding: 4px 12px;
+  border-radius: 999px;
+  text-transform: uppercase;
+  margin-bottom: 12px;
+  backdrop-filter: blur(4px);
+}
+
+.plist-hero__title {
+  font-size: 32px;
+  font-weight: 800;
+  letter-spacing: -0.5px;
+  margin: 0 0 10px 0;
+  line-height: 1.25;
+  color: #ffffff;
+}
+
+.plist-hero__subtitle {
+  font-size: 14.5px;
+  line-height: 1.55;
+  color: rgba(255, 255, 255, 0.88);
+  margin: 0 0 22px 0;
+}
+
+.plist-hero__features {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+}
+
+.plist-hero__feature-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  background: rgba(0, 0, 0, 0.18);
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  padding: 6px 14px;
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: 500;
+  color: #f0fdf4;
+}
+
+.plist-hero__feature-item svg {
+  color: #4ade80;
+}
+
+/* Leaf watermark in background */
+.plist-hero__watermark {
+  position: absolute;
+  right: -20px;
+  bottom: -40px;
+  width: 280px;
+  height: 280px;
+  opacity: 0.18;
+  color: #ffffff;
+  pointer-events: none;
+}
+
+/* 3. Horizontal Category Pills */
+.plist-categories {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  overflow-x: auto;
+  padding-bottom: 6px;
+  margin-bottom: 24px;
+  scrollbar-width: thin;
+}
+
+.plist-categories::-webkit-scrollbar {
+  height: 4px;
+}
+
+.plist-categories::-webkit-scrollbar-thumb {
+  background: #d1d5db;
+  border-radius: 4px;
+}
+
+.plist-cat-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  background: #ffffff;
+  border: 1.5px solid #e5e7eb;
+  padding: 8px 16px;
+  border-radius: 999px;
+  font-size: 13.5px;
+  font-weight: 600;
+  color: #374151;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: all 0.2s ease;
+  user-select: none;
+}
+
+.plist-cat-pill:hover {
+  border-color: #22c55e;
+  color: #166534;
+  background: #f0fdf4;
+}
+
+.plist-cat-pill--active {
+  background: #14532d !important;
+  border-color: #14532d !important;
+  color: #ffffff !important;
+  box-shadow: 0 2px 8px rgba(20, 83, 45, 0.25);
+}
+
+.plist-cat-pill__count {
+  font-size: 11.5px;
+  font-weight: 700;
+  background: #f3f4f6;
+  color: #4b5563;
+  padding: 1px 7px;
+  border-radius: 999px;
+  transition: all 0.2s;
+}
+
+.plist-cat-pill--active .plist-cat-pill__count {
+  background: rgba(255, 255, 255, 0.25);
+  color: #ffffff;
+}
+
+/* 4. Two Columns Layout */
+.plist-layout {
+  display: grid;
+  grid-template-columns: 270px minmax(0, 1fr);
+  gap: 28px;
+  align-items: start;
+  margin-bottom: 48px;
+}
+
+@media (max-width: 992px) {
+  .plist-layout {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* Left Sidebar Filter */
+.plist-sidebar {
+  background: #ffffff;
+  border: 1px solid #e5e7eb;
+  border-radius: 16px;
+  padding: 20px;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04);
+}
+
+.plist-sidebar__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-bottom: 14px;
+  border-bottom: 1.5px solid #f3f4f6;
+  margin-bottom: 18px;
+}
+
+.plist-sidebar__title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 15px;
+  font-weight: 700;
+  color: #111827;
+  margin: 0;
+}
+
+.plist-sidebar__reset-btn {
+  background: none;
+  border: none;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: #166534;
+  cursor: pointer;
+  padding: 0;
+  transition: color 0.15s;
+}
+
+.plist-sidebar__reset-btn:hover {
+  text-decoration: underline;
+  color: #15803d;
+}
+
+/* Filter Section */
+.plist-filter-group {
+  margin-bottom: 22px;
+}
+
+.plist-filter-group:last-child {
+  margin-bottom: 0;
+}
+
+.plist-filter-group__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 13.5px;
+  font-weight: 700;
+  color: #111827;
+  margin-bottom: 10px;
+}
+
+.plist-filter-group__header svg {
+  color: #9ca3af;
+}
+
+.plist-filter-group__list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.plist-filter-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  cursor: pointer;
+  font-size: 13px;
+  color: #374151;
+  user-select: none;
+  transition: color 0.15s;
+}
+
+.plist-filter-item:hover {
+  color: #166534;
+}
+
+.plist-filter-item__left {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.plist-filter-item input[type="checkbox"],
+.plist-filter-item input[type="radio"] {
+  width: 16px;
+  height: 16px;
+  accent-color: #166534;
+  cursor: pointer;
+  border-radius: 4px;
+}
+
+.plist-filter-item__count {
+  font-size: 11.5px;
+  color: #9ca3af;
+  background: #f9fafb;
+  padding: 1px 6px;
+  border-radius: 6px;
+}
+
+/* Price Range Inputs */
+.plist-price-inputs {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 10px;
+}
+
+.plist-price-input {
+  width: 100%;
+  border: 1px solid #d1d5db;
+  border-radius: 6px;
+  padding: 6px 8px;
+  font-size: 12px;
+  color: #111827;
+  background: #ffffff;
+  outline: none;
+}
+
+.plist-price-input:focus {
+  border-color: #166534;
+}
+
+.plist-price-btn {
+  background: #166534;
+  color: #ffffff;
+  border: none;
+  border-radius: 6px;
+  padding: 6px 10px;
+  font-size: 11.5px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: opacity 0.15s;
+}
+
+.plist-price-btn:hover {
+  opacity: 0.9;
+}
+
+/* Right Main Products Area */
+.plist-main {
+  min-width: 0;
+}
+
+.plist-main__head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 14px;
+  flex-wrap: wrap;
+}
+
+.plist-main__title {
+  font-size: 20px;
+  font-weight: 800;
+  color: #111827;
+  margin: 0 0 4px 0;
+}
+
+.plist-main__count {
+  font-size: 13px;
+  color: #6b7280;
+  margin: 0;
+}
+
+.plist-main__controls {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.plist-sort-wrap {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  color: #4b5563;
+}
+
+.plist-sort-select {
+  border: 1px solid #d1d5db;
+  border-radius: 8px;
+  padding: 7px 12px;
+  font-size: 13px;
+  font-weight: 600;
+  color: #374151;
+  background: #ffffff;
+  outline: none;
+  cursor: pointer;
+}
+
+.plist-view-modes {
+  display: flex;
+  border: 1px solid #e5e7eb;
+  border-radius: 8px;
+  overflow: hidden;
+  background: #ffffff;
+}
+
+.plist-view-btn {
+  border: none;
+  background: none;
+  padding: 7px 9px;
+  color: #6b7280;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: all 0.15s;
+}
+
+.plist-view-btn--active {
+  background: #f0fdf4;
+  color: #166534;
+}
+
+/* Active Filter Chips Bar */
+.plist-active-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding: 10px 14px;
+  background: #f3f4f6;
+  border-radius: 8px;
+  margin-bottom: 20px;
+  font-size: 12.5px;
+}
+
+.plist-active-bar__label {
+  color: #6b7280;
+  font-weight: 600;
+}
+
+.plist-active-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: #ffffff;
+  border: 1px solid #d1d5db;
+  color: #374151;
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.plist-active-chip button {
+  background: none;
+  border: none;
+  padding: 0;
+  cursor: pointer;
+  color: #9ca3af;
+  display: flex;
+  align-items: center;
+  transition: color 0.15s;
+}
+
+.plist-active-chip button:hover {
+  color: #dc2626;
+}
+
+.plist-clear-all-link {
+  background: none;
+  border: none;
+  color: #dc2626;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  padding: 0;
+  margin-left: 6px;
+  text-decoration: underline;
+}
+
+/* 5. Product Grid */
+.plist-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 18px;
+  margin-bottom: 28px;
+}
+
+@media (max-width: 1200px) {
+  .plist-grid {
+    grid-template-columns: repeat(3, 1fr);
+  }
+}
+
+@media (max-width: 768px) {
+  .plist-grid {
+    grid-template-columns: repeat(2, 1fr);
+    gap: 12px;
+  }
+}
+
+@media (max-width: 480px) {
+  .plist-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* List View variant */
+.plist-grid--list {
+  grid-template-columns: 1fr;
+}
+
+.plist-grid--list .plist-card {
+  display: grid;
+  grid-template-columns: 200px 1fr;
+}
+
+/* Product Card */
+.plist-card {
+  background: #ffffff;
+  border: 1px solid #e5e7eb;
+  border-radius: 14px;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  transition: all 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+  position: relative;
+}
+
+.plist-card:hover {
+  transform: translateY(-3px);
+  border-color: #86efac;
+  box-shadow: 0 10px 22px rgba(22, 101, 52, 0.08);
+}
+
+/* Card Image Area */
+.plist-card__img-wrap {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  overflow: hidden;
+  background: #f3f4f6;
+  cursor: pointer;
+}
+
+.plist-card__img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transition: transform 0.4s ease;
+}
+
+.plist-card:hover .plist-card__img {
+  transform: scale(1.05);
+}
+
+/* Badges on Image */
+.plist-card__badges {
+  position: absolute;
+  top: 10px;
+  left: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  z-index: 2;
+  align-items: flex-start;
+}
+
+.plist-badge-cert {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  background: #ffffff;
+  color: #15803d;
+  font-size: 10.5px;
+  font-weight: 700;
+  padding: 2.5px 8px;
+  border-radius: 999px;
+  border: 1px solid #86efac;
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.08);
+}
+
+.plist-badge-sub {
+  font-size: 10px;
+  font-weight: 700;
+  padding: 2px 8px;
+  border-radius: 999px;
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.08);
+  color: #ffffff;
+  text-transform: capitalize;
+}
+
+.plist-badge-sub--green {
+  background: #16a34a;
+}
+
+.plist-badge-sub--forest {
+  background: #166534;
+}
+
+.plist-badge-sub--emerald {
+  background: #059669;
+}
+
+.plist-badge-sub--teal {
+  background: #0d9488;
+}
+
+.plist-badge-sub--amber {
+  background: #d97706;
+}
+
+.plist-badge-sub--orange {
+  background: #ea580c;
+}
+
+/* Wishlist Heart Button */
+.plist-card__wish-btn {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.88);
+  border: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  color: #6b7280;
+  z-index: 2;
+  backdrop-filter: blur(4px);
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.1);
+  transition: all 0.2s ease;
+}
+
+.plist-card__wish-btn:hover {
+  background: #ffffff;
+  color: #dc2626;
+  transform: scale(1.1);
+}
+
+.plist-card__wish-btn--active {
+  color: #dc2626 !important;
+  background: #ffffff;
+}
+
+/* Card Body */
+.plist-card__body {
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+}
+
+.plist-card__vendor {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 11.5px;
+  color: #6b7280;
+  margin-bottom: 6px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.plist-card__title {
+  font-size: 13.5px;
+  font-weight: 700;
+  color: #111827;
+  line-height: 1.4;
+  margin: 0 0 8px 0;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  cursor: pointer;
+  transition: color 0.15s;
+}
+
+.plist-card__title:hover {
+  color: #166534;
+}
+
+/* Meta Chips */
+.plist-card__meta-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 12px;
+  flex-wrap: wrap;
+}
+
+.plist-card__meta-chip {
+  font-size: 10.5px;
+  font-weight: 600;
+  padding: 2px 6px;
+  border-radius: 4px;
+  background: #f0fdf4;
+  color: #166534;
+  border: 1px solid #dcfce7;
+}
+
+.plist-card__meta-rating {
+  font-size: 11px;
+  color: #d97706;
+  font-weight: 600;
+}
+
+/* Bottom Price & Add to Cart */
+.plist-card__footer {
+  margin-top: auto;
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 8px;
+  padding-top: 6px;
+}
+
+.plist-card__price-box {
+  display: flex;
+  flex-direction: column;
+}
+
+.plist-card__price-main {
+  font-size: 16px;
+  font-weight: 800;
+  color: #166534;
+}
+
+.plist-card__price-unit {
+  font-size: 12px;
+  font-weight: 400;
+  color: #6b7280;
+}
+
+.plist-card__price-old {
+  font-size: 12px;
+  color: #9ca3af;
+  text-decoration: line-through;
+  margin-top: 1px;
+}
+
+.plist-card__cart-btn {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: #14532d;
+  color: #ffffff;
+  border: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  box-shadow: 0 3px 8px rgba(20, 83, 45, 0.28);
+  transition: all 0.2s ease;
+  flex-shrink: 0;
+}
+
+.plist-card__cart-btn:hover {
+  background: #166534;
+  transform: scale(1.08);
+}
+
+.plist-card__cart-btn:active {
+  transform: scale(0.96);
+}
+
+/* 6. Middle Policy Banner (24h Guarantee) */
+.plist-policy-banner {
+  grid-column: 1 / -1;
+  background: linear-gradient(90deg, #ecfdf5 0%, #f0fdf4 100%);
+  border: 1.5px solid #86efac;
+  border-radius: 14px;
+  padding: 18px 24px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  margin: 10px 0;
+}
+
+@media (max-width: 768px) {
+  .plist-policy-banner {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+}
+
+.plist-policy-banner__left {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.plist-policy-banner__icon {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: #dcfce7;
+  color: #166534;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.plist-policy-banner__title {
+  font-size: 15px;
+  font-weight: 800;
+  color: #14532d;
+  margin: 0 0 4px 0;
+}
+
+.plist-policy-banner__desc {
+  font-size: 12.5px;
+  color: #374151;
+  margin: 0;
+  line-height: 1.45;
+  max-width: 680px;
+}
+
+.plist-policy-banner__btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: #166534;
+  color: #ffffff;
+  border: none;
+  border-radius: 999px;
+  padding: 9px 18px;
+  font-size: 12.5px;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: all 0.2s;
+}
+
+.plist-policy-banner__btn:hover {
+  background: #14532d;
+  transform: translateX(2px);
+}
+
+/* 7. Pagination */
+.plist-pagination {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 20px 0;
+  border-top: 1px solid #e5e7eb;
+  flex-wrap: wrap;
+  gap: 16px;
+}
+
+.plist-pagination__size {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  color: #6b7280;
+}
+
+.plist-pagination__select {
+  border: 1px solid #d1d5db;
+  border-radius: 6px;
+  padding: 4px 8px;
+  font-size: 12.5px;
+  background: #ffffff;
+  color: #374151;
+  cursor: pointer;
+}
+
+.plist-pagination__pages {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.plist-page-btn {
+  min-width: 34px;
+  height: 34px;
+  border-radius: 8px;
+  border: 1px solid #e5e7eb;
+  background: #ffffff;
+  color: #374151;
+  font-size: 13px;
+  font-weight: 600;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  padding: 0 10px;
+  transition: all 0.15s;
+}
+
+.plist-page-btn:hover:not(:disabled) {
+  border-color: #22c55e;
+  color: #166534;
+  background: #f0fdf4;
+}
+
+.plist-page-btn--active {
+  background: #14532d !important;
+  border-color: #14532d !important;
+  color: #ffffff !important;
+}
+
+.plist-page-btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+/* Floating Toast */
+.plist-toast {
+  position: fixed;
+  bottom: 24px;
+  left: 50%;
+  transform: translateX(-50%);
+  background: #14532d;
+  color: #ffffff;
+  padding: 12px 24px;
+  border-radius: 12px;
+  font-size: 14px;
+  font-weight: 600;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.2);
+  z-index: 9999;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  animation: plistSlideUp 0.3s ease;
+}
+
+@keyframes plistSlideUp {
+  from {
+    opacity: 0;
+    transform: translate(-50%, 20px);
+  }
+  to {
+    opacity: 1;
+    transform: translate(-50%, 0);
+  }
+}

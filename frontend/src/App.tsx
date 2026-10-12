@@ -122,7 +122,8 @@ function App() {
         onSelectCategory={(id) => go('products', id ? `/products?category=${id}` : '/products', undefined, id)}
         onNavigateHome={handleNavigateHome}
         onNavigateCart={() => go('cart', '/cart')}
-        onNavigateAuth={() => handleNavigateAuth('login')}
+        onNavigateAuth={(tab) => handleNavigateAuth(tab || 'login')}
+        onNavigateProfile={(tab) => handleNavigateProfile(tab || 'personal_info')}
       />
     );
   }

@@ -27,28 +27,26 @@ interface UserSession {
 }
 
 export const HomePage: FC<HomePageProps> = ({ onNavigateAuth, onNavigateProfile, onNavigateCart, onExploreCategory }) => {
-  const [currentUser, setCurrentUser] = useState<UserSession | null>(null);
+  const [currentUser, setCurrentUser] = useState<UserSession | null>(() => {
+    const token = localStorage.getItem('accessToken') || sessionStorage.getItem('accessToken');
+    const savedUserStr = localStorage.getItem('user') || sessionStorage.getItem('user');
+
+    if (!token || !savedUserStr) {
+      return null;
+    }
+
+    try {
+      return JSON.parse(savedUserStr);
+    } catch {
+      return null;
+    }
+  });
   const [cartCount, setCartCount] = useState(0);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
 
   useEffect(() => {
-    // Read saved user session from localStorage or sessionStorage
     const token = localStorage.getItem('accessToken') || sessionStorage.getItem('accessToken');
-    const savedUserStr = localStorage.getItem('user') || sessionStorage.getItem('user');
-
-    if (!token) {
-      setCurrentUser(null);
-      return;
-    }
-
-    if (savedUserStr) {
-      try {
-        const parsed = JSON.parse(savedUserStr);
-        setCurrentUser(parsed);
-      } catch {
-        setCurrentUser(null);
-      }
-    }
+    if (!token) return;
 
     // Refresh profile in background if logged in
     userService.getMyProfile().then((profile) => {
@@ -133,6 +131,7 @@ export const HomePage: FC<HomePageProps> = ({ onNavigateAuth, onNavigateProfile,
         onLogout={handleLogout}
         cartCount={cartCount}
         onNavigateCart={onNavigateCart}
+        onNavigateProducts={(catId) => onExploreCategory?.(catId ?? 0)}
       />
 
       {/* Main Content Sections */}
