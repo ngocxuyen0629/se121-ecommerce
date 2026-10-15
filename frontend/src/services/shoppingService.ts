@@ -140,6 +140,9 @@ export const shoppingService = {
     // API không đảm bảo thứ tự: sắp theo id để thẻ danh mục ổn định
     (await request<ApiResponse<Category[]>>('/categories')).data.sort((a, b) => a.id - b.id),
 
+  getProductById: async (id: number): Promise<ProductSummary> =>
+    (await request<ApiResponse<ProductSummary>>(`/products/${id}`)).data,
+
   getRegions: async (): Promise<string[]> =>
     (await request<ApiResponse<string[]>>('/products/regions')).data,
 

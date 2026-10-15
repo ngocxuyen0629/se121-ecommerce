@@ -3,13 +3,15 @@ import { HomePage } from './pages/HomePage';
 import { LoginPage } from './pages/LoginPage';
 import { ProfilePage } from './pages/ProfilePage';
 import { ProductListPage } from './pages/ProductListPage';
+import { ProductDetailPage } from './pages/ProductDetailPage';
 import { CartPage } from './pages/CartPage';
 import { CheckoutPage } from './pages/CheckoutPage';
 import { OrderSuccessPage } from './pages/OrderSuccessPage';
 import type { AuthTab } from './types/auth';
 
 interface RouteInfo {
-  page: 'home' | 'auth' | 'profile' | 'cart' | 'checkout' | 'order-success' | 'products';
+  page: 'home' | 'auth' | 'profile' | 'cart' | 'checkout' | 'order-success' | 'products' | 'product-detail';
+  productId?: number;
   orderId?: number;
   categoryId?: number;
   authTab: AuthTab;
@@ -25,6 +27,26 @@ function parseInitialRoute(): RouteInfo {
     return {
       page: 'auth',
       authTab: (tabParam === 'register' ? 'register' : 'login') as AuthTab,
+      profileTab: 'personal_info',
+    };
+  }
+
+  if (path === '/product' || (path === '/products' && params.get('id'))) {
+    return {
+      page: 'product-detail',
+      productId: Number(params.get('id')) || 101,
+      authTab: 'login',
+      profileTab: 'personal_info',
+    };
+  }
+
+  if (path.startsWith('/product/')) {
+    const rawId = path.replace('/product/', '').replace('/', '');
+    const num = Number(rawId);
+    return {
+      page: 'product-detail',
+      productId: !isNaN(num) && num > 0 ? num : 101,
+      authTab: 'login',
       profileTab: 'personal_info',
     };
   }
@@ -109,11 +131,32 @@ function App() {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
+  const handleNavigateProductDetail = (productId: number) => {
+    window.history.pushState({ page: 'product-detail', productId }, '', `/product?id=${productId}`);
+    setRouteInfo({ page: 'product-detail', productId, authTab: 'login', profileTab: 'personal_info' });
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
   const go = (page: RouteInfo['page'], url: string, orderId?: number, categoryId?: number) => {
     window.history.pushState({ page }, '', url);
     setRouteInfo({ page, authTab: 'login', profileTab: 'personal_info', orderId, categoryId });
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
+
+  if (routeInfo.page === 'product-detail') {
+    return (
+      <ProductDetailPage
+        productId={routeInfo.productId || 101}
+        onNavigateHome={handleNavigateHome}
+        onNavigateCart={() => go('cart', '/cart')}
+        onNavigateAuth={(tab) => handleNavigateAuth(tab || 'login')}
+        onNavigateProfile={(tab) => handleNavigateProfile(tab || 'personal_info')}
+        onNavigateProducts={(catId) => go('products', catId ? `/products?category=${catId}` : '/products', undefined, catId)}
+        onNavigateProductDetail={handleNavigateProductDetail}
+        onNavigateCheckout={() => go('checkout', '/checkout')}
+      />
+    );
+  }
 
   if (routeInfo.page === 'products') {
     return (
@@ -124,6 +167,7 @@ function App() {
         onNavigateCart={() => go('cart', '/cart')}
         onNavigateAuth={(tab) => handleNavigateAuth(tab || 'login')}
         onNavigateProfile={(tab) => handleNavigateProfile(tab || 'personal_info')}
+        onNavigateProductDetail={handleNavigateProductDetail}
       />
     );
   }
@@ -187,6 +231,7 @@ function App() {
       onNavigateProfile={(tab?: string) => handleNavigateProfile(tab || 'personal_info')}
       onNavigateCart={() => go('cart', '/cart')}
       onExploreCategory={(id) => go('products', `/products?category=${id}`, undefined, id)}
+      onNavigateProductDetail={handleNavigateProductDetail}
     />
   );
 }

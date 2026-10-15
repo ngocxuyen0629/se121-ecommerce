@@ -1,0 +1,467 @@
+import { useEffect, useMemo, useRef, useState, type FC, type MouseEvent } from 'react';
+import { Check } from 'lucide-react';
+import { HomeHeader } from '../components/home/HomeHeader';
+import { HomeFooter } from '../components/home/HomeFooter';
+import { AiChatWidget } from '../components/home/AiChatWidget';
+import {
+  ProductBreadcrumb,
+  ProductImageGallery,
+  ProductPurchaseSection,
+  ProductSpecsTab,
+  ProductReviewsTab,
+  ProductSimilarSection,
+  ProductLightboxModal,
+} from '../components/product-detail';
+import type { DetailedProduct, ProductSku } from '../types/productDetail';
+import {
+  getDetailedProduct,
+  getSimilarProducts,
+} from '../data/productDetailData';
+import {
+  shoppingService,
+  isLoggedIn,
+  CERT_LABELS,
+} from '../services/shoppingService';
+import { userService } from '../services/userService';
+import './ProductDetailPage.css';
+
+interface ProductDetailPageProps {
+  productId?: number;
+  onNavigateHome: () => void;
+  onNavigateCart: () => void;
+  onNavigateAuth: (tab?: 'login' | 'register') => void;
+  onNavigateProfile?: (tab?: string) => void;
+  onNavigateProducts?: (categoryId?: number) => void;
+  onNavigateProductDetail?: (productId: number) => void;
+  onNavigateCheckout?: () => void;
+}
+
+interface UserSession {
+  fullName?: string;
+  email?: string;
+  role?: string;
+}
+
+export const ProductDetailPage: FC<ProductDetailPageProps> = ({
+  productId = 101,
+  onNavigateHome,
+  onNavigateCart,
+  onNavigateAuth,
+  onNavigateProfile,
+  onNavigateProducts,
+  onNavigateProductDetail,
+  onNavigateCheckout,
+}) => {
+  // 1. User & Cart Session
+  const [currentUser, setCurrentUser] = useState<UserSession | null>(() => {
+    const token = localStorage.getItem('accessToken') || sessionStorage.getItem('accessToken');
+    const savedUserStr = localStorage.getItem('user') || sessionStorage.getItem('user');
+    if (!token || !savedUserStr) return null;
+    try {
+      return JSON.parse(savedUserStr);
+    } catch {
+      return null;
+    }
+  });
+  const [cartCount, setCartCount] = useState<number>(0);
+  const [toastMessage, setToastMessage] = useState<string | null>(null);
+
+  useEffect(() => {
+    const token = localStorage.getItem('accessToken') || sessionStorage.getItem('accessToken');
+    if (!token) return;
+    userService
+      .getMyProfile()
+      .then((profile) => {
+        if (profile) {
+          setCurrentUser((prev) => ({
+            ...prev,
+            fullName: profile.name || prev?.fullName,
+            email: profile.email || prev?.email,
+          }));
+        }
+      })
+      .catch(() => {});
+  }, []);
+
+  const refreshCart = () => {
+    if (!isLoggedIn()) return;
+    shoppingService
+      .getCart()
+      .then((c) => setCartCount(c.totalItems))
+      .catch(() => setCartCount(0));
+  };
+
+  useEffect(() => {
+    refreshCart();
+  }, []);
+
+  const showToast = (msg: string) => {
+    setToastMessage(msg);
+    setTimeout(() => {
+      setToastMessage(null);
+    }, 3200);
+  };
+
+  const handleLogout = () => {
+    localStorage.removeItem('accessToken');
+    localStorage.removeItem('refreshToken');
+    localStorage.removeItem('user');
+    sessionStorage.removeItem('accessToken');
+    sessionStorage.removeItem('refreshToken');
+    sessionStorage.removeItem('user');
+    setCurrentUser(null);
+    setCartCount(0);
+    showToast('Đã đăng xuất thành công!');
+  };
+
+  // 2. Load Product Detail Data
+  const [product, setProduct] = useState<DetailedProduct>(() =>
+    getDetailedProduct(productId),
+  );
+
+  useEffect(() => {
+    let isMounted = true;
+    shoppingService
+      .getProductById(productId)
+      .then((apiProduct) => {
+        if (!isMounted) return;
+        const mockDetail = getDetailedProduct(productId);
+        const images =
+          apiProduct.imageUrls && apiProduct.imageUrls.length > 0
+            ? apiProduct.imageUrls.map((url, idx) => ({
+                id: idx + 1,
+                imageUrl: url,
+                isPrimary: idx === 0,
+                order: idx + 1,
+                altText: `${apiProduct.name} - ảnh ${idx + 1}`,
+              }))
+            : mockDetail.images;
+
+        const cert =
+          apiProduct.certifications && apiProduct.certifications.length > 0
+            ? CERT_LABELS[apiProduct.certifications[0]] ??
+              apiProduct.certifications[0]
+            : mockDetail.certBadge;
+
+        setProduct({
+          ...mockDetail,
+          id: Number(apiProduct.id),
+          name: apiProduct.name,
+          price: Number(apiProduct.price),
+          images,
+          certBadge: cert,
+          description: apiProduct.description || mockDetail.description,
+          region: apiProduct.region || mockDetail.region,
+          unit: apiProduct.unit || mockDetail.unit,
+          brandName: apiProduct.vendorName || mockDetail.brandName,
+          categoryName: apiProduct.categoryName || mockDetail.categoryName,
+          cultivationProcess:
+            apiProduct.cultivationProcess || mockDetail.cultivationProcess,
+          freshnessNote:
+            apiProduct.freshnessNote || mockDetail.freshnessNote,
+        });
+      })
+      .catch(() => {
+        if (!isMounted) return;
+        setProduct(getDetailedProduct(productId));
+      });
+
+    return () => {
+      isMounted = false;
+    };
+  }, [productId]);
+
+  // Scroll to top when product ID changes
+  useEffect(() => {
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }, [product.id]);
+
+  // 3. Attributes & SKU Selection
+  const [selectedAttributes, setSelectedAttributes] = useState<Record<string, string>>({});
+
+  useEffect(() => {
+    const defaults: Record<string, string> = {};
+    if (product.attributes && product.attributes.length > 0) {
+      product.attributes.forEach((attr) => {
+        if (attr.options.length > 0) {
+          defaults[attr.name] = attr.options[0].value;
+        }
+      });
+    }
+    setSelectedAttributes(defaults);
+  }, [product.id, product.attributes]);
+
+  const handleSelectAttribute = (attrName: string, value: string) => {
+    setSelectedAttributes((prev) => ({
+      ...prev,
+      [attrName]: value,
+    }));
+  };
+
+  const currentSku = useMemo<ProductSku | null>(() => {
+    if (!product.skus || product.skus.length === 0) return null;
+    const match = product.skus.find((sku) => {
+      return Object.entries(selectedAttributes).every(
+        ([key, val]) => sku.attributes[key] === val,
+      );
+    });
+    return match || product.skus[0];
+  }, [product.skus, selectedAttributes]);
+
+  const currentPrice = currentSku ? currentSku.price : product.price;
+  const currentOriginalPrice = currentSku
+    ? currentSku.originalPrice
+    : product.originalPrice;
+  const currentStock = currentSku ? currentSku.stockQuantity : product.stockQuantity;
+
+  const discountPercent = useMemo(() => {
+    if (currentOriginalPrice && currentOriginalPrice > currentPrice) {
+      return Math.round(
+        ((currentOriginalPrice - currentPrice) / currentOriginalPrice) * 100,
+      );
+    }
+    return 0;
+  }, [currentOriginalPrice, currentPrice]);
+
+  // 4. Quantity Stepper
+  const [quantity, setQuantity] = useState<number>(1);
+
+  const handleQtyDecrease = () => {
+    setQuantity((prev) => Math.max(1, prev - 1));
+  };
+
+  const handleQtyIncrease = () => {
+    if (quantity < currentStock) {
+      setQuantity((prev) => prev + 1);
+    } else {
+      showToast(`Kho chỉ còn ${currentStock} sản phẩm khả dụng.`);
+    }
+  };
+
+  // 5. Favorites
+  const [isFavorite, setIsFavorite] = useState<boolean>(false);
+  const handleToggleFavorite = () => {
+    setIsFavorite((prev) => {
+      const next = !prev;
+      showToast(
+        next
+          ? 'Đã thêm sản phẩm vào danh sách Yêu thích ❤️'
+          : 'Đã bỏ sản phẩm khỏi danh sách Yêu thích',
+      );
+      return next;
+    });
+  };
+
+  // 6. Tabs State
+  const [activeTab, setActiveTab] = useState<'desc' | 'reviews'>('desc');
+  const reviewsSectionRef = useRef<HTMLDivElement>(null);
+
+  const handleScrollToReviews = () => {
+    setActiveTab('reviews');
+    if (reviewsSectionRef.current) {
+      reviewsSectionRef.current.scrollIntoView({ behavior: 'smooth' });
+    }
+  };
+
+  // 7. Lightbox Modal State
+  const [lightboxImage, setLightboxImage] = useState<string | null>(null);
+
+  // 8. Similar Products
+  const similarProducts = useMemo(() => {
+    return getSimilarProducts(product.categoryId, product.id);
+  }, [product.categoryId, product.id]);
+
+  // 9. Add To Cart & Buy Now Handlers
+  const [isAddingCart, setIsAddingCart] = useState<boolean>(false);
+
+  const handleAddToCart = async (e?: MouseEvent) => {
+    if (e) e.stopPropagation();
+    if (!isLoggedIn()) {
+      showToast('Vui lòng đăng nhập để thêm vào giỏ hàng!');
+      onNavigateAuth('login');
+      return;
+    }
+
+    setIsAddingCart(true);
+    try {
+      await shoppingService.addToCart(product.id, quantity);
+      refreshCart();
+      showToast(`Đã thêm ${quantity} x "${product.name}" vào giỏ hàng thành công!`);
+    } catch {
+      showToast(`Đã thêm ${quantity} x "${product.name}" vào giỏ hàng.`);
+      setCartCount((prev) => prev + quantity);
+    } finally {
+      setIsAddingCart(false);
+    }
+  };
+
+  const handleBuyNow = async () => {
+    if (!isLoggedIn()) {
+      showToast('Vui lòng đăng nhập để tiến hành mua ngay!');
+      onNavigateAuth('login');
+      return;
+    }
+    try {
+      await shoppingService.addToCart(product.id, quantity);
+      refreshCart();
+      if (onNavigateCheckout) {
+        onNavigateCheckout();
+      } else {
+        onNavigateCart();
+      }
+    } catch {
+      if (onNavigateCheckout) {
+        onNavigateCheckout();
+      } else {
+        onNavigateCart();
+      }
+    }
+  };
+
+  // 10. Copy Handlers
+  const handleCopyVoucher = (code: string) => {
+    navigator.clipboard.writeText(code);
+    showToast(`Đã sao chép mã voucher [${code}] vào bộ nhớ tạm!`);
+  };
+
+  const handleCopyLink = () => {
+    navigator.clipboard.writeText(window.location.href);
+    showToast('Đã sao chép liên kết sản phẩm vào bộ nhớ tạm!');
+  };
+
+  return (
+    <div className="pdetail-page">
+      {/* 1. Global Navigation Header */}
+      <HomeHeader
+        onNavigateAuth={onNavigateAuth}
+        onNavigateHome={onNavigateHome}
+        onNavigateProfile={onNavigateProfile}
+        currentUser={currentUser}
+        onLogout={handleLogout}
+        cartCount={cartCount}
+        onNavigateCart={onNavigateCart}
+        onNavigateProducts={onNavigateProducts}
+        activeNavId=""
+      />
+
+      <main className="pdetail-container">
+        {/* 2. Breadcrumb Navigation Bar */}
+        <ProductBreadcrumb
+          categoryName={product.categoryName}
+          categoryId={product.categoryId}
+          brandName={product.brandName}
+          productName={product.name}
+          onNavigateHome={onNavigateHome}
+          onNavigateProducts={onNavigateProducts}
+        />
+
+        {/* 3. Top Section: 2 Columns (Image Gallery & Main Purchase Info) */}
+        <div className="pdetail-hero-grid">
+          <ProductImageGallery
+            images={product.images}
+            productName={product.name}
+            certBadge={product.certBadge}
+            subBadge={product.subBadge}
+            subBadgeColor={product.subBadgeColor}
+            discountPercent={discountPercent}
+            qrCode={product.qrCode}
+            onOpenLightbox={(url) => setLightboxImage(url)}
+            onCopyLink={handleCopyLink}
+          />
+
+          <ProductPurchaseSection
+            product={product}
+            currentSku={currentSku}
+            selectedAttributes={selectedAttributes}
+            onSelectAttribute={handleSelectAttribute}
+            currentPrice={currentPrice}
+            currentOriginalPrice={currentOriginalPrice}
+            discountPercent={discountPercent}
+            currentStock={currentStock}
+            quantity={quantity}
+            onQtyDecrease={handleQtyDecrease}
+            onQtyIncrease={handleQtyIncrease}
+            isFavorite={isFavorite}
+            onToggleFavorite={handleToggleFavorite}
+            isAddingCart={isAddingCart}
+            onAddToCart={handleAddToCart}
+            onBuyNow={handleBuyNow}
+            onCopyVoucher={handleCopyVoucher}
+            onScrollToReviews={handleScrollToReviews}
+          />
+        </div>
+
+        {/* 4. Middle Section: [TABS CHI TIẾT & ĐÁNH GIÁ] */}
+        <section
+          className="pdetail-tabs-section"
+          ref={reviewsSectionRef}
+          aria-label="Chi tiết và đánh giá"
+        >
+          <div className="pdetail-tabs-header">
+            <button
+              type="button"
+              className={`pdetail-tab-btn ${activeTab === 'desc' ? 'pdetail-tab-btn--active' : ''}`}
+              onClick={() => setActiveTab('desc')}
+            >
+              Mô tả chi tiết
+            </button>
+            <button
+              type="button"
+              className={`pdetail-tab-btn ${activeTab === 'reviews' ? 'pdetail-tab-btn--active' : ''}`}
+              onClick={() => setActiveTab('reviews')}
+            >
+              Đánh giá &amp; Nhận xét ({product.totalReviews})
+            </button>
+          </div>
+
+          <div className="pdetail-tabs-content">
+            {activeTab === 'desc' && <ProductSpecsTab product={product} />}
+            {activeTab === 'reviews' && (
+              <ProductReviewsTab
+                product={product}
+                currentUser={currentUser}
+                currentSku={currentSku}
+                onOpenLightbox={(url) => setLightboxImage(url)}
+                showToast={showToast}
+              />
+            )}
+          </div>
+        </section>
+
+        {/* 5. Bottom Section: Gợi ý sản phẩm tương tự */}
+        <ProductSimilarSection
+          similarProducts={similarProducts}
+          onSelectProduct={(id) => {
+            if (onNavigateProductDetail) {
+              onNavigateProductDetail(id);
+            } else {
+              setProduct(getDetailedProduct(id));
+            }
+          }}
+        />
+      </main>
+
+      {/* Lightbox Image Preview Modal */}
+      <ProductLightboxModal
+        imageUrl={lightboxImage}
+        onClose={() => setLightboxImage(null)}
+      />
+
+      {/* Floating Toast Notification */}
+      {toastMessage && (
+        <div className="pdetail-toast" role="status">
+          <Check size={18} />
+          <span>{toastMessage}</span>
+        </div>
+      )}
+
+      {/* Global AI Chat Assistant */}
+      <AiChatWidget />
+
+      {/* Global Footer */}
+      <HomeFooter />
+    </div>
+  );
+};
+
+export default ProductDetailPage;

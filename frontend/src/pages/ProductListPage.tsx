@@ -6,7 +6,6 @@ import { AiChatWidget } from '../components/home/AiChatWidget';
 import { ProductHero } from '../components/product/ProductHero';
 import { ProductSidebarFilter } from '../components/product/ProductSidebarFilter';
 import { ProductCard } from '../components/product/ProductCard';
-import { ProductDetailModal } from '../components/product/ProductDetailModal';
 import { ProductPolicyBanner } from '../components/product/ProductPolicyBanner';
 import { ProductPagination } from '../components/product/ProductPagination';
 import {
@@ -26,6 +25,7 @@ interface ProductListPageProps {
   onNavigateCart: () => void;
   onNavigateAuth: (tab?: 'login' | 'register') => void;
   onNavigateProfile?: (tab?: string) => void;
+  onNavigateProductDetail?: (productId: number) => void;
 }
 
 interface UserSession {
@@ -62,6 +62,7 @@ export const ProductListPage: FC<ProductListPageProps> = ({
   onNavigateCart,
   onNavigateAuth,
   onNavigateProfile,
+  onNavigateProductDetail,
 }) => {
   // 1. User Session & Cart Count
   const [currentUser, setCurrentUser] = useState<UserSession | null>(() => {
@@ -152,8 +153,6 @@ export const ProductListPage: FC<ProductListPageProps> = ({
   // 5. Interactive states (Favorites, Quick View, Policy Modal, Toast)
   const [favorites, setFavorites] = useState<Record<number, boolean>>({});
   const [toastMessage, setToastMessage] = useState<string | null>(null);
-  const [selectedProduct, setSelectedProduct] = useState<ProductItemData | null>(null);
-  const [modalQty, setModalQty] = useState(1);
   const [showPolicyModal, setShowPolicyModal] = useState(false);
 
   const showToast = (msg: string) => {
@@ -488,8 +487,9 @@ export const ProductListPage: FC<ProductListPageProps> = ({
                   onToggleFavorite={toggleFavorite}
                   onAddToCart={(e, p) => handleAddToCart(e, p, 1)}
                   onSelectProduct={(p) => {
-                    setSelectedProduct(p);
-                    setModalQty(1);
+                    if (onNavigateProductDetail) {
+                      onNavigateProductDetail(p.id);
+                    }
                   }}
                 />
               ))}
@@ -510,8 +510,9 @@ export const ProductListPage: FC<ProductListPageProps> = ({
                   onToggleFavorite={toggleFavorite}
                   onAddToCart={(e, p) => handleAddToCart(e, p, 1)}
                   onSelectProduct={(p) => {
-                    setSelectedProduct(p);
-                    setModalQty(1);
+                    if (onNavigateProductDetail) {
+                      onNavigateProductDetail(p.id);
+                    }
                   }}
                 />
               ))}
@@ -528,15 +529,6 @@ export const ProductListPage: FC<ProductListPageProps> = ({
           </main>
         </div>
       </div>
-
-      {/* Product Quick View Detail Modal */}
-      <ProductDetailModal
-        product={selectedProduct}
-        modalQty={modalQty}
-        onQtyChange={setModalQty}
-        onClose={() => setSelectedProduct(null)}
-        onAddToCart={handleAddToCart}
-      />
 
       {/* Floating Toast Notification */}
       {toastMessage && (

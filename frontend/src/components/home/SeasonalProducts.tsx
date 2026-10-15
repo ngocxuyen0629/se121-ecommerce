@@ -14,9 +14,10 @@ interface ProductItem {
 
 interface SeasonalProductsProps {
   onAddToCart?: (productName: string, productId?: number) => void;
+  onSelectProduct?: (productId: number) => void;
 }
 
-export const SeasonalProducts: FC<SeasonalProductsProps> = ({ onAddToCart }) => {
+export const SeasonalProducts: FC<SeasonalProductsProps> = ({ onAddToCart, onSelectProduct }) => {
   const [activeTab, setActiveTab] = useState('all');
   const [products, setProducts] = useState<ProductItem[]>([]);
   const [favorites, setFavorites] = useState<Record<number, boolean>>({});
@@ -95,7 +96,12 @@ export const SeasonalProducts: FC<SeasonalProductsProps> = ({ onAddToCart }) => 
         {/* 4 Product Cards Grid */}
         <div className="seasonal-section__grid">
           {filteredProducts.map((p) => (
-            <div key={p.id} className="product-card">
+            <div
+              key={p.id}
+              className="product-card"
+              style={{ cursor: onSelectProduct ? 'pointer' : 'default' }}
+              onClick={() => onSelectProduct?.(p.id)}
+            >
               {/* Product Image and Badges */}
               <div className="product-card__image-wrap">
                 <img src={p.imageUrl} alt={p.name} className="product-card__image" />
@@ -103,7 +109,10 @@ export const SeasonalProducts: FC<SeasonalProductsProps> = ({ onAddToCart }) => 
                 <button
                   type="button"
                   className={`product-card__wishlist-btn ${favorites[p.id] ? 'product-card__wishlist-btn--active' : ''}`}
-                  onClick={() => toggleFavorite(p.id)}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    toggleFavorite(p.id);
+                  }}
                   aria-label="Yêu thích"
                 >
                   <Heart

@@ -1,0 +1,161 @@
+import { useState, useEffect, useMemo, type FC } from 'react';
+import {
+  Leaf,
+  Sparkles,
+  ChevronLeft,
+  ChevronRight,
+  Share2,
+  QrCode,
+} from 'lucide-react';
+import type { ProductImage } from '../../types/productDetail';
+
+interface ProductImageGalleryProps {
+  images: ProductImage[];
+  productName: string;
+  certBadge?: string;
+  subBadge?: string;
+  subBadgeColor?: string;
+  discountPercent: number;
+  qrCode?: string;
+  onOpenLightbox: (imageUrl: string) => void;
+  onCopyLink: () => void;
+}
+
+export const ProductImageGallery: FC<ProductImageGalleryProps> = ({
+  images,
+  productName,
+  certBadge,
+  subBadge,
+  subBadgeColor,
+  discountPercent,
+  qrCode,
+  onOpenLightbox,
+  onCopyLink,
+}) => {
+  const [activeImageIndex, setActiveImageIndex] = useState<number>(0);
+
+  // Reset image index when images list change
+  useEffect(() => {
+    setActiveImageIndex(0);
+  }, [images]);
+
+  const activeImage = useMemo<ProductImage>(() => {
+    if (images && images.length > 0) {
+      return images[activeImageIndex] || images[0];
+    }
+    return {
+      id: 0,
+      imageUrl: 'https://images.unsplash.com/photo-1592924357228-91a4daadcfea?w=800&q=85',
+      isPrimary: true,
+      order: 1,
+      altText: productName,
+    };
+  }, [images, activeImageIndex, productName]);
+
+  return (
+    <section className="pdetail-gallery" aria-label="Hình ảnh sản phẩm">
+      <div className="pdetail-gallery__main-wrap">
+        <img
+          src={activeImage.imageUrl}
+          alt={activeImage.altText || productName}
+          className="pdetail-gallery__main-img"
+          onClick={() => onOpenLightbox(activeImage.imageUrl)}
+        />
+
+        {/* Badges Overlay */}
+        <div className="pdetail-gallery__badges">
+          {certBadge && (
+            <span className="pdetail-badge-cert">
+              <Leaf size={13} /> {certBadge}
+            </span>
+          )}
+          {subBadge && (
+            <span
+              className={`pdetail-badge-sub pdetail-badge-sub--${subBadgeColor || 'green'}`}
+            >
+              {subBadge}
+            </span>
+          )}
+        </div>
+
+        {discountPercent > 0 && (
+          <div className="pdetail-gallery__discount-tag">
+            -{discountPercent}%
+          </div>
+        )}
+
+        {/* Zoom hint button */}
+        <button
+          type="button"
+          className="pdetail-gallery__zoom-btn"
+          title="Phóng to ảnh"
+          onClick={() => onOpenLightbox(activeImage.imageUrl)}
+        >
+          <Sparkles size={16} /> Phóng to
+        </button>
+      </div>
+
+      {/* Thumbnail Strip: [Thumb 1] [Thumb 2] [Thumb 3] [Thumb 4] (Order) */}
+      <div className="pdetail-gallery__thumbs-row">
+        {images && images.length > 1 && (
+          <button
+            type="button"
+            className="pdetail-gallery__thumb-arrow"
+            onClick={() =>
+              setActiveImageIndex((prev) =>
+                prev === 0 ? images.length - 1 : prev - 1,
+              )
+            }
+            aria-label="Ảnh trước"
+          >
+            <ChevronLeft size={16} />
+          </button>
+        )}
+
+        <div className="pdetail-gallery__thumbs-list">
+          {images.map((img, idx) => (
+            <button
+              key={img.id || idx}
+              type="button"
+              className={`pdetail-gallery__thumb ${idx === activeImageIndex ? 'pdetail-gallery__thumb--active' : ''}`}
+              onClick={() => setActiveImageIndex(idx)}
+              aria-label={`Xem ảnh ${idx + 1}`}
+            >
+              <img src={img.imageUrl} alt={img.altText || `Thumb ${idx + 1}`} />
+            </button>
+          ))}
+        </div>
+
+        {images && images.length > 1 && (
+          <button
+            type="button"
+            className="pdetail-gallery__thumb-arrow"
+            onClick={() =>
+              setActiveImageIndex((prev) =>
+                prev === images.length - 1 ? 0 : prev + 1,
+              )
+            }
+            aria-label="Ảnh tiếp"
+          >
+            <ChevronRight size={16} />
+          </button>
+        )}
+      </div>
+
+      {/* Gallery Social / Actions Bar */}
+      <div className="pdetail-gallery__meta-actions">
+        <button
+          type="button"
+          className="pdetail-meta-btn"
+          onClick={onCopyLink}
+        >
+          <Share2 size={15} /> Chia sẻ liên kết
+        </button>
+        <div className="pdetail-meta-sep">•</div>
+        <span className="pdetail-meta-qr">
+          <QrCode size={15} /> {qrCode || 'QR: NSV-2026-CHUA-DEN'}
+        </span>
+      </div>
+    </section>
+  );
+};
