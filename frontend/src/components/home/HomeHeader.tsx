@@ -26,7 +26,6 @@ import './HomeHeader.css';
 const NAV_ITEMS = [
   { id: 'home', label: 'Trang chủ' },
   { id: 'danh-muc', label: 'Danh mục' },
-  { id: 'giao-nhanh', label: 'Giao nhanh' },
   { id: 'truy-xuat', label: 'Truy xuất nguồn gốc' },
   { id: 'khuyen-mai', label: 'Khuyến mãi' },
   { id: 've-chung-toi', label: 'Về chúng tôi' },

@@ -18,6 +18,7 @@ interface HomePageProps {
   onNavigateProfile?: (tab?: string) => void;
   onNavigateCart?: () => void;
   onExploreCategory?: (categoryId: number) => void;
+  onNavigateProductDetail?: (productId: number) => void;
 }
 
 interface UserSession {
@@ -26,7 +27,13 @@ interface UserSession {
   role?: string;
 }
 
-export const HomePage: FC<HomePageProps> = ({ onNavigateAuth, onNavigateProfile, onNavigateCart, onExploreCategory }) => {
+export const HomePage: FC<HomePageProps> = ({
+  onNavigateAuth,
+  onNavigateProfile,
+  onNavigateCart,
+  onExploreCategory,
+  onNavigateProductDetail,
+}) => {
   const [currentUser, setCurrentUser] = useState<UserSession | null>(() => {
     const token = localStorage.getItem('accessToken') || sessionStorage.getItem('accessToken');
     const savedUserStr = localStorage.getItem('user') || sessionStorage.getItem('user');
@@ -138,7 +145,10 @@ export const HomePage: FC<HomePageProps> = ({ onNavigateAuth, onNavigateProfile,
       <main className="home-page__main">
         <HeroSection />
         <CategoryList onExplore={onExploreCategory} />
-        <SeasonalProducts onAddToCart={handleAddToCart} />
+        <SeasonalProducts
+          onAddToCart={handleAddToCart}
+          onSelectProduct={onNavigateProductDetail}
+        />
         <TraceabilitySection />
         <FlashDeals onAddToCart={handleAddToCart} />
         <FarmerStories />
