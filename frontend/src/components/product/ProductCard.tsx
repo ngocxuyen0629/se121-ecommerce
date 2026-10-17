@@ -1,19 +1,22 @@
 import type { FC, MouseEvent } from 'react';
-import { Heart, Leaf, ShoppingBag, Store } from 'lucide-react';
+import { Heart, Leaf, Plus, Check, Store } from 'lucide-react';
 import type { ProductItemData } from '../../data/mockProductsData';
 import { formatVnd } from '../../services/shoppingService';
+import './ProductCard.css';
 
-interface ProductCardProps {
+export interface ProductCardProps {
   product: ProductItemData;
-  isFavorite: boolean;
-  onToggleFavorite: (e: MouseEvent, productId: number) => void;
-  onAddToCart: (e: MouseEvent, product: ProductItemData) => void;
-  onSelectProduct: (product: ProductItemData) => void;
+  isFavorite?: boolean;
+  isAdded?: boolean;
+  onToggleFavorite?: (e: MouseEvent, productId: number) => void;
+  onAddToCart?: (e: MouseEvent, product: ProductItemData) => void;
+  onSelectProduct?: (product: ProductItemData) => void;
 }
 
 export const ProductCard: FC<ProductCardProps> = ({
   product,
-  isFavorite,
+  isFavorite = false,
+  isAdded = false,
   onToggleFavorite,
   onAddToCart,
   onSelectProduct,
@@ -21,7 +24,8 @@ export const ProductCard: FC<ProductCardProps> = ({
   return (
     <article
       className="plist-card"
-      onClick={() => onSelectProduct(product)}
+      onClick={() => onSelectProduct?.(product)}
+      style={{ cursor: onSelectProduct ? 'pointer' : 'default' }}
     >
       {/* Image Area */}
       <div className="plist-card__img-wrap">
@@ -34,9 +38,11 @@ export const ProductCard: FC<ProductCardProps> = ({
 
         {/* Top-left Badges */}
         <div className="plist-card__badges">
-          <span className="plist-badge-cert">
-            <Leaf size={11} /> {product.certBadge}
-          </span>
+          {product.certBadge && (
+            <span className="plist-badge-cert">
+              <Leaf size={11} /> {product.certBadge}
+            </span>
+          )}
           {product.subBadge && (
             <span
               className={`plist-badge-sub plist-badge-sub--${product.subBadgeColor || 'green'}`}
@@ -47,31 +53,44 @@ export const ProductCard: FC<ProductCardProps> = ({
         </div>
 
         {/* Wishlist Heart Button */}
-        <button
-          type="button"
-          className={`plist-card__wish-btn ${isFavorite ? 'plist-card__wish-btn--active' : ''}`}
-          onClick={(e) => onToggleFavorite(e, product.id)}
-          aria-label="Thêm vào yêu thích"
-        >
-          <Heart size={16} fill={isFavorite ? '#dc2626' : 'none'} />
-        </button>
+        {onToggleFavorite && (
+          <button
+            type="button"
+            className={`plist-card__wish-btn ${isFavorite ? 'plist-card__wish-btn--active' : ''}`}
+            onClick={(e) => {
+              e.stopPropagation();
+              onToggleFavorite(e, product.id);
+            }}
+            aria-label="Thêm vào yêu thích"
+          >
+            <Heart
+              size={16}
+              fill={isFavorite ? '#dc2626' : 'none'}
+              color={isFavorite ? '#dc2626' : '#6b7280'}
+            />
+          </button>
+        )}
       </div>
 
       {/* Body */}
       <div className="plist-card__body">
-        <div className="plist-card__vendor">
-          <Store size={12} />
-          <span>{product.coopName}</span>
-        </div>
+        {product.coopName && (
+          <div className="plist-card__vendor">
+            <Store size={12} />
+            <span>{product.coopName}</span>
+          </div>
+        )}
 
         <h4 className="plist-card__title" title={product.name}>
           {product.name}
         </h4>
 
-        <div className="plist-card__meta-row">
-          <span className="plist-card__meta-chip">{product.qrCode}</span>
-          <span className="plist-card__meta-chip">{product.metaText}</span>
-        </div>
+        {(product.qrCode || product.metaText) && (
+          <div className="plist-card__meta-row">
+            {product.qrCode && <span className="plist-card__meta-chip">{product.qrCode}</span>}
+            {product.metaText && <span className="plist-card__meta-chip">{product.metaText}</span>}
+          </div>
+        )}
 
         <div className="plist-card__footer">
           <div className="plist-card__price-box">
@@ -79,23 +98,39 @@ export const ProductCard: FC<ProductCardProps> = ({
               {formatVnd(product.price)}{' '}
               <span className="plist-card__price-unit">/ {product.unit}</span>
             </span>
-            {product.originalPrice && (
+            {product.originalPrice && product.originalPrice > product.price && (
               <span className="plist-card__price-old">
                 {formatVnd(product.originalPrice)}
               </span>
             )}
           </div>
 
-          <button
-            type="button"
-            className="plist-card__cart-btn"
-            onClick={(e) => onAddToCart(e, product)}
-            title="Thêm vào giỏ hàng"
-          >
-            <ShoppingBag size={18} />
-          </button>
+          {onAddToCart && (
+            <button
+              type="button"
+              className={`plist-card__cart-btn ${isAdded ? 'plist-card__cart-btn--added' : ''}`}
+              onClick={(e) => {
+                e.stopPropagation();
+                onAddToCart(e, product);
+              }}
+              title={isAdded ? 'Đã thêm vào giỏ' : 'Thêm vào giỏ hàng'}
+            >
+              {isAdded ? (
+                <>
+                  <Check size={14} />
+                  <span>Đã thêm</span>
+                </>
+              ) : (
+                <>
+                  <Plus size={14} />
+                  <span>Thêm</span>
+                </>
+              )}
+            </button>
+          )}
         </div>
       </div>
     </article>
   );
 };
+
