@@ -1,16 +1,9 @@
 import { useEffect, useState, type FC } from 'react';
-import { shoppingService, UNIT_LABELS } from '../../services/shoppingService';
-import { Heart, Plus, Sparkles, Check } from 'lucide-react';
+import { shoppingService, UNIT_LABELS, CERT_LABELS } from '../../services/shoppingService';
+import { Sparkles } from 'lucide-react';
 import './SeasonalProducts.css';
-
-interface ProductItem {
-  id: number;
-  name: string;
-  category: string;
-  price: number;
-  unit: string;
-  imageUrl: string;
-}
+import { ProductCard } from '../product/ProductCard';
+import type { ProductItemData } from '../../data/mockProductsData';
 
 interface SeasonalProductsProps {
   onAddToCart?: (productName: string, productId?: number) => void;
@@ -19,7 +12,7 @@ interface SeasonalProductsProps {
 
 export const SeasonalProducts: FC<SeasonalProductsProps> = ({ onAddToCart, onSelectProduct }) => {
   const [activeTab, setActiveTab] = useState('all');
-  const [products, setProducts] = useState<ProductItem[]>([]);
+  const [products, setProducts] = useState<ProductItemData[]>([]);
   const [favorites, setFavorites] = useState<Record<number, boolean>>({});
   const [addedItems, setAddedItems] = useState<Record<number, boolean>>({});
 
@@ -32,9 +25,21 @@ export const SeasonalProducts: FC<SeasonalProductsProps> = ({ onAddToCart, onSel
             id: p.id,
             name: p.name,
             category: p.categoryName,
+            categorySlug: p.categoryName.toLowerCase(),
             price: p.price,
-            unit: `/ ${UNIT_LABELS[p.unit] ?? p.unit}`,
-            imageUrl: p.imageUrls?.[0] ?? '',
+            originalPrice: undefined,
+            unit: UNIT_LABELS[p.unit] ?? p.unit,
+            imageUrl:
+              p.imageUrls?.[0] ??
+              'https://images.unsplash.com/photo-1540420773420-3366772f4999?w=500&q=80',
+            certBadge: p.certifications?.[0]
+              ? CERT_LABELS[p.certifications[0]] ?? p.certifications[0]
+              : 'VietGAP',
+            certType: 'VIETGAP' as const,
+            coopName: p.vendorName ?? 'Hợp tác xã Nông nghiệp',
+            qrCode: 'Chuẩn VietGAP',
+            metaText: p.region ?? 'Đà Lạt',
+            region: p.region ?? 'Lâm Đồng',
           })),
         ),
       )
@@ -50,7 +55,7 @@ export const SeasonalProducts: FC<SeasonalProductsProps> = ({ onAddToCart, onSel
     setFavorites((prev) => ({ ...prev, [id]: !prev[id] }));
   };
 
-  const handleAdd = (product: ProductItem) => {
+  const handleAdd = (product: ProductItemData) => {
     setAddedItems((prev) => ({ ...prev, [product.id]: true }));
     if (onAddToCart) onAddToCart(product.name, product.id);
     setTimeout(() => {
@@ -59,10 +64,6 @@ export const SeasonalProducts: FC<SeasonalProductsProps> = ({ onAddToCart, onSel
   };
 
   const filteredProducts = activeTab === 'all' ? products : products.filter((p) => p.category === activeTab);
-
-  const formatPrice = (num: number) => {
-    return num.toLocaleString('vi-VN') + 'đ';
-  };
 
   return (
     <section className="seasonal-section" id="giao-nhanh">
@@ -95,69 +96,23 @@ export const SeasonalProducts: FC<SeasonalProductsProps> = ({ onAddToCart, onSel
 
         {/* 4 Product Cards Grid */}
         <div className="seasonal-section__grid">
-          {filteredProducts.map((p) => (
-            <div
-              key={p.id}
-              className="product-card"
-              style={{ cursor: onSelectProduct ? 'pointer' : 'default' }}
-              onClick={() => onSelectProduct?.(p.id)}
-            >
-              {/* Product Image and Badges */}
-              <div className="product-card__image-wrap">
-                <img src={p.imageUrl} alt={p.name} className="product-card__image" />
-
-                <button
-                  type="button"
-                  className={`product-card__wishlist-btn ${favorites[p.id] ? 'product-card__wishlist-btn--active' : ''}`}
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    toggleFavorite(p.id);
-                  }}
-                  aria-label="Yêu thích"
-                >
-                  <Heart
-                    size={16}
-                    fill={favorites[p.id] ? '#ef4444' : 'none'}
-                    color={favorites[p.id] ? '#ef4444' : '#6b7280'}
-                  />
-                </button>
-              </div>
-
-              {/* Product Details */}
-              <div className="product-card__body">
-                <h3 className="product-card__name" title={p.name}>
-                  {p.name}
-                </h3>
-
-                <div className="product-card__footer">
-                  <div className="product-card__price-box">
-                    <span className="product-card__price">{formatPrice(p.price)}</span>
-                    <span className="product-card__unit">{p.unit}</span>
-                  </div>
-
-                  <button
-                    type="button"
-                    className={`product-card__add-btn ${addedItems[p.id] ? 'product-card__add-btn--added' : ''}`}
-                    onClick={() => handleAdd(p)}
-                  >
-                    {addedItems[p.id] ? (
-                      <>
-                        <Check size={14} />
-                        <span>Đã thêm</span>
-                      </>
-                    ) : (
-                      <>
-                        <Plus size={14} />
-                        <span>Thêm</span>
-                      </>
-                    )}
-                  </button>
-                </div>
-              </div>
-            </div>
+          {filteredProducts.map((product) => (
+            <ProductCard
+              key={product.id}
+              product={product}
+              isFavorite={!!favorites[product.id]}
+              isAdded={!!addedItems[product.id]}
+              onSelectProduct={(p) => {
+                onSelectProduct?.(p.id);
+                window.scrollTo({ top: 0, behavior: 'smooth' });
+              }}
+              onToggleFavorite={(_e, id) => toggleFavorite(id)}
+              onAddToCart={(_e, p) => handleAdd(p)}
+            />
           ))}
         </div>
       </div>
     </section>
   );
 };
+

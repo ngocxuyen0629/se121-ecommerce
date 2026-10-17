@@ -152,6 +152,7 @@ export const ProductListPage: FC<ProductListPageProps> = ({
 
   // 5. Interactive states (Favorites, Quick View, Policy Modal, Toast)
   const [favorites, setFavorites] = useState<Record<number, boolean>>({});
+  const [addedItems, setAddedItems] = useState<Record<number, boolean>>({});
   const [toastMessage, setToastMessage] = useState<string | null>(null);
   const [showPolicyModal, setShowPolicyModal] = useState(false);
 
@@ -176,6 +177,10 @@ export const ProductListPage: FC<ProductListPageProps> = ({
       onNavigateAuth('login');
       return;
     }
+    setAddedItems((prev) => ({ ...prev, [product.id]: true }));
+    setTimeout(() => {
+      setAddedItems((prev) => ({ ...prev, [product.id]: false }));
+    }, 1500);
     try {
       await shoppingService.addToCart(product.id, quantity);
       setCartCount((prev) => prev + quantity);
@@ -484,6 +489,7 @@ export const ProductListPage: FC<ProductListPageProps> = ({
                   key={product.id}
                   product={product}
                   isFavorite={!!favorites[product.id]}
+                  isAdded={!!addedItems[product.id]}
                   onToggleFavorite={toggleFavorite}
                   onAddToCart={(e, p) => handleAddToCart(e, p, 1)}
                   onSelectProduct={(p) => {
@@ -507,6 +513,7 @@ export const ProductListPage: FC<ProductListPageProps> = ({
                   key={product.id}
                   product={product}
                   isFavorite={!!favorites[product.id]}
+                  isAdded={!!addedItems[product.id]}
                   onToggleFavorite={toggleFavorite}
                   onAddToCart={(e, p) => handleAddToCart(e, p, 1)}
                   onSelectProduct={(p) => {
