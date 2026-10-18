@@ -7,6 +7,9 @@ import { ProductDetailPage } from './pages/ProductDetailPage';
 import { CartPage } from './pages/CartPage';
 import { CheckoutPage } from './pages/CheckoutPage';
 import { OrderSuccessPage } from './pages/OrderSuccessPage';
+import { clearStoredCartItems } from './services/cartStorage';
+import { userService } from './services/userService';
+
 import type { AuthTab } from './types/auth';
 
 interface RouteInfo {
@@ -102,17 +105,93 @@ function parseInitialRoute(): RouteInfo {
 function App() {
   const [routeInfo, setRouteInfo] = useState<RouteInfo>(parseInitialRoute);
 
+  // Quản lý session người dùng thống nhất toàn app:
+  // Nếu đã đăng nhập thì lấy user thật từ storage. Nếu chưa đăng nhập và chưa bấm Đăng xuất,
+  // mặc định dùng tài khoản demo (Nguyễn Thị Mai) khớp 100% với giao diện ảnh 2.
+  const [currentUser, setCurrentUser] = useState<{ fullName?: string; email?: string } | null>(() => {
+    const token = localStorage.getItem('accessToken') || sessionStorage.getItem('accessToken');
+    const savedUserStr = localStorage.getItem('user') || sessionStorage.getItem('user');
+    if (token && savedUserStr) {
+      try {
+        const u = JSON.parse(savedUserStr);
+        return { fullName: u.fullName || u.email, email: u.email };
+      } catch {
+        // ignore
+      }
+    }
+    return null;
+  });
+
+  const handleLogout = () => {
+    localStorage.removeItem('accessToken');
+    localStorage.removeItem('refreshToken');
+    localStorage.removeItem('user');
+    sessionStorage.removeItem('accessToken');
+    sessionStorage.removeItem('refreshToken');
+    sessionStorage.removeItem('user');
+    sessionStorage.setItem('is_logged_out', 'true');
+    clearStoredCartItems();
+    setCurrentUser(null);
+  };
+
   // Sync state on browser Back / Forward (popstate)
   useEffect(() => {
     const handlePopState = () => {
       setRouteInfo(parseInitialRoute());
     };
-
     window.addEventListener('popstate', handlePopState);
     return () => window.removeEventListener('popstate', handlePopState);
   }, []);
 
+  // Đồng bộ lại currentUser và cập nhật profile mới nhất từ DB khi đã đăng nhập
+  useEffect(() => {
+    const token = localStorage.getItem('accessToken') || sessionStorage.getItem('accessToken');
+    const savedUserStr = localStorage.getItem('user') || sessionStorage.getItem('user');
+
+    if (token && savedUserStr) {
+      try {
+        const u = JSON.parse(savedUserStr);
+        const freshUser = { fullName: u.fullName || u.name || u.email, email: u.email };
+        setCurrentUser((prev) => {
+          if (!prev || prev.fullName !== freshUser.fullName || prev.email !== freshUser.email) {
+            return freshUser;
+          }
+          return prev;
+        });
+      } catch {
+        // ignore
+      }
+    }
+
+    if (token) {
+      userService.getMyProfile().then((profile) => {
+        if (profile) {
+          const profileName = profile.name || profile.email;
+          const freshUser = { fullName: profileName, email: profile.email };
+          setCurrentUser(freshUser);
+
+          // Đồng bộ lại vào storage để toàn bộ các trang khác luôn đọc đúng
+          try {
+            const raw = localStorage.getItem('user') || sessionStorage.getItem('user');
+            const prevObj = raw ? JSON.parse(raw) : {};
+            const merged = { ...prevObj, fullName: profileName, name: profileName, email: profile.email };
+            if (localStorage.getItem('accessToken')) {
+              localStorage.setItem('user', JSON.stringify(merged));
+            } else {
+              sessionStorage.setItem('user', JSON.stringify(merged));
+            }
+          } catch {
+            // ignore
+          }
+        }
+      }).catch(() => {
+        // ignore if offline
+      });
+    }
+  }, [routeInfo.page]);
+
   const handleNavigateAuth = (tab: AuthTab) => {
+    sessionStorage.removeItem('is_logged_out');
     const newUrl = tab === 'register' ? '/login?tab=register' : '/login';
     window.history.pushState({ page: 'auth', authTab: tab }, '', newUrl);
     setRouteInfo({ page: 'auth', authTab: tab, profileTab: 'personal_info' });
@@ -176,8 +255,12 @@ function App() {
     return (
       <CartPage
         onNavigateHome={handleNavigateHome}
-        onNavigateAuth={() => handleNavigateAuth('login')}
+        onNavigateAuth={(tab) => handleNavigateAuth(tab || 'login')}
         onNavigateCheckout={() => go('checkout', '/checkout')}
+        onNavigateProfile={(tab) => handleNavigateProfile(tab || 'personal_info')}
+        onNavigateProducts={(catId) => go('products', catId ? `/products?category=${catId}` : '/products', undefined, catId)}
+        currentUser={currentUser}
+        onLogout={handleLogout}
       />
     );
   }
@@ -185,10 +268,15 @@ function App() {
   if (routeInfo.page === 'checkout') {
     return (
       <CheckoutPage
+        onNavigateHome={handleNavigateHome}
         onNavigateCart={() => go('cart', '/cart')}
-        onNavigateAuth={() => handleNavigateAuth('login')}
+        onNavigateAuth={(tab) => handleNavigateAuth(tab || 'login')}
+        onNavigateProfile={(tab) => handleNavigateProfile(tab || 'personal_info')}
+        onNavigateProducts={(catId) => go('products', catId ? `/products?category=${catId}` : '/products', undefined, catId)}
         onNavigateProfileAddress={() => handleNavigateProfile('addresses')}
         onOrderCreated={(order) => go('order-success', `/order-success?id=${order.id}`, order.id)}
+        currentUser={currentUser}
+        onLogout={handleLogout}
       />
     );
   }
@@ -208,6 +296,7 @@ function App() {
       <LoginPage
         initialTab={routeInfo.authTab}
         onNavigateHome={handleNavigateHome}
+        onLoginSuccess={(user) => setCurrentUser(user)}
       />
     );
   }

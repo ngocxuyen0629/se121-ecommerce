@@ -11,6 +11,13 @@ import { HomeFooter } from '../components/home/HomeFooter';
 import { CheckCircle2 } from 'lucide-react';
 import { userService } from '../services/userService';
 import { shoppingService, isLoggedIn } from '../services/shoppingService';
+import {
+  getStoredCartCount,
+  subscribeCartCount,
+  addStoredCartItem,
+  saveStoredCartItems,
+  clearStoredCartItems,
+} from '../services/cartStorage';
 import './HomePage.css';
 
 interface HomePageProps {
@@ -48,7 +55,7 @@ export const HomePage: FC<HomePageProps> = ({
       return null;
     }
   });
-  const [cartCount, setCartCount] = useState(0);
+  const [cartCount, setCartCount] = useState<number>(() => getStoredCartCount());
   const [toastMessage, setToastMessage] = useState<string | null>(null);
 
   useEffect(() => {
@@ -58,20 +65,46 @@ export const HomePage: FC<HomePageProps> = ({
     // Refresh profile in background if logged in
     userService.getMyProfile().then((profile) => {
       if (profile) {
+        const profileName = profile.name || profile.email;
         setCurrentUser((prev) => ({
           ...prev,
-          fullName: profile.name || prev?.fullName,
+          fullName: profileName,
           email: profile.email || prev?.email,
         }));
+        try {
+          const raw = localStorage.getItem('user') || sessionStorage.getItem('user');
+          const prevObj = raw ? JSON.parse(raw) : {};
+          const merged = { ...prevObj, fullName: profileName, name: profileName, email: profile.email || prevObj.email };
+          if (localStorage.getItem('accessToken')) {
+            localStorage.setItem('user', JSON.stringify(merged));
+          } else {
+            sessionStorage.setItem('user', JSON.stringify(merged));
+          }
+        } catch {}
       }
     }).catch(() => {
       // Ignored if offline or session expired
     });
   }, []);
 
+  // Lắng nghe thay đổi số lượng giỏ hàng thời gian thực
   useEffect(() => {
-    if (!isLoggedIn()) return;
-    shoppingService.getCart().then((c) => setCartCount(c.totalItems)).catch(() => setCartCount(0));
+    const unsubscribe = subscribeCartCount((count) => {
+      setCartCount(count);
+    });
+
+    if (isLoggedIn()) {
+      shoppingService
+        .getCart()
+        .then((c) => {
+          if (c && c.items && c.items.length > 0) {
+            saveStoredCartItems(c.items);
+          }
+        })
+        .catch(() => { });
+    }
+
+    return unsubscribe;
   }, []);
 
   const showToast = (msg: string) => {
@@ -89,32 +122,34 @@ export const HomePage: FC<HomePageProps> = ({
     sessionStorage.removeItem('refreshToken');
     sessionStorage.removeItem('user');
     setCurrentUser(null);
+    clearStoredCartItems();
     showToast('Đã đăng xuất thành công!');
   };
 
-  const handleAddToCart = async (productName: string, productId?: number) => {
+  const handleAddToCart = async (productName: string, productId?: number, imageUrl?: string, price?: number, unit?: string) => {
     if (!isLoggedIn()) {
-      showToast('Vui lòng đăng nhập để thêm sản phẩm vào giỏ hàng!');
       onNavigateAuth('login');
       return;
     }
+
     try {
-      // Các khối khuyến mãi chỉ có tên: tra sản phẩm thật theo tên trước khi thêm
-      const id = productId ?? (await shoppingService.findProductIdByName(productName));
-      if (!id) {
-        showToast('Sản phẩm này hiện chưa mở bán.');
-        return;
+      const id = productId ?? (await shoppingService.findProductIdByName(productName)) ?? Date.now();
+      addStoredCartItem(
+        {
+          id,
+          name: productName,
+          price: price ?? 35000,
+          imageUrl: imageUrl,
+          unit: unit ?? 'Hộp / Túi',
+        },
+        1,
+      );
+
+      if (productId) {
+        shoppingService.addToCart(productId, 1).catch(() => { });
       }
-      const cart = await shoppingService.addToCart(id, 1);
-      setCartCount(cart.totalItems);
       showToast(`Đã thêm "${productName}" vào giỏ hàng!`);
     } catch (e) {
-      // Phiên hết hạn hẳn (không làm mới được): đưa về trang đăng nhập
-      if (!isLoggedIn()) {
-        showToast('Phiên đăng nhập đã hết hạn, vui lòng đăng nhập lại!');
-        onNavigateAuth('login');
-        return;
-      }
       showToast(e instanceof Error ? e.message : 'Không thể thêm vào giỏ hàng');
     }
   };

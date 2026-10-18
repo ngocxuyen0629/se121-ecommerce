@@ -6,7 +6,7 @@ import { ProductCard } from '../product/ProductCard';
 import type { ProductItemData } from '../../data/mockProductsData';
 
 interface SeasonalProductsProps {
-  onAddToCart?: (productName: string, productId?: number) => void;
+  onAddToCart?: (productName: string, productId?: number, imageUrl?: string, price?: number, unit?: string) => void;
   onSelectProduct?: (productId: number) => void;
 }
 
@@ -57,7 +57,7 @@ export const SeasonalProducts: FC<SeasonalProductsProps> = ({ onAddToCart, onSel
 
   const handleAdd = (product: ProductItemData) => {
     setAddedItems((prev) => ({ ...prev, [product.id]: true }));
-    if (onAddToCart) onAddToCart(product.name, product.id);
+    if (onAddToCart) onAddToCart(product.name, product.id, product.imageUrl, product.price, product.unit);
     setTimeout(() => {
       setAddedItems((prev) => ({ ...prev, [product.id]: false }));
     }, 1500);
