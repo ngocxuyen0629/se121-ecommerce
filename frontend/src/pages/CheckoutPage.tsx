@@ -33,7 +33,7 @@ interface CheckoutPageProps {
   onNavigateCart: () => void;
   onNavigateAuth: (tab?: 'login' | 'register') => void;
   onNavigateProfile?: (tab?: string) => void;
-  onNavigateProducts?: (categoryId?: number) => void;
+  onNavigateProducts?: (categoryId?: number, keyword?: string) => void;
   onNavigateProfileAddress: () => void;
   onOrderCreated: (order: Order) => void;
   currentUser?: { fullName?: string; email?: string } | null;

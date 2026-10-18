@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, type FC, type FormEvent, type MouseEvent } from 'react';
-import { LayoutGrid, List, X, Check } from 'lucide-react';
+import { LayoutGrid, List, X, Check, Search } from 'lucide-react';
 import { HomeHeader } from '../components/home/HomeHeader';
 import { HomeFooter } from '../components/home/HomeFooter';
 import { AiChatWidget } from '../components/home/AiChatWidget';
@@ -26,12 +26,14 @@ import './ProductListPage.css';
 
 interface ProductListPageProps {
   categoryId?: number;
+  initialKeyword?: string;
   onSelectCategory?: (categoryId?: number) => void;
   onNavigateHome: () => void;
   onNavigateCart: () => void;
   onNavigateAuth: (tab?: 'login' | 'register') => void;
   onNavigateProfile?: (tab?: string) => void;
   onNavigateProductDetail?: (productId: number) => void;
+  onNavigateProducts?: (categoryId?: number, keyword?: string) => void;
 }
 
 interface UserSession {
@@ -39,6 +41,15 @@ interface UserSession {
   email?: string;
   role?: string;
 }
+
+const normalizeSearchText = (str: string) => {
+  return str
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[đĐ]/g, 'd')
+    .trim();
+};
 
 const mapCategoryIdToCatId = (catId?: number | string): string => {
   const target = catId ?? (typeof window !== 'undefined' ? new URLSearchParams(window.location.search).get('category') : null);
@@ -63,12 +74,14 @@ const mapCategoryIdToCatId = (catId?: number | string): string => {
 
 export const ProductListPage: FC<ProductListPageProps> = ({
   categoryId,
+  initialKeyword,
   onSelectCategory,
   onNavigateHome,
   onNavigateCart,
   onNavigateAuth,
   onNavigateProfile,
   onNavigateProductDetail,
+  onNavigateProducts,
 }) => {
   // 1. User Session & Cart Count
   const [currentUser, setCurrentUser] = useState<UserSession | null>(() => {
@@ -129,6 +142,23 @@ export const ProductListPage: FC<ProductListPageProps> = ({
   const [pageSize, setPageSize] = useState<number>(16);
   const [sortOrder, setSortOrder] = useState<string>('popular');
   const [viewMode, setViewMode] = useState<'grid' | 'list'>('grid');
+
+  // Search keyword state (synced with initialKeyword / URL param)
+  const [searchKeyword, setSearchKeyword] = useState<string>(() => {
+    if (initialKeyword !== undefined) return initialKeyword;
+    if (typeof window !== 'undefined') {
+      const params = new URLSearchParams(window.location.search);
+      return params.get('q') || params.get('keyword') || '';
+    }
+    return '';
+  });
+
+  useEffect(() => {
+    if (initialKeyword !== undefined) {
+      setSearchKeyword(initialKeyword);
+      setCurrentPage(1);
+    }
+  }, [initialKeyword]);
 
   // 3. Category selection (derived state with override support)
   const [prevCategoryId, setPrevCategoryId] = useState(categoryId);
@@ -211,6 +241,7 @@ export const ProductListPage: FC<ProductListPageProps> = ({
   };
 
   const handleResetFilters = () => {
+    setSearchKeyword('');
     setSelectedCerts([]);
     setSelectedRegions([]);
     setPriceRadio('all');
@@ -220,6 +251,15 @@ export const ProductListPage: FC<ProductListPageProps> = ({
     setSelectedPackagings([]);
     setOverrideCatId('all');
     setCurrentPage(1);
+    if (onNavigateProducts) {
+      onNavigateProducts(undefined, undefined);
+    } else {
+      const url = new URL(window.location.href);
+      url.searchParams.delete('q');
+      url.searchParams.delete('keyword');
+      url.searchParams.delete('category');
+      window.history.pushState({}, '', url.pathname);
+    }
     showToast('Đã xóa tất cả bộ lọc');
   };
 
@@ -233,6 +273,34 @@ export const ProductListPage: FC<ProductListPageProps> = ({
   // 6. Filter & Sort Products
   const filteredProducts = useMemo(() => {
     return MOCK_PRODUCTS.filter((p) => {
+      // Keyword search filter
+      if (searchKeyword.trim()) {
+        const queryNorm = normalizeSearchText(searchKeyword);
+        const queryRaw = searchKeyword.toLowerCase().trim();
+
+        const targets = [
+          p.name,
+          p.category,
+          p.categorySlug,
+          p.coopName,
+          p.region,
+          p.certBadge,
+          p.certType,
+          p.metaText,
+          p.description || '',
+          p.season || '',
+        ];
+
+        const matchFound = targets.some((target) => {
+          if (!target) return false;
+          const targetRaw = target.toLowerCase();
+          const targetNorm = normalizeSearchText(target);
+          return targetRaw.includes(queryRaw) || targetNorm.includes(queryNorm);
+        });
+
+        if (!matchFound) return false;
+      }
+
       // Category filter
       if (selectedCatId !== 'all') {
         const cat = MOCK_CATEGORIES.find((c) => c.id === selectedCatId);
@@ -283,6 +351,7 @@ export const ProductListPage: FC<ProductListPageProps> = ({
       return 0;
     });
   }, [
+    searchKeyword,
     selectedCatId,
     selectedCerts,
     selectedRegions,
@@ -296,6 +365,18 @@ export const ProductListPage: FC<ProductListPageProps> = ({
 
   // 7. Active filter chips list
   const handleRemoveChip = (type: string, val?: string) => {
+    if (type === 'keyword') {
+      setSearchKeyword('');
+      setCurrentPage(1);
+      if (onNavigateProducts) {
+        onNavigateProducts(categoryId, undefined);
+      } else {
+        const url = new URL(window.location.href);
+        url.searchParams.delete('q');
+        url.searchParams.delete('keyword');
+        window.history.pushState({}, '', url.toString());
+      }
+    }
     if (type === 'category') handleSelectCategory('all');
     if (type === 'cert' && val) setSelectedCerts((prev) => prev.filter((i) => i !== val));
     if (type === 'region' && val) setSelectedRegions((prev) => prev.filter((i) => i !== val));
@@ -307,6 +388,14 @@ export const ProductListPage: FC<ProductListPageProps> = ({
   };
 
   const activeChips: { id: string; type: string; value?: string; label: string }[] = [];
+  if (searchKeyword.trim()) {
+    activeChips.push({
+      id: 'search-keyword',
+      type: 'keyword',
+      value: searchKeyword,
+      label: `Tìm kiếm: "${searchKeyword}"`,
+    });
+  }
   if (selectedCatId !== 'all') {
     const cat = MOCK_CATEGORIES.find((c) => c.id === selectedCatId);
     if (cat) {
@@ -352,12 +441,24 @@ export const ProductListPage: FC<ProductListPageProps> = ({
         cartCount={cartCount}
         onNavigateCart={onNavigateCart}
         activeNavId="danh-muc"
-        onNavigateProducts={(catId) => {
-          if (!catId || catId === 0) {
-            handleSelectCategory('all');
+        initialSearchQuery={searchKeyword}
+        onNavigateProducts={(catId, keyword) => {
+          if (keyword !== undefined) {
+            setSearchKeyword(keyword);
+            setCurrentPage(1);
+            if (onNavigateProducts) {
+              onNavigateProducts(catId, keyword);
+            }
           } else {
-            const found = APP_CATEGORIES.find((c) => c.numId === catId);
-            handleSelectCategory(found ? found.id : 'all');
+            if (!catId || catId === 0) {
+              handleSelectCategory('all');
+            } else {
+              const found = APP_CATEGORIES.find((c) => c.numId === catId);
+              handleSelectCategory(found ? found.id : 'all');
+            }
+            if (onNavigateProducts) {
+              onNavigateProducts(catId, undefined);
+            }
           }
         }}
       />
@@ -428,12 +529,14 @@ export const ProductListPage: FC<ProductListPageProps> = ({
             <div className="plist-main__head">
               <div>
                 <h2 className="plist-main__title">
-                  {selectedCatId === 'all'
+                  {searchKeyword
+                    ? `Kết quả tìm kiếm cho: "${searchKeyword}"`
+                    : selectedCatId === 'all'
                     ? 'Rau củ quả sạch tuyển chọn'
                     : MOCK_CATEGORIES.find((c) => c.id === selectedCatId)?.name || 'Nông sản tuyển chọn'}
                 </h2>
                 <p className="plist-main__count">
-                  Hiển thị 1 – {filteredProducts.length} trong số {filteredProducts.length} sản phẩm {selectedCatId === 'all' ? 'nông sản sạch' : 'thuộc danh mục'}
+                  Hiển thị 1 – {filteredProducts.length} trong số {filteredProducts.length} sản phẩm {searchKeyword ? 'phù hợp' : selectedCatId === 'all' ? 'nông sản sạch' : 'thuộc danh mục'}
                 </p>
               </div>
 
@@ -501,57 +604,80 @@ export const ProductListPage: FC<ProductListPageProps> = ({
             )}
 
             {/* Product Cards Grid with Middle Policy Banner */}
-            <div className={`plist-grid ${viewMode === 'list' ? 'plist-grid--list' : ''}`}>
-              {/* First 8 Products */}
-              {filteredProducts.slice(0, 8).map((product) => (
-                <ProductCard
-                  key={product.id}
-                  product={product}
-                  isFavorite={!!favorites[product.id]}
-                  isAdded={!!addedItems[product.id]}
-                  onToggleFavorite={toggleFavorite}
-                  onAddToCart={(e, p) => handleAddToCart(e, p, 1)}
-                  onSelectProduct={(p) => {
-                    if (onNavigateProductDetail) {
-                      onNavigateProductDetail(p.id);
-                    }
-                  }}
-                />
-              ))}
+            {filteredProducts.length === 0 ? (
+              <div className="plist-empty-search">
+                <div className="plist-empty-icon">
+                  <Search size={36} />
+                </div>
+                <h3 className="plist-empty-title">Không tìm thấy sản phẩm phù hợp</h3>
+                <p className="plist-empty-desc">
+                  {searchKeyword
+                    ? `Rất tiếc, chúng tôi không tìm thấy sản phẩm nào khớp với từ khóa "${searchKeyword}". Hãy thử từ khóa khác hoặc xóa bộ lọc.`
+                    : 'Không tìm thấy sản phẩm nào thỏa mãn các tiêu chí lọc hiện tại.'}
+                </p>
+                <button
+                  type="button"
+                  className="plist-empty-btn"
+                  onClick={handleResetFilters}
+                >
+                  Xóa bộ lọc &amp; Xem tất cả sản phẩm
+                </button>
+              </div>
+            ) : (
+              <div className={`plist-grid ${viewMode === 'list' ? 'plist-grid--list' : ''}`}>
+                {/* First 8 Products */}
+                {filteredProducts.slice(0, 8).map((product) => (
+                  <ProductCard
+                    key={product.id}
+                    product={product}
+                    isFavorite={!!favorites[product.id]}
+                    isAdded={!!addedItems[product.id]}
+                    onToggleFavorite={toggleFavorite}
+                    onAddToCart={(e, p) => handleAddToCart(e, p, 1)}
+                    onSelectProduct={(p) => {
+                      if (onNavigateProductDetail) {
+                        onNavigateProductDetail(p.id);
+                      }
+                    }}
+                  />
+                ))}
 
-              {/* Middle Guarantee Policy Banner */}
-              <ProductPolicyBanner
-                showModal={showPolicyModal}
-                onOpenModal={() => setShowPolicyModal(true)}
-                onCloseModal={() => setShowPolicyModal(false)}
-              />
-
-              {/* Remaining Products (8+) */}
-              {filteredProducts.slice(8).map((product) => (
-                <ProductCard
-                  key={product.id}
-                  product={product}
-                  isFavorite={!!favorites[product.id]}
-                  isAdded={!!addedItems[product.id]}
-                  onToggleFavorite={toggleFavorite}
-                  onAddToCart={(e, p) => handleAddToCart(e, p, 1)}
-                  onSelectProduct={(p) => {
-                    if (onNavigateProductDetail) {
-                      onNavigateProductDetail(p.id);
-                    }
-                  }}
+                {/* Middle Guarantee Policy Banner */}
+                <ProductPolicyBanner
+                  showModal={showPolicyModal}
+                  onOpenModal={() => setShowPolicyModal(true)}
+                  onCloseModal={() => setShowPolicyModal(false)}
                 />
-              ))}
-            </div>
+
+                {/* Remaining Products (8+) */}
+                {filteredProducts.slice(8).map((product) => (
+                  <ProductCard
+                    key={product.id}
+                    product={product}
+                    isFavorite={!!favorites[product.id]}
+                    isAdded={!!addedItems[product.id]}
+                    onToggleFavorite={toggleFavorite}
+                    onAddToCart={(e, p) => handleAddToCart(e, p, 1)}
+                    onSelectProduct={(p) => {
+                      if (onNavigateProductDetail) {
+                        onNavigateProductDetail(p.id);
+                      }
+                    }}
+                  />
+                ))}
+              </div>
+            )}
 
             {/* Pagination Controls */}
-            <ProductPagination
-              currentPage={currentPage}
-              totalPages={12}
-              pageSize={pageSize}
-              onPageChange={setCurrentPage}
-              onPageSizeChange={setPageSize}
-            />
+            {filteredProducts.length > 0 && (
+              <ProductPagination
+                currentPage={currentPage}
+                totalPages={Math.max(1, Math.ceil(filteredProducts.length / pageSize))}
+                pageSize={pageSize}
+                onPageChange={setCurrentPage}
+                onPageSizeChange={setPageSize}
+              />
+            )}
           </main>
         </div>
       </div>
