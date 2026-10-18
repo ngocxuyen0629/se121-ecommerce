@@ -40,7 +40,8 @@ interface HomeHeaderProps {
   cartCount?: number;
   onNavigateCart?: () => void;
   activeNavId?: string;
-  onNavigateProducts?: (categoryId?: number) => void;
+  onNavigateProducts?: (categoryId?: number, keyword?: string) => void;
+  initialSearchQuery?: string;
 }
 
 export const HomeHeader: FC<HomeHeaderProps> = ({
@@ -53,8 +54,41 @@ export const HomeHeader: FC<HomeHeaderProps> = ({
   onNavigateCart,
   activeNavId,
   onNavigateProducts,
+  initialSearchQuery,
 }) => {
-  const [searchQuery, setSearchQuery] = useState('');
+  const [searchQuery, setSearchQuery] = useState(() => {
+    if (initialSearchQuery !== undefined) return initialSearchQuery;
+    if (typeof window !== 'undefined') {
+      const params = new URLSearchParams(window.location.search);
+      return params.get('q') || params.get('keyword') || '';
+    }
+    return '';
+  });
+
+  useEffect(() => {
+    if (initialSearchQuery !== undefined) {
+      setSearchQuery(initialSearchQuery);
+    }
+  }, [initialSearchQuery]);
+
+  const handleSearchSubmit = (e?: React.FormEvent, customKeyword?: string) => {
+    if (e) e.preventDefault();
+    const queryToUse = customKeyword !== undefined ? customKeyword : searchQuery;
+    const trimmed = queryToUse.trim();
+    if (trimmed) {
+      if (onNavigateProducts) {
+        onNavigateProducts(undefined, trimmed);
+      } else {
+        window.location.href = `/products?q=${encodeURIComponent(trimmed)}`;
+      }
+    } else {
+      if (onNavigateProducts) {
+        onNavigateProducts(undefined, undefined);
+      } else {
+        window.location.href = '/products';
+      }
+    }
+  };
   const [showUserDropdown, setShowUserDropdown] = useState(false);
   const [showCategoryDropdown, setShowCategoryDropdown] = useState(false);
   const catDropdownTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -487,9 +521,7 @@ export const HomeHeader: FC<HomeHeaderProps> = ({
           <div className="home-header__search-area">
             <form
               className="home-header__search-form"
-              onSubmit={(e) => {
-                e.preventDefault();
-              }}
+              onSubmit={handleSearchSubmit}
             >
               <input
                 type="text"
@@ -498,11 +530,37 @@ export const HomeHeader: FC<HomeHeaderProps> = ({
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
               />
+              {searchQuery && (
+                <button
+                  type="button"
+                  className="home-header__search-clear-btn"
+                  onClick={() => setSearchQuery('')}
+                  title="Xóa từ khóa"
+                  aria-label="Xóa từ khóa"
+                >
+                  <X size={14} />
+                </button>
+              )}
               <button type="submit" className="home-header__search-btn">
                 <Search size={16} />
                 <span>Tìm kiếm</span>
               </button>
             </form>
+            <div className="home-header__search-tags">
+              {['Rau sạch Đà Lạt', 'Bưởi da xanh', 'Gạo ST25', 'Cam sành', 'Nấm hương'].map((tag) => (
+                <button
+                  key={tag}
+                  type="button"
+                  className="home-header__tag-btn"
+                  onClick={() => {
+                    setSearchQuery(tag);
+                    handleSearchSubmit(undefined, tag);
+                  }}
+                >
+                  {tag}
+                </button>
+              ))}
+            </div>
           </div>
 
           {/* Right Action Icons & User Account Area */}

@@ -37,7 +37,7 @@ interface ProductDetailPageProps {
   onNavigateCart: () => void;
   onNavigateAuth: (tab?: 'login' | 'register') => void;
   onNavigateProfile?: (tab?: string) => void;
-  onNavigateProducts?: (categoryId?: number) => void;
+  onNavigateProducts?: (categoryId?: number, keyword?: string) => void;
   onNavigateProductDetail?: (productId: number) => void;
   onNavigateCheckout?: () => void;
 }

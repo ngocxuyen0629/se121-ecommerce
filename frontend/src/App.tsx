@@ -17,6 +17,7 @@ interface RouteInfo {
   productId?: number;
   orderId?: number;
   categoryId?: number;
+  keyword?: string;
   authTab: AuthTab;
   profileTab: string;
 }
@@ -60,6 +61,7 @@ function parseInitialRoute(): RouteInfo {
       authTab: 'login',
       profileTab: 'personal_info',
       categoryId: Number(params.get('category')) || undefined,
+      keyword: params.get('q') || params.get('keyword') || undefined,
     };
   }
 
@@ -216,6 +218,27 @@ function App() {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
+  const handleNavigateProducts = (categoryId?: number, keyword?: string) => {
+    const params = new URLSearchParams();
+    if (categoryId && categoryId !== 0) {
+      params.set('category', String(categoryId));
+    }
+    if (keyword && keyword.trim()) {
+      params.set('q', keyword.trim());
+    }
+    const queryStr = params.toString();
+    const url = queryStr ? `/products?${queryStr}` : '/products';
+    window.history.pushState({ page: 'products', categoryId, keyword }, '', url);
+    setRouteInfo({
+      page: 'products',
+      authTab: 'login',
+      profileTab: 'personal_info',
+      categoryId: categoryId || undefined,
+      keyword: keyword?.trim() || undefined,
+    });
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
   const go = (page: RouteInfo['page'], url: string, orderId?: number, categoryId?: number) => {
     window.history.pushState({ page }, '', url);
     setRouteInfo({ page, authTab: 'login', profileTab: 'personal_info', orderId, categoryId });
@@ -230,7 +253,7 @@ function App() {
         onNavigateCart={() => go('cart', '/cart')}
         onNavigateAuth={(tab) => handleNavigateAuth(tab || 'login')}
         onNavigateProfile={(tab) => handleNavigateProfile(tab || 'personal_info')}
-        onNavigateProducts={(catId) => go('products', catId ? `/products?category=${catId}` : '/products', undefined, catId)}
+        onNavigateProducts={handleNavigateProducts}
         onNavigateProductDetail={handleNavigateProductDetail}
         onNavigateCheckout={() => go('checkout', '/checkout')}
       />
@@ -241,7 +264,9 @@ function App() {
     return (
       <ProductListPage
         categoryId={routeInfo.categoryId}
-        onSelectCategory={(id) => go('products', id ? `/products?category=${id}` : '/products', undefined, id)}
+        initialKeyword={routeInfo.keyword}
+        onSelectCategory={(id) => handleNavigateProducts(id, routeInfo.keyword)}
+        onNavigateProducts={handleNavigateProducts}
         onNavigateHome={handleNavigateHome}
         onNavigateCart={() => go('cart', '/cart')}
         onNavigateAuth={(tab) => handleNavigateAuth(tab || 'login')}
@@ -258,7 +283,7 @@ function App() {
         onNavigateAuth={(tab) => handleNavigateAuth(tab || 'login')}
         onNavigateCheckout={() => go('checkout', '/checkout')}
         onNavigateProfile={(tab) => handleNavigateProfile(tab || 'personal_info')}
-        onNavigateProducts={(catId) => go('products', catId ? `/products?category=${catId}` : '/products', undefined, catId)}
+        onNavigateProducts={handleNavigateProducts}
         currentUser={currentUser}
         onLogout={handleLogout}
       />
@@ -272,7 +297,7 @@ function App() {
         onNavigateCart={() => go('cart', '/cart')}
         onNavigateAuth={(tab) => handleNavigateAuth(tab || 'login')}
         onNavigateProfile={(tab) => handleNavigateProfile(tab || 'personal_info')}
-        onNavigateProducts={(catId) => go('products', catId ? `/products?category=${catId}` : '/products', undefined, catId)}
+        onNavigateProducts={handleNavigateProducts}
         onNavigateProfileAddress={() => handleNavigateProfile('addresses')}
         onOrderCreated={(order) => go('order-success', `/order-success?id=${order.id}`, order.id)}
         currentUser={currentUser}
@@ -309,7 +334,7 @@ function App() {
         onNavigateAuth={(tab) => handleNavigateAuth(tab || 'login')}
         onNavigateProfile={(tab) => handleNavigateProfile(tab || 'personal_info')}
         onNavigateCart={() => go('cart', '/cart')}
-        onNavigateProducts={(catId) => go('products', catId ? `/products?category=${catId}` : '/products', undefined, catId)}
+        onNavigateProducts={handleNavigateProducts}
         currentUser={currentUser}
         onLogout={handleLogout}
         onTabChange={(tab) => {
@@ -324,7 +349,8 @@ function App() {
       onNavigateAuth={handleNavigateAuth}
       onNavigateProfile={(tab?: string) => handleNavigateProfile(tab || 'personal_info')}
       onNavigateCart={() => go('cart', '/cart')}
-      onExploreCategory={(id) => go('products', `/products?category=${id}`, undefined, id)}
+      onExploreCategory={(id) => handleNavigateProducts(id, undefined)}
+      onNavigateProducts={handleNavigateProducts}
       onNavigateProductDetail={handleNavigateProductDetail}
     />
   );

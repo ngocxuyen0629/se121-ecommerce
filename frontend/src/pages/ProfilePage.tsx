@@ -21,7 +21,7 @@ interface ProfilePageProps {
   onTabChange?: (tabId: string) => void;
   onNavigateProfile?: (tab?: string) => void;
   onNavigateCart?: () => void;
-  onNavigateProducts?: (categoryId?: number) => void;
+  onNavigateProducts?: (categoryId?: number, keyword?: string) => void;
   currentUser?: { fullName?: string; email?: string } | null;
   onLogout?: () => void;
 }

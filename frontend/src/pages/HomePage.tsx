@@ -25,6 +25,7 @@ interface HomePageProps {
   onNavigateProfile?: (tab?: string) => void;
   onNavigateCart?: () => void;
   onExploreCategory?: (categoryId: number) => void;
+  onNavigateProducts?: (categoryId?: number, keyword?: string) => void;
   onNavigateProductDetail?: (productId: number) => void;
 }
 
@@ -39,6 +40,7 @@ export const HomePage: FC<HomePageProps> = ({
   onNavigateProfile,
   onNavigateCart,
   onExploreCategory,
+  onNavigateProducts,
   onNavigateProductDetail,
 }) => {
   const [currentUser, setCurrentUser] = useState<UserSession | null>(() => {
@@ -173,7 +175,13 @@ export const HomePage: FC<HomePageProps> = ({
         onLogout={handleLogout}
         cartCount={cartCount}
         onNavigateCart={onNavigateCart}
-        onNavigateProducts={(catId) => onExploreCategory?.(catId ?? 0)}
+        onNavigateProducts={(catId, keyword) => {
+          if (onNavigateProducts) {
+            onNavigateProducts(catId, keyword);
+          } else {
+            onExploreCategory?.(catId ?? 0);
+          }
+        }}
       />
 
       {/* Main Content Sections */}
