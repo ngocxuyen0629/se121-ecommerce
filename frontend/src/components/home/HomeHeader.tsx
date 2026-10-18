@@ -145,14 +145,30 @@ export const HomeHeader: FC<HomeHeaderProps> = ({
   };
 
   // --- Scroll-spy Navigation ---
-  const [activeNav, setActiveNav] = useState(activeNavId || 'home');
+  const isHomePage =
+    typeof window !== 'undefined' &&
+    (window.location.pathname === '/' || window.location.pathname === '/home');
+  const isCartPage =
+    typeof window !== 'undefined' && window.location.pathname.startsWith('/cart');
+
+  const [activeNav, setActiveNav] = useState(() => {
+    if (activeNavId !== undefined) return activeNavId;
+    return isHomePage ? 'home' : '';
+  });
   const lockUntil = useRef(0);
 
   useEffect(() => {
-    if (activeNavId) {
+    if (activeNavId !== undefined) {
       setActiveNav(activeNavId);
       return;
     }
+
+    // Nếu không phải trang chủ, không chạy scroll-spy gạch chân 'home'
+    if (!isHomePage) {
+      setActiveNav('');
+      return;
+    }
+
     const onScroll = () => {
       if (performance.now() < lockUntil.current) return;
       const headerOffset = (document.querySelector('.home-header') as HTMLElement | null)?.offsetHeight ?? 0;
@@ -170,7 +186,7 @@ export const HomeHeader: FC<HomeHeaderProps> = ({
     onScroll();
     window.addEventListener('scroll', onScroll, { passive: true });
     return () => window.removeEventListener('scroll', onScroll);
-  }, [activeNavId]);
+  }, [activeNavId, isHomePage]);
 
   const handleNavClick = (e: ReactMouseEvent<HTMLAnchorElement>, id: string) => {
     e.preventDefault();
@@ -284,7 +300,7 @@ export const HomeHeader: FC<HomeHeaderProps> = ({
                       className="home-header__location-manage-btn"
                       onClick={() => {
                         setShowLocationDropdown(false);
-                        if (onNavigateProfile) onNavigateProfile('address_book');
+                        if (onNavigateProfile) onNavigateProfile('addresses');
                       }}
                     >
                       <span>Sổ địa chỉ</span>
@@ -560,7 +576,7 @@ export const HomeHeader: FC<HomeHeaderProps> = ({
                 {/* 3. Shopping Cart */}
                 <button
                   type="button"
-                  className="home-header__action-icon"
+                  className={`home-header__action-icon ${isCartPage ? 'home-header__action-icon--active' : ''}`}
                   aria-label="Giỏ hàng"
                   title="Giỏ hàng của bạn"
                   onClick={onNavigateCart}
@@ -642,25 +658,37 @@ export const HomeHeader: FC<HomeHeaderProps> = ({
                 </div>
               </>
             ) : (
-              /* CHƯA ĐĂNG NHẬP: KHÔNG CÓ THÔNG BÁO, GIỎ HÀNG, ĐƠN HÀNG -> CHỈ HIỆN ĐĂNG NHẬP / ĐĂNG KÝ */
-              <div className="home-header__auth-buttons">
+              /* CHƯA ĐĂNG NHẬP: HIỆN GIỎ HÀNG + NÚT ĐĂNG NHẬP / ĐĂNG KÝ */
+              <>
                 <button
                   type="button"
-                  className="home-header__btn-login"
-                  onClick={() => onNavigateAuth('login')}
+                  className={`home-header__action-icon ${isCartPage ? 'home-header__action-icon--active' : ''}`}
+                  aria-label="Giỏ hàng"
+                  title="Giỏ hàng của bạn"
+                  onClick={onNavigateCart}
                 >
-                  Đăng nhập
+                  <ShoppingBag size={20} />
+                  {cartCount > 0 && <span className="home-header__badge">{cartCount}</span>}
                 </button>
-                <button
-                  type="button"
-                  className="home-header__btn-register"
-                  onClick={() => onNavigateAuth('register')}
-                >
-                  <Sparkles size={14} />
-                  <span>Đăng ký</span>
-                  <span className="home-header__register-bonus">+50K</span>
-                </button>
-              </div>
+                <div className="home-header__auth-buttons">
+                  <button
+                    type="button"
+                    className="home-header__btn-login"
+                    onClick={() => onNavigateAuth('login')}
+                  >
+                    Đăng nhập
+                  </button>
+                  <button
+                    type="button"
+                    className="home-header__btn-register"
+                    onClick={() => onNavigateAuth('register')}
+                  >
+                    <Sparkles size={14} />
+                    <span>Đăng ký</span>
+                    <span className="home-header__register-bonus">+50K</span>
+                  </button>
+                </div>
+              </>
             )}
           </div>
         </div>
