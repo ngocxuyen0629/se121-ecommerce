@@ -69,43 +69,47 @@ export const ProfileSidebar: FC<ProfileSidebarProps> = ({
       <div className="profile-sidebar__card profile-sidebar__user-card">
         <div className="profile-sidebar__avatar-wrap">
           <div className="profile-sidebar__avatar">
-            <svg viewBox="0 0 64 64" className="profile-sidebar__avatar-img" fill="none">
-              <defs>
-                <radialGradient id="sideAvatarGlow" cx="50%" cy="50%" r="50%">
-                  <stop offset="0%" stopColor="#fef3c7" />
-                  <stop offset="100%" stopColor="#dcfce7" />
-                </radialGradient>
-              </defs>
-              <circle cx="32" cy="32" r="31" fill="url(#sideAvatarGlow)" stroke="#16a34a" strokeWidth="2" />
-              {/* Hair */}
-              <circle cx="32" cy="24" r="12" fill="#78350f" />
-              {/* Face */}
-              <ellipse cx="32" cy="23" rx="10" ry="11" fill="#fde68a" />
-              <path d="M22 23C22 17 27 13 32 13C37 13 42 17 42 23C38 20 33 20 22 23Z" fill="#78350f" />
-              {/* Eyes */}
-              <circle cx="28" cy="22" r="1.5" fill="#78350f" />
-              <circle cx="36" cy="22" r="1.5" fill="#78350f" />
-              {/* Smile */}
-              <path d="M30 27Q32 29 34 27" stroke="#b45309" strokeWidth="1.2" strokeLinecap="round" />
-              {/* Body */}
-              <path d="M19 56C19 45 24 40 32 40C40 40 45 45 45 56" fill="#15803d" />
-            </svg>
+            {user.avatarUrl ? (
+              <img
+                src={user.avatarUrl}
+                alt={user.name || 'Ảnh đại diện'}
+                className="profile-sidebar__avatar-real-img"
+              />
+            ) : (
+              <svg viewBox="0 0 64 64" className="profile-sidebar__avatar-img" fill="none">
+                <defs>
+                  <radialGradient id="sideAvatarGlow" cx="50%" cy="50%" r="50%">
+                    <stop offset="0%" stopColor="#fef3c7" />
+                    <stop offset="100%" stopColor="#dcfce7" />
+                  </radialGradient>
+                </defs>
+                <circle cx="32" cy="32" r="31" fill="url(#sideAvatarGlow)" stroke="#16a34a" strokeWidth="2" />
+                <circle cx="32" cy="24" r="12" fill="#78350f" />
+                <ellipse cx="32" cy="23" rx="10" ry="11" fill="#fde68a" />
+                <path d="M22 23C22 17 27 13 32 13C37 13 42 17 42 23C38 20 33 20 22 23Z" fill="#78350f" />
+                <circle cx="28" cy="22" r="1.5" fill="#78350f" />
+                <circle cx="36" cy="22" r="1.5" fill="#78350f" />
+                <path d="M30 27Q32 29 34 27" stroke="#b45309" strokeWidth="1.2" strokeLinecap="round" />
+                <path d="M19 56C19 45 24 40 32 40C40 40 45 45 45 56" fill="#15803d" />
+              </svg>
+            )}
             <button
               type="button"
               className="profile-sidebar__avatar-edit-btn"
               title="Đổi ảnh đại diện"
               aria-label="Đổi ảnh đại diện"
+              onClick={() => onSelectNav('personal_info')}
             >
               <Camera size={11} />
             </button>
           </div>
 
           <div className="profile-sidebar__user-details">
-            <h3 className="profile-sidebar__user-name">{user.name}</h3>
-            <p className="profile-sidebar__user-phone">{user.phone}</p>
+            <h3 className="profile-sidebar__user-name">{user.name || user.email || 'Khách hàng'}</h3>
+            <p className="profile-sidebar__user-phone">{user.phone || user.email}</p>
             <div className="profile-sidebar__tier-badge">
               <Award size={13} className="profile-sidebar__tier-icon" />
-              <span>{user.tier} ({user.points.toLocaleString('vi-VN')} điểm)</span>
+              <span>{user.tier} ({(user.points ?? 0).toLocaleString('vi-VN')} điểm)</span>
             </div>
           </div>
         </div>

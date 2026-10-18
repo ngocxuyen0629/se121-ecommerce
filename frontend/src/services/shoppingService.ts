@@ -27,7 +27,7 @@ export interface CheckoutPreview {
   totalAmount: number;
 }
 
-export type PaymentMethod = 'COD' | 'MOCK_ONLINE';
+export type PaymentMethod = 'COD' | 'MOCK_ONLINE' | 'VNPAY' | 'MOMO' | 'BANK_TRANSFER' | 'CARD';
 
 export interface CreateOrderPayload {
   addressId: number;
@@ -219,6 +219,17 @@ export const shoppingService = {
       })
     ).data,
 
+  applyVoucher: async (code: string): Promise<{ code: string; description: string; subtotal: number; discountAmount: number }> =>
+    (
+      await request<ApiResponse<{ code: string; description: string; subtotal: number; discountAmount: number }>>('/vouchers/apply', {
+        method: 'POST',
+        body: JSON.stringify({ code }),
+      })
+    ).data,
+
   getOrder: async (id: number): Promise<Order> =>
     (await request<ApiResponse<Order>>(`/orders/${id}`)).data,
+
+  getMyOrders: async (): Promise<Order[]> =>
+    (await request<ApiResponse<Order[]>>('/orders')).data,
 };

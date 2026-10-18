@@ -96,7 +96,7 @@ export const OrderCard: FC<OrderCardProps> = ({
         <div className="order-card__badge-wrapper">
           {order.statusBadgeVariant === 'cold_delivering' && (
             <span className="order-card__badge order-card__badge--cold-delivering">
-              {order.paymentStatusText}
+              {order.statusBadgeText || order.paymentStatusText}
             </span>
           )}
           {order.statusBadgeVariant === 'success_verified' && (
@@ -107,6 +107,16 @@ export const OrderCard: FC<OrderCardProps> = ({
           )}
           {order.statusBadgeVariant === 'completed' && (
             <span className="order-card__badge order-card__badge--completed">
+              {order.statusBadgeText}
+            </span>
+          )}
+          {order.statusBadgeVariant === 'pending' && (
+            <span className="order-card__badge order-card__badge--pending">
+              {order.statusBadgeText}
+            </span>
+          )}
+          {order.statusBadgeVariant === 'cancelled' && (
+            <span className="order-card__badge order-card__badge--cancelled">
               {order.statusBadgeText}
             </span>
           )}
@@ -155,6 +165,7 @@ export const OrderCard: FC<OrderCardProps> = ({
           <div key={item.id} className="order-card__item">
             {/* Thumbnail */}
             <ProductThumbnail
+              imageUrl={item.imageUrl}
               imageType={item.imageType}
               certBadge={item.certBadge}
               alt={item.name}

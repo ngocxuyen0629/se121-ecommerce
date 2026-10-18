@@ -1,9 +1,8 @@
-import { useState, useEffect, type FC } from 'react';
+import { useState, useEffect, useMemo, type FC } from 'react';
 import { CheckCircle2 } from 'lucide-react';
-import { mockNavItems } from '../data/mockProfileData';
 import { userService, mapBackendToUserProfile } from '../services/userService';
 import { getStoredCartCount, subscribeCartCount } from '../services/cartStorage';
-import type { UserProfile } from '../types/profile';
+import type { UserProfile, ProfileNavItem } from '../types/profile';
 import { HomeHeader } from '../components/home/HomeHeader';
 import { ProfileBreadcrumb } from '../components/profile/ProfileBreadcrumb';
 import { ProfileSidebar } from '../components/profile/ProfileSidebar';
@@ -180,9 +179,54 @@ export const ProfilePage: FC<ProfilePageProps> = ({
     }, 600);
   };
 
-  const handleAddToCartCount = (count: number) => {
-    setCartCount((prev) => prev + count);
-  };
+  const navItems = useMemo<ProfileNavItem[]>(
+    () => [
+      {
+        id: 'personal_info',
+        label: 'Thông tin cá nhân',
+        icon: 'user',
+      },
+      {
+        id: 'orders',
+        label: 'Đơn hàng',
+        icon: 'orders',
+      },
+      {
+        id: 'addresses',
+        label: 'Địa chỉ',
+        icon: 'map-pin',
+        badge: user.addresses?.length
+          ? { text: `${user.addresses.length} địa chỉ`, variant: 'tag-gray' }
+          : undefined,
+      },
+      {
+        id: 'vouchers',
+        label: 'Ví voucher & Điểm thưởng',
+        icon: 'ticket',
+        badge:
+          user.points > 0
+            ? { text: `${user.points.toLocaleString('vi-VN')} điểm`, variant: 'count-green' }
+            : undefined,
+      },
+      {
+        id: 'farms',
+        label: 'Yêu thích',
+        icon: 'heart',
+      },
+      {
+        id: 'traceability',
+        label: 'Nhật ký truy xuất đã lưu',
+        icon: 'file-text',
+      },
+      {
+        id: 'logout',
+        label: 'Đăng xuất',
+        icon: 'logout',
+        isDanger: true,
+      },
+    ],
+    [user]
+  );
 
   // Breadcrumb dynamic labels corresponding to each active tab
   const tabBreadcrumbLabels: Record<string, string> = {
@@ -209,8 +253,8 @@ export const ProfilePage: FC<ProfilePageProps> = ({
       case 'orders':
         return (
           <OrderManagementSection
+            user={user}
             onShowToast={showToast}
-            onAddToCartCount={handleAddToCartCount}
           />
         );
       case 'addresses':
@@ -286,7 +330,7 @@ export const ProfilePage: FC<ProfilePageProps> = ({
           {/* Left Sidebar */}
           <ProfileSidebar
             user={user}
-            navItems={mockNavItems}
+            navItems={navItems}
             activeNavId={activeNavId}
             onSelectNav={(id) => handleSelectTab(id)}
             onLogout={handleLogout}

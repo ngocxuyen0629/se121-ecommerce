@@ -3,9 +3,11 @@ package com.example.backend.service;
 import com.example.backend.dto.order.OrderDtos.*;
 import com.example.backend.entity.*;
 import com.example.backend.enums.OrderStatus;
+import com.example.backend.enums.PaymentStatus;
 import com.example.backend.exception.ResourceNotFoundException;
 import com.example.backend.repository.AddressRepository;
 import com.example.backend.repository.OrderRepository;
+import com.example.backend.repository.PaymentRepository;
 import com.example.backend.repository.VoucherRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.access.AccessDeniedException;
@@ -31,6 +33,7 @@ public class OrderService {
     private final VoucherRepository voucherRepository;
     private final CartService cartService;
     private final VoucherService voucherService;
+    private final PaymentRepository paymentRepository;
 
     @Transactional
     public PreviewResponse preview(Long customerId, String voucherCode) {
@@ -112,6 +115,15 @@ public class OrderService {
                     .build());
         }
         Order saved = orderRepository.save(order);
+
+        Payment payment = Payment.builder()
+                .order(saved)
+                .amount(saved.getTotalAmount())
+                .paymentMethod(saved.getPaymentMethod())
+                .status(PaymentStatus.PENDING)
+                .build();
+        paymentRepository.save(payment);
+        saved.setPayment(payment);
 
         cartService.clear(customerId);
         return toResponse(saved);
