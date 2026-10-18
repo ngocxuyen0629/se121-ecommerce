@@ -22,6 +22,12 @@ import {
   isLoggedIn,
   CERT_LABELS,
 } from '../services/shoppingService';
+import {
+  getStoredCartCount,
+  subscribeCartCount,
+  addStoredCartItem,
+  clearStoredCartItems,
+} from '../services/cartStorage';
 import { userService } from '../services/userService';
 import './ProductDetailPage.css';
 
@@ -63,7 +69,7 @@ export const ProductDetailPage: FC<ProductDetailPageProps> = ({
       return null;
     }
   });
-  const [cartCount, setCartCount] = useState<number>(0);
+  const [cartCount, setCartCount] = useState<number>(() => getStoredCartCount());
   const [toastMessage, setToastMessage] = useState<string | null>(null);
 
   useEffect(() => {
@@ -73,26 +79,29 @@ export const ProductDetailPage: FC<ProductDetailPageProps> = ({
       .getMyProfile()
       .then((profile) => {
         if (profile) {
+          const profileName = profile.name || profile.email;
           setCurrentUser((prev) => ({
             ...prev,
-            fullName: profile.name || prev?.fullName,
+            fullName: profileName,
             email: profile.email || prev?.email,
           }));
+          try {
+            const raw = localStorage.getItem('user') || sessionStorage.getItem('user');
+            const prevObj = raw ? JSON.parse(raw) : {};
+            const merged = { ...prevObj, fullName: profileName, name: profileName, email: profile.email || prevObj.email };
+            if (localStorage.getItem('accessToken')) {
+              localStorage.setItem('user', JSON.stringify(merged));
+            } else {
+              sessionStorage.setItem('user', JSON.stringify(merged));
+            }
+          } catch {}
         }
       })
       .catch(() => {});
   }, []);
 
-  const refreshCart = () => {
-    if (!isLoggedIn()) return;
-    shoppingService
-      .getCart()
-      .then((c) => setCartCount(c.totalItems))
-      .catch(() => setCartCount(0));
-  };
-
   useEffect(() => {
-    refreshCart();
+    return subscribeCartCount(setCartCount);
   }, []);
 
   const showToast = (msg: string) => {
@@ -110,7 +119,7 @@ export const ProductDetailPage: FC<ProductDetailPageProps> = ({
     sessionStorage.removeItem('refreshToken');
     sessionStorage.removeItem('user');
     setCurrentUser(null);
-    setCartCount(0);
+    clearStoredCartItems();
     showToast('Đã đăng xuất thành công!');
   };
 
@@ -277,44 +286,52 @@ export const ProductDetailPage: FC<ProductDetailPageProps> = ({
   const handleAddToCart = async (e?: MouseEvent) => {
     if (e) e.stopPropagation();
     if (!isLoggedIn()) {
-      showToast('Vui lòng đăng nhập để thêm vào giỏ hàng!');
       onNavigateAuth('login');
       return;
     }
 
     setIsAddingCart(true);
-    try {
-      await shoppingService.addToCart(product.id, quantity);
-      refreshCart();
-      showToast(`Đã thêm ${quantity} x "${product.name}" vào giỏ hàng thành công!`);
-    } catch {
-      showToast(`Đã thêm ${quantity} x "${product.name}" vào giỏ hàng.`);
-      setCartCount((prev) => prev + quantity);
-    } finally {
-      setIsAddingCart(false);
-    }
+
+    addStoredCartItem(
+      {
+        id: product.id,
+        name: product.name,
+        price: product.price,
+        imageUrl: product.images?.[0]?.imageUrl,
+        unit: product.unit,
+      },
+      quantity,
+    );
+
+    shoppingService.addToCart(product.id, quantity).catch(() => {});
+
+    showToast(`Đã thêm ${quantity} x "${product.name}" vào giỏ hàng thành công!`);
+    setIsAddingCart(false);
   };
 
   const handleBuyNow = async () => {
     if (!isLoggedIn()) {
-      showToast('Vui lòng đăng nhập để tiến hành mua ngay!');
       onNavigateAuth('login');
       return;
     }
-    try {
-      await shoppingService.addToCart(product.id, quantity);
-      refreshCart();
-      if (onNavigateCheckout) {
-        onNavigateCheckout();
-      } else {
-        onNavigateCart();
-      }
-    } catch {
-      if (onNavigateCheckout) {
-        onNavigateCheckout();
-      } else {
-        onNavigateCart();
-      }
+
+    addStoredCartItem(
+      {
+        id: product.id,
+        name: product.name,
+        price: product.price,
+        imageUrl: product.images?.[0]?.imageUrl,
+        unit: product.unit,
+      },
+      quantity,
+    );
+
+    shoppingService.addToCart(product.id, quantity).catch(() => {});
+
+    if (onNavigateCheckout) {
+      onNavigateCheckout();
+    } else {
+      onNavigateCart();
     }
   };
 

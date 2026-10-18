@@ -15,6 +15,12 @@ import {
   type ProductItemData,
 } from '../data/mockProductsData';
 import { shoppingService, isLoggedIn } from '../services/shoppingService';
+import {
+  getStoredCartCount,
+  subscribeCartCount,
+  addStoredCartItem,
+  clearStoredCartItems,
+} from '../services/cartStorage';
 import { userService } from '../services/userService';
 import './ProductListPage.css';
 
@@ -75,28 +81,35 @@ export const ProductListPage: FC<ProductListPageProps> = ({
       return null;
     }
   });
-  const [cartCount, setCartCount] = useState(0);
+  const [cartCount, setCartCount] = useState<number>(() => getStoredCartCount());
 
   useEffect(() => {
     const token = localStorage.getItem('accessToken') || sessionStorage.getItem('accessToken');
     if (!token) return;
     userService.getMyProfile().then((profile) => {
       if (profile) {
+        const profileName = profile.name || profile.email;
         setCurrentUser((prev) => ({
           ...prev,
-          fullName: profile.name || prev?.fullName,
+          fullName: profileName,
           email: profile.email || prev?.email,
         }));
+        try {
+          const raw = localStorage.getItem('user') || sessionStorage.getItem('user');
+          const prevObj = raw ? JSON.parse(raw) : {};
+          const merged = { ...prevObj, fullName: profileName, name: profileName, email: profile.email || prevObj.email };
+          if (localStorage.getItem('accessToken')) {
+            localStorage.setItem('user', JSON.stringify(merged));
+          } else {
+            sessionStorage.setItem('user', JSON.stringify(merged));
+          }
+        } catch {}
       }
-    }).catch(() => {});
+    }).catch(() => { });
   }, []);
 
   useEffect(() => {
-    if (!isLoggedIn()) return;
-    shoppingService
-      .getCart()
-      .then((c) => setCartCount(c.totalItems))
-      .catch(() => setCartCount(0));
+    return subscribeCartCount(setCartCount);
   }, []);
 
   const handleLogout = () => {
@@ -107,7 +120,7 @@ export const ProductListPage: FC<ProductListPageProps> = ({
     sessionStorage.removeItem('refreshToken');
     sessionStorage.removeItem('user');
     setCurrentUser(null);
-    setCartCount(0);
+    clearStoredCartItems();
     showToast('Đã đăng xuất thành công!');
   };
 
@@ -173,22 +186,28 @@ export const ProductListPage: FC<ProductListPageProps> = ({
   const handleAddToCart = async (e: MouseEvent, product: ProductItemData, quantity = 1) => {
     e.stopPropagation();
     if (!isLoggedIn()) {
-      showToast('Vui lòng đăng nhập để thêm vào giỏ hàng!');
       onNavigateAuth('login');
       return;
     }
+
     setAddedItems((prev) => ({ ...prev, [product.id]: true }));
     setTimeout(() => {
       setAddedItems((prev) => ({ ...prev, [product.id]: false }));
     }, 1500);
-    try {
-      await shoppingService.addToCart(product.id, quantity);
-      setCartCount((prev) => prev + quantity);
-      showToast(`Đã thêm ${quantity} × "${product.name}" vào giỏ hàng!`);
-    } catch {
-      setCartCount((prev) => prev + quantity);
-      showToast(`Đã thêm ${quantity} × "${product.name}" vào giỏ hàng!`);
-    }
+
+    addStoredCartItem(
+      {
+        id: product.id,
+        name: product.name,
+        price: product.price,
+        imageUrl: product.imageUrl,
+        unit: product.unit,
+      },
+      quantity,
+    );
+
+    shoppingService.addToCart(product.id, quantity).catch(() => { });
+    showToast(`Đã thêm ${quantity} × "${product.name}" vào giỏ hàng!`);
   };
 
   const handleResetFilters = () => {

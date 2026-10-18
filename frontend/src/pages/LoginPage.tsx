@@ -12,9 +12,10 @@ import './LoginPage.css';
 interface LoginPageProps {
   initialTab?: AuthTab;
   onNavigateHome?: () => void;
+  onLoginSuccess?: (user: { fullName?: string; email?: string }) => void;
 }
 
-export const LoginPage: FC<LoginPageProps> = ({ initialTab = 'login', onNavigateHome }) => {
+export const LoginPage: FC<LoginPageProps> = ({ initialTab = 'login', onNavigateHome, onLoginSuccess }) => {
   const [activeTab, setActiveTab] = useState<AuthTab>(initialTab);
   const [toast, setToast] = useState<{ type: 'success' | 'info'; message: string } | null>(null);
 
@@ -40,7 +41,11 @@ export const LoginPage: FC<LoginPageProps> = ({ initialTab = 'login', onNavigate
         sessionStorage.setItem('user', JSON.stringify(res.data));
       }
       showToast(`Chào mừng ${res.data.fullName || res.data.email} trở lại!`, 'success');
-      // 2. Chuyển hướng sang trang chủ sau 1s
+      // 2. Cập nhật state người dùng trong App ngay lập tức
+      if (onLoginSuccess) {
+        onLoginSuccess({ fullName: res.data.fullName, email: res.data.email });
+      }
+      // 3. Chuyển hướng sang trang chủ sau 1s
       setTimeout(() => {
         if (onNavigateHome) {
           onNavigateHome();

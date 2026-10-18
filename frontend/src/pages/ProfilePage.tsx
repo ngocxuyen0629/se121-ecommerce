@@ -1,7 +1,8 @@
 import { useState, useEffect, type FC } from 'react';
 import { CheckCircle2 } from 'lucide-react';
-import { mockUserProfile, mockNavItems } from '../data/mockProfileData';
+import { mockNavItems } from '../data/mockProfileData';
 import { userService, mapBackendToUserProfile } from '../services/userService';
+import { getStoredCartCount, subscribeCartCount } from '../services/cartStorage';
 import type { UserProfile } from '../types/profile';
 import { ProfileNavbar } from '../components/profile/ProfileNavbar';
 import { ProfileBreadcrumb } from '../components/profile/ProfileBreadcrumb';
@@ -39,6 +40,30 @@ export const ProfilePage: FC<ProfilePageProps> = ({
   initialTab,
   onTabChange,
 }) => {
+  // Profile trống dùng khi chưa đăng nhập hoặc chưa có dữ liệu
+  const emptyProfile: UserProfile = {
+    id: 0,
+    name: '',
+    email: '',
+    phone: '',
+    avatarUrl: '',
+    dateOfBirth: '',
+    gender: undefined,
+    authProvider: 'LOCAL',
+    role: 'CUSTOMER',
+    status: 'ACTIVE',
+    addresses: [],
+    loyaltyPoints: 0,
+    points: 0,
+    totalSpent: 0,
+    tier: 'Sen Đồng',
+    nextTier: 'Sen Bạc',
+    minPointsForTier: 0,
+    maxPointsForTier: 500,
+    pointsNeeded: 500,
+    pointTransactions: [],
+  };
+
   // Khởi tạo thông tin người dùng từ dữ liệu đăng nhập nếu có
   const [user, setUser] = useState<UserProfile>(() => {
     const storedUser = localStorage.getItem('user') || sessionStorage.getItem('user');
@@ -46,30 +71,18 @@ export const ProfilePage: FC<ProfilePageProps> = ({
       try {
         const parsed = JSON.parse(storedUser);
         return {
-          ...mockUserProfile,
+          ...emptyProfile,
           id: parsed.userId || 0,
           name: parsed.fullName || parsed.email || '',
           email: parsed.email || '',
           phone: parsed.phoneNumber || '',
-          dateOfBirth: '',
-          gender: undefined,
-          avatarUrl: '',
-          addresses: [],
-          loyaltyPoints: 0,
-          points: 0,
-          totalSpent: 0,
-          tier: 'Sen Đồng',
-          nextTier: 'Sen Bạc',
-          minPointsForTier: 0,
-          maxPointsForTier: 500,
-          pointsNeeded: 500,
           role: parsed.role || 'CUSTOMER',
         };
       } catch {
-        return mockUserProfile;
+        return emptyProfile;
       }
     }
-    return mockUserProfile;
+    return emptyProfile;
   });
 
   // Tải thông tin người dùng thực tế từ Backend khi đã đăng nhập
@@ -83,7 +96,8 @@ export const ProfilePage: FC<ProfilePageProps> = ({
         setUser((prev) => mapBackendToUserProfile(data, prev));
       })
       .catch((err) => {
-        console.warn('Chưa thể tải dữ liệu profile từ Backend, tiếp tục dùng dữ liệu hiện có:', err);
+        console.warn('Chưa thể tải dữ liệu profile từ API:', err);
+        // Giữ nguyên dữ liệu hiện tại, không fallback về mock
       });
   }, []);
 
@@ -91,8 +105,13 @@ export const ProfilePage: FC<ProfilePageProps> = ({
   const [activeNavId, setActiveNavId] = useState<string>(() =>
     getTabFromUrl(initialTab || 'personal_info')
   );
-  const [cartCount, setCartCount] = useState(3);
+  const [cartCount, setCartCount] = useState(() => getStoredCartCount());
   const [toastMessage, setToastMessage] = useState<string | null>(null);
+
+  // Sync cart count realtime
+  useEffect(() => {
+    return subscribeCartCount(setCartCount);
+  }, []);
 
   // Switch tab and immediately sync browser URL
   const handleSelectTab = (id: string, replace = false) => {

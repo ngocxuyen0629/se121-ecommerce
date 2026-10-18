@@ -3,7 +3,7 @@ import { Flame, ArrowRight, Ticket, Check } from 'lucide-react';
 import './FlashDeals.css';
 
 interface FlashDealsProps {
-  onAddToCart?: (name: string) => void;
+  onAddToCart?: (name: string, productId?: number, imageUrl?: string, price?: number, unit?: string) => void;
 }
 
 export const FlashDeals: FC<FlashDealsProps> = ({ onAddToCart }) => {
@@ -84,7 +84,13 @@ export const FlashDeals: FC<FlashDealsProps> = ({ onAddToCart }) => {
                 type="button"
                 className="combo-card__btn"
                 onClick={() =>
-                  onAddToCart?.('Combo Bếp Xanh Gia Đình 1 Tuần (5kg)')
+                  onAddToCart?.(
+                    'Combo Bếp Xanh Gia Đình 1 Tuần (5kg)',
+                    undefined,
+                    'https://images.unsplash.com/photo-1540420773420-3366772f4999?w=600&q=80',
+                    195000,
+                    '5kg',
+                  )
                 }
               >
                 <span>Đặt trọn gói giao sáng mai</span>
