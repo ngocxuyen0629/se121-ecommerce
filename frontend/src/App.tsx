@@ -306,7 +306,12 @@ function App() {
       <ProfilePage
         initialTab={routeInfo.profileTab}
         onNavigateHome={handleNavigateHome}
-        onNavigateAuth={() => handleNavigateAuth('login')}
+        onNavigateAuth={(tab) => handleNavigateAuth(tab || 'login')}
+        onNavigateProfile={(tab) => handleNavigateProfile(tab || 'personal_info')}
+        onNavigateCart={() => go('cart', '/cart')}
+        onNavigateProducts={(catId) => go('products', catId ? `/products?category=${catId}` : '/products', undefined, catId)}
+        currentUser={currentUser}
+        onLogout={handleLogout}
         onTabChange={(tab) => {
           setRouteInfo((prev) => ({ ...prev, profileTab: tab }));
         }}

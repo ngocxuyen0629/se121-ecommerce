@@ -4,7 +4,7 @@ import { mockNavItems } from '../data/mockProfileData';
 import { userService, mapBackendToUserProfile } from '../services/userService';
 import { getStoredCartCount, subscribeCartCount } from '../services/cartStorage';
 import type { UserProfile } from '../types/profile';
-import { ProfileNavbar } from '../components/profile/ProfileNavbar';
+import { HomeHeader } from '../components/home/HomeHeader';
 import { ProfileBreadcrumb } from '../components/profile/ProfileBreadcrumb';
 import { ProfileSidebar } from '../components/profile/ProfileSidebar';
 import { PersonalInfoSection } from '../components/profile/PersonalInfoSection';
@@ -17,9 +17,14 @@ import './ProfilePage.css';
 
 interface ProfilePageProps {
   onNavigateHome: () => void;
-  onNavigateAuth: () => void;
+  onNavigateAuth: (tab?: 'login' | 'register') => void;
   initialTab?: string;
   onTabChange?: (tabId: string) => void;
+  onNavigateProfile?: (tab?: string) => void;
+  onNavigateCart?: () => void;
+  onNavigateProducts?: (categoryId?: number) => void;
+  currentUser?: { fullName?: string; email?: string } | null;
+  onLogout?: () => void;
 }
 
 const getTabFromUrl = (fallback: string = 'personal_info'): string => {
@@ -39,6 +44,11 @@ export const ProfilePage: FC<ProfilePageProps> = ({
   onNavigateAuth,
   initialTab,
   onTabChange,
+  onNavigateProfile,
+  onNavigateCart,
+  onNavigateProducts,
+  currentUser,
+  onLogout,
 }) => {
   // Profile trống dùng khi chưa đăng nhập hoặc chưa có dữ liệu
   const emptyProfile: UserProfile = {
@@ -165,8 +175,9 @@ export const ProfilePage: FC<ProfilePageProps> = ({
     sessionStorage.removeItem('user');
     showToast('Đang đăng xuất khỏi tài khoản...');
     setTimeout(() => {
-      onNavigateAuth();
-    }, 800);
+      if (onLogout) onLogout();
+      onNavigateAuth('login');
+    }, 600);
   };
 
   const handleAddToCartCount = (count: number) => {
@@ -240,13 +251,26 @@ export const ProfilePage: FC<ProfilePageProps> = ({
       )}
 
       {/* 1. Top Navbar */}
-      <ProfileNavbar
-        user={user}
-        cartCount={cartCount}
+      <HomeHeader
         onNavigateHome={onNavigateHome}
-        onNavigateAuth={onNavigateAuth}
+        onNavigateAuth={(tab) => onNavigateAuth(tab)}
+        onNavigateProfile={(tab) => {
+          if (tab) {
+            handleSelectTab(tab);
+          } else {
+            handleSelectTab('personal_info');
+          }
+          if (onNavigateProfile) onNavigateProfile(tab);
+        }}
+        currentUser={
+          currentUser ||
+          (user.name || user.email ? { fullName: user.name, email: user.email } : null)
+        }
         onLogout={handleLogout}
-        onSelectTab={(id) => handleSelectTab(id)}
+        cartCount={cartCount}
+        onNavigateCart={onNavigateCart}
+        onNavigateProducts={onNavigateProducts}
+        activeNavId=""
       />
 
       {/* 2. Dynamic Breadcrumb that updates whenever activeNavId changes */}
