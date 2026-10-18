@@ -1,7 +1,8 @@
-import { useState, useMemo, type FC } from 'react';
-import { Download, ChevronLeft, ChevronRight, Inbox } from 'lucide-react';
-import type { Order, OrderStatus } from '../../types/profile';
-import { mockMetricCards, mockOrders } from '../../data/mockProfileData';
+import { useState, useMemo, useEffect, type FC } from 'react';
+import { Download, ChevronLeft, ChevronRight, Inbox, Loader2, RefreshCw } from 'lucide-react';
+import type { Order, OrderStatus, MetricCardData, UserProfile } from '../../types/profile';
+import { shoppingService, UNIT_LABELS, type Order as BackendOrder } from '../../services/shoppingService';
+import { addStoredCartItem } from '../../services/cartStorage';
 import { ProfileMetrics } from './ProfileMetrics';
 import { OrderFilterTabs } from './OrderFilterTabs';
 import { OrderCard } from './OrderCard';
@@ -14,16 +15,173 @@ import { ExportStatementModal } from './modals/ExportStatementModal';
 import './OrderManagementSection.css';
 
 interface OrderManagementSectionProps {
+  user?: UserProfile;
   onShowToast: (msg: string) => void;
-  onAddToCartCount: (count: number) => void;
 }
 
+const mapStatusToProfile = (
+  rawStatus: string
+): {
+  status: OrderStatus;
+  statusBadgeText: string;
+  statusBadgeVariant: 'cold_delivering' | 'success_verified' | 'completed' | 'cancelled' | 'pending';
+} => {
+  const s = (rawStatus || '').toUpperCase();
+  switch (s) {
+    case 'PENDING':
+      return {
+        status: 'pending',
+        statusBadgeText: 'Chờ xác nhận',
+        statusBadgeVariant: 'pending',
+      };
+    case 'CONFIRMED':
+      return {
+        status: 'cold_delivering',
+        statusBadgeText: 'Đã xác nhận đơn',
+        statusBadgeVariant: 'cold_delivering',
+      };
+    case 'PROCESSING':
+      return {
+        status: 'cold_delivering',
+        statusBadgeText: 'Đang đóng gói nông sản',
+        statusBadgeVariant: 'cold_delivering',
+      };
+    case 'SHIPPING':
+      return {
+        status: 'cold_delivering',
+        statusBadgeText: 'Đang vận chuyển chuỗi lạnh',
+        statusBadgeVariant: 'cold_delivering',
+      };
+    case 'DELIVERED':
+      return {
+        status: 'completed',
+        statusBadgeText: 'Giao hàng thành công',
+        statusBadgeVariant: 'success_verified',
+      };
+    case 'CANCELLED':
+      return {
+        status: 'cancelled',
+        statusBadgeText: 'Đã hủy đơn',
+        statusBadgeVariant: 'cancelled',
+      };
+    default:
+      return {
+        status: 'all',
+        statusBadgeText: rawStatus || 'Đang xử lý',
+        statusBadgeVariant: 'pending',
+      };
+  }
+};
+
+const formatPaymentMethod = (method: string): string => {
+  switch (method) {
+    case 'COD':
+      return 'Thanh toán COD';
+    case 'VNPAY':
+      return 'VNPAY-QR';
+    case 'MOMO':
+      return 'Ví MoMo';
+    case 'BANK_TRANSFER':
+      return 'Chuyển khoản';
+    case 'CARD':
+      return 'Thẻ thanh toán';
+    case 'MOCK_ONLINE':
+      return 'Thanh toán trực tuyến';
+    default:
+      return method || 'COD';
+  }
+};
+
+const formatOrderDate = (dateStr: string): string => {
+  if (!dateStr) return '';
+  try {
+    const d = new Date(dateStr);
+    if (isNaN(d.getTime())) return dateStr;
+    const now = new Date();
+    const isToday =
+      d.getDate() === now.getDate() &&
+      d.getMonth() === now.getMonth() &&
+      d.getFullYear() === now.getFullYear();
+    const timeStr = d.toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' });
+    if (isToday) {
+      return `Hôm nay, ${timeStr}`;
+    }
+    const dateFormatted = d.toLocaleDateString('vi-VN', {
+      day: '2-digit',
+      month: '2-digit',
+      year: 'numeric',
+    });
+    return `${dateFormatted} lúc ${timeStr}`;
+  } catch {
+    return dateStr;
+  }
+};
+
+const mapBackendOrderToProfileOrder = (bo: BackendOrder): Order => {
+  const { status, statusBadgeText, statusBadgeVariant } = mapStatusToProfile(bo.status);
+  const paymentLabel = formatPaymentMethod(bo.paymentMethod);
+  const isDelivering = status === 'cold_delivering';
+
+  return {
+    id: String(bo.id),
+    orderCode: bo.orderCode || `#NSV-${bo.id}`,
+    orderDateText: formatOrderDate(bo.createdAt),
+    deliveryDateText: bo.status === 'DELIVERED' ? formatOrderDate(bo.createdAt) : undefined,
+    deliveryAddress: bo.shippingAddress || 'Địa chỉ giao hàng',
+    recipientName: bo.receiverName || '',
+    recipientPhone: bo.receiverPhone || '',
+    paymentMethod: paymentLabel,
+    paymentStatusText: bo.paymentMethod === 'COD' ? 'Thanh toán khi nhận hàng' : `Đã thanh toán (${paymentLabel})`,
+    status,
+    statusBadgeText,
+    statusBadgeVariant,
+    freshnessScore: bo.status === 'DELIVERED' ? 99.8 : undefined,
+    coldChainData: isDelivering
+      ? {
+          tempCelsius: 3.6,
+          humidityPercent: 92,
+          truckPlate: '29C-891.24',
+          driverName: 'Đỗ Văn Tuấn',
+          driverPhone: '0912 345 678',
+          eta: 'Trong ngày hôm nay',
+          isOptimal: true,
+          gpsCoordinates: { lat: 21.0333, lng: 105.8167 },
+        }
+      : undefined,
+    items: (bo.items || []).map((it, idx) => ({
+      id: String(it.productId || idx),
+      productId: Number(it.productId),
+      quantity: Number(it.quantity) || 1,
+      unitPrice: Number(it.unitPrice) || 0,
+      unit: it.unit || 'Kg',
+      name: it.productName || 'Nông sản sạch',
+      farm: 'Nông trại liên kết NSV',
+      quantityText: `${it.quantity} ${UNIT_LABELS[it.unit] || it.unit || 'phần'}`,
+      price: Number(it.lineTotal || Number(it.unitPrice) * Number(it.quantity)),
+      pricePerUnitText: `${Number(it.unitPrice).toLocaleString('vi-VN')} đ/${UNIT_LABELS[it.unit] || it.unit || 'đv'}`,
+      imageUrl: it.imageUrl || null,
+      imageType: 'veggie_combo',
+      certBadge: { text: 'VietGAP', variant: 'vietgap' },
+      tags: [{ text: 'Đóng gói chuỗi lạnh', variant: 'green' }],
+    })),
+    totalAmount: Number(bo.totalAmount || 0),
+    discountNote: bo.voucherCode
+      ? `Đã áp dụng mã ${bo.voucherCode} (-${Number(bo.discountAmount || 0).toLocaleString('vi-VN')}đ)`
+      : undefined,
+    pointsAccumulated: Math.floor(Number(bo.totalAmount || 0) / 10000),
+  };
+};
+
 export const OrderManagementSection: FC<OrderManagementSectionProps> = ({
+  user,
   onShowToast,
-  onAddToCartCount,
 }) => {
-  const [orders] = useState<Order[]>(mockOrders);
-  const [activeTab, setActiveTab] = useState<OrderStatus>('cold_delivering');
+  const [orders, setOrders] = useState<Order[]>([]);
+  const [isLoading, setIsLoading] = useState<boolean>(true);
+  const [isRefreshing, setIsRefreshing] = useState<boolean>(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const [activeTab, setActiveTab] = useState<OrderStatus>('all');
   const [searchQuery, setSearchQuery] = useState('');
   const [timeRange, setTimeRange] = useState('30d');
   const [currentPage, setCurrentPage] = useState(1);
@@ -36,16 +194,86 @@ export const OrderManagementSection: FC<OrderManagementSectionProps> = ({
   const [driverContactOrder, setDriverContactOrder] = useState<Order | null>(null);
   const [showExportModal, setShowExportModal] = useState(false);
 
-  // Calculate order counts for tabs
+  // Fetch real orders from Backend
+  const fetchOrders = async (isManual = false) => {
+    if (isManual) setIsRefreshing(true);
+    else setIsLoading(true);
+    setError(null);
+
+    try {
+      const data = await shoppingService.getMyOrders();
+      const mapped = (data || []).map(mapBackendOrderToProfileOrder);
+      setOrders(mapped);
+    } catch (err: any) {
+      console.warn('Không thể tải đơn hàng từ API:', err);
+      setOrders([]);
+      setError(err.message || 'Không thể kết nối đến máy chủ để lấy lịch sử đơn hàng.');
+    } finally {
+      setIsLoading(false);
+      setIsRefreshing(false);
+    }
+  };
+
+  useEffect(() => {
+    fetchOrders();
+  }, []);
+
+  // Compute dynamic 4 Metric Cards
+  const metricCards = useMemo<MetricCardData[]>(() => {
+    const coldCount = orders.filter((o) => o.status === 'cold_delivering').length;
+    const completedCount = orders.filter((o) => o.status === 'completed').length;
+    const userPoints = user?.points ?? user?.loyaltyPoints ?? 0;
+
+    return [
+      {
+        id: 'orders',
+        title: 'TỔNG ĐƠN HÀNG',
+        value: String(orders.length).padStart(2, '0'),
+        unit: 'đơn',
+        subtext: '🌿 100% Nông sản sạch',
+        icon: 'cart',
+        colorTheme: 'blue',
+      },
+      {
+        id: 'cold_chain',
+        title: 'CHUỖI LẠNH IOT',
+        value: String(coldCount).padStart(2, '0'),
+        unit: 'đang giao',
+        subtext: coldCount > 0 ? '🟢 Duy trì 3.6°C chuẩn tươi' : 'Chưa có đơn đang giao',
+        icon: 'cold',
+        colorTheme: 'green',
+      },
+      {
+        id: 'points',
+        title: 'ĐIỂM SEN XANH',
+        value: userPoints.toLocaleString('vi-VN'),
+        unit: 'điểm',
+        subtext: `Quy đổi: ${(userPoints * 100).toLocaleString('vi-VN')} đ`,
+        icon: 'lotus',
+        colorTheme: 'amber',
+      },
+      {
+        id: 'completed',
+        title: 'ĐƠN HOÀN TẤT',
+        value: String(completedCount).padStart(2, '0'),
+        unit: 'thành công',
+        subtext: 'Đã giao và kiểm tra độ tươi',
+        icon: 'voucher',
+        colorTheme: 'slate',
+      },
+    ];
+  }, [orders, user]);
+
+  // Calculate dynamic order counts for tabs
   const orderCounts = useMemo(() => {
     return {
-      all: 28,
-      cold_delivering: 1,
-      pending: 0,
-      completed: 25,
-      cancelled: 2,
+      all: orders.length,
+      cold_delivering: orders.filter((o) => o.status === 'cold_delivering').length,
+      pending: orders.filter((o) => o.status === 'pending').length,
+      completed: orders.filter((o) => o.status === 'completed').length,
+      cancelled: orders.filter((o) => o.status === 'cancelled').length,
     };
-  }, []);
+  }, [orders]);
 
   // Filter orders
   const filteredOrders = useMemo(() => {
@@ -70,9 +298,55 @@ export const OrderManagementSection: FC<OrderManagementSectionProps> = ({
     });
   }, [orders, activeTab, searchQuery]);
 
+  // Pagination logic
+  const PAGE_SIZE = 5;
+  const totalPages = Math.max(1, Math.ceil(filteredOrders.length / PAGE_SIZE));
+  const safeCurrentPage = Math.min(currentPage, totalPages);
+
+  const paginatedOrders = useMemo(() => {
+    const start = (safeCurrentPage - 1) * PAGE_SIZE;
+    return filteredOrders.slice(start, start + PAGE_SIZE);
+  }, [filteredOrders, safeCurrentPage]);
+
   const handleReorder = (order: Order) => {
-    onAddToCartCount(order.items.length);
-    onShowToast(`Đã thêm ${order.items.length} món từ đơn ${order.orderCode} vào giỏ hàng!`);
+    if (!order.items || order.items.length === 0) {
+      onShowToast('Đơn hàng không có sản phẩm nào để mua lại.');
+      return;
+    }
+
+    try {
+      for (const item of order.items) {
+        const pId = item.productId || Number(item.id);
+        const qty = item.quantity && item.quantity > 0 ? item.quantity : 1;
+        const price =
+          item.unitPrice && item.unitPrice > 0
+            ? item.unitPrice
+            : item.price > 0
+            ? Math.round(item.price / qty)
+            : 35000;
+
+        addStoredCartItem(
+          {
+            id: pId,
+            name: item.name,
+            price: price,
+            imageUrl: item.imageUrl || undefined,
+            unit: item.unit || 'Kg',
+          },
+          qty
+        );
+
+        if (pId && !isNaN(pId)) {
+          shoppingService.addToCart(pId, qty).catch(() => {});
+        }
+      }
+
+      onShowToast(
+        `Đã thêm ${order.items.length} món từ đơn ${order.orderCode} vào giỏ hàng!`
+      );
+    } catch {
+      onShowToast('Không thể thêm sản phẩm vào giỏ hàng. Vui lòng thử lại!');
+    }
   };
 
   const handleReviewSubmit = (stars: number) => {
@@ -94,18 +368,31 @@ export const OrderManagementSection: FC<OrderManagementSectionProps> = ({
           </p>
         </div>
 
-        <button
-          type="button"
-          className="order-mgmt__export-btn"
-          onClick={() => setShowExportModal(true)}
-        >
-          <Download size={15} />
-          <span>Xuất sao kê mua sắm</span>
-        </button>
+        <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
+          <button
+            type="button"
+            className="order-mgmt__refresh-btn"
+            onClick={() => fetchOrders(true)}
+            disabled={isRefreshing || isLoading}
+            title="Làm mới danh sách đơn hàng"
+          >
+            <RefreshCw size={14} className={isRefreshing ? 'spin-icon' : ''} />
+            <span>Làm mới</span>
+          </button>
+
+          <button
+            type="button"
+            className="order-mgmt__export-btn"
+            onClick={() => setShowExportModal(true)}
+          >
+            <Download size={15} />
+            <span>Xuất sao kê mua sắm</span>
+          </button>
+        </div>
       </div>
 
       {/* 2. Top Summary 4 Metric Cards */}
-      <ProfileMetrics metrics={mockMetricCards} />
+      <ProfileMetrics metrics={metricCards} />
 
       {/* 3. Filter Tabs & Search Bar */}
       <OrderFilterTabs
@@ -124,8 +411,24 @@ export const OrderManagementSection: FC<OrderManagementSectionProps> = ({
 
       {/* 4. Orders List */}
       <div className="order-mgmt__list">
-        {filteredOrders.length > 0 ? (
-          filteredOrders.map((order) => (
+        {isLoading ? (
+          <div className="order-mgmt__loading">
+            <Loader2 size={32} className="spin-icon" />
+            <p>Đang tải danh sách đơn hàng thực tế từ hệ thống...</p>
+          </div>
+        ) : error ? (
+          <div className="order-mgmt__error">
+            <p>{error}</p>
+            <button
+              type="button"
+              className="order-mgmt__btn-reset"
+              onClick={() => fetchOrders(true)}
+            >
+              Thử tải lại
+            </button>
+          </div>
+        ) : paginatedOrders.length > 0 ? (
+          paginatedOrders.map((order) => (
             <OrderCard
               key={order.id}
               order={order}
@@ -141,71 +444,82 @@ export const OrderManagementSection: FC<OrderManagementSectionProps> = ({
         ) : (
           <div className="order-mgmt__empty">
             <Inbox size={42} className="text-gray" />
-            <p>Không tìm thấy đơn hàng nào trong danh mục này.</p>
-            <button
-              type="button"
-              className="order-mgmt__btn-reset"
-              onClick={() => {
-                setActiveTab('all');
-                setSearchQuery('');
-              }}
-            >
-              Xem tất cả 28 đơn hàng
-            </button>
+            <p>
+              {searchQuery.trim() || activeTab !== 'all'
+                ? 'Không tìm thấy đơn hàng nào trong danh mục này.'
+                : 'Bạn chưa có đơn hàng nào trong tài khoản.'}
+            </p>
+            {orders.length > 0 && activeTab !== 'all' ? (
+              <button
+                type="button"
+                className="order-mgmt__btn-reset"
+                onClick={() => {
+                  setActiveTab('all');
+                  setSearchQuery('');
+                }}
+              >
+                Xem tất cả {orders.length} đơn hàng
+              </button>
+            ) : (
+              <button
+                type="button"
+                className="order-mgmt__btn-reset"
+                onClick={() => {
+                  window.location.href = '/products';
+                }}
+              >
+                Mua sắm nông sản sạch ngay
+              </button>
+            )}
           </div>
         )}
       </div>
 
-      {/* 5. Pagination Bar */}
-      <div className="order-mgmt__pagination">
-        <span className="order-mgmt__pagination-count">
-          Hiển thị {filteredOrders.length} trong số 28 đơn hàng nông sản
-        </span>
+      {/* 5. Dynamic Pagination Bar */}
+      {filteredOrders.length > 0 && (
+        <div className="order-mgmt__pagination">
+          <span className="order-mgmt__pagination-count">
+            Hiển thị {paginatedOrders.length} trong số {filteredOrders.length} đơn hàng
+          </span>
 
-        <div className="order-mgmt__pagination-pages">
-          <button
-            type="button"
-            className="order-mgmt__page-arrow"
-            disabled={currentPage === 1}
-            onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
-            aria-label="Trang trước"
-          >
-            <ChevronLeft size={16} />
-          </button>
+          {totalPages > 1 && (
+            <div className="order-mgmt__pagination-pages">
+              <button
+                type="button"
+                className="order-mgmt__page-arrow"
+                disabled={safeCurrentPage === 1}
+                onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
+                aria-label="Trang trước"
+              >
+                <ChevronLeft size={16} />
+              </button>
 
-          <button
-            type="button"
-            className={`order-mgmt__page-num ${currentPage === 1 ? 'order-mgmt__page-num--active' : ''}`}
-            onClick={() => setCurrentPage(1)}
-          >
-            1
-          </button>
-          <button
-            type="button"
-            className={`order-mgmt__page-num ${currentPage === 2 ? 'order-mgmt__page-num--active' : ''}`}
-            onClick={() => setCurrentPage(2)}
-          >
-            2
-          </button>
-          <button
-            type="button"
-            className={`order-mgmt__page-num ${currentPage === 3 ? 'order-mgmt__page-num--active' : ''}`}
-            onClick={() => setCurrentPage(3)}
-          >
-            3
-          </button>
+              {Array.from({ length: totalPages }, (_, i) => i + 1).map((pageNum) => (
+                <button
+                  key={pageNum}
+                  type="button"
+                  className={`order-mgmt__page-num ${
+                    safeCurrentPage === pageNum ? 'order-mgmt__page-num--active' : ''
+                  }`}
+                  onClick={() => setCurrentPage(pageNum)}
+                >
+                  {pageNum}
+                </button>
+              ))}
 
-          <button
-            type="button"
-            className="order-mgmt__page-arrow"
-            disabled={currentPage === 3}
-            onClick={() => setCurrentPage((p) => Math.min(3, p + 1))}
-            aria-label="Trang sau"
-          >
-            <ChevronRight size={16} />
-          </button>
+              <button
+                type="button"
+                className="order-mgmt__page-arrow"
+                disabled={safeCurrentPage === totalPages}
+                onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
+                aria-label="Trang sau"
+              >
+                <ChevronRight size={16} />
+              </button>
+            </div>
+          )}
         </div>
-      </div>
+      )}
 
       {/* Modals */}
       {gpsOrder && (

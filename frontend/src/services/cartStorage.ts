@@ -95,7 +95,7 @@ export function addStoredCartItem(
     };
   } else {
     const newItem: CartItem = {
-      id: Date.now(),
+      id: Date.now() + Math.floor(Math.random() * 10000),
       productId: product.id,
       productName: product.name,
       imageUrl: product.imageUrl || null,

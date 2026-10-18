@@ -164,6 +164,18 @@
   border: 1px solid #e2e8f0;
 }
 
+.order-card__badge--pending {
+  background: #fef3c7;
+  color: #b45309;
+  border: 1px solid #fde68a;
+}
+
+.order-card__badge--cancelled {
+  background: #fee2e2;
+  color: #b91c1c;
+  border: 1px solid #fecaca;
+}
+
 .order-card__green-dot {
   width: 6px;
   height: 6px;

@@ -40,59 +40,12 @@ interface CheckoutPageProps {
   onLogout?: () => void;
 }
 
-// 3 Sản phẩm chuẩn theo ảnh 2 nếu chưa có item nào
-const DEFAULT_CHECKOUT_ITEMS: (CartItem & {
+export interface CheckoutItem extends CartItem {
   coopName?: string;
   originalPrice?: number;
   certBadge?: string;
   subTag?: string;
-})[] = [
-    {
-      id: 101,
-      productId: 101,
-      productName: 'Cà chua bi Cherry Thủy canh Đà Lạt',
-      imageUrl: 'https://images.unsplash.com/photo-1592924357228-91a4daadcfea?w=400&q=80',
-      unit: 'Hộp 500g',
-      unitPrice: 38000,
-      originalPrice: 45000,
-      quantity: 2,
-      lineTotal: 76000,
-      available: true,
-      certBadge: 'VietGAP',
-      subTag: 'OCOP 4 Sao',
-      coopName: 'HTX Rau sạch Ba Quý • Hộp 500g',
-    },
-    {
-      id: 102,
-      productId: 102,
-      productName: 'Sầu riêng Ri6 cơm vàng (Bóc múi tươi)',
-      imageUrl: 'https://images.unsplash.com/photo-1540420773420-3366772f4999?w=400&q=80',
-      unit: 'Khay 500g',
-      unitPrice: 135000,
-      originalPrice: 160000,
-      quantity: 1,
-      lineTotal: 135000,
-      available: true,
-      certBadge: 'GlobalGAP',
-      subTag: 'OCOP 5 Sao',
-      coopName: 'Vựa Nông Trại Chợ Lách Bến Tre • Khay 500g',
-    },
-    {
-      id: 103,
-      productId: 103,
-      productName: 'Búp cải bó xôi Baby VietGAP',
-      imageUrl: 'https://images.unsplash.com/photo-1576045057995-568f588f82fb?w=400&q=80',
-      unit: 'Túi 400g',
-      unitPrice: 28000,
-      originalPrice: 35000,
-      quantity: 1,
-      lineTotal: 28000,
-      available: true,
-      certBadge: 'Organic',
-      subTag: 'Hữu cơ chuẩn USDA',
-      coopName: 'Trang trại Mộc Châu Farm • Túi 400g',
-    },
-  ];
+}
 
 export const CheckoutPage: FC<CheckoutPageProps> = ({
   onNavigateHome,
@@ -105,7 +58,19 @@ export const CheckoutPage: FC<CheckoutPageProps> = ({
   currentUser,
   onLogout,
 }) => {
-  const [items, setItems] = useState<typeof DEFAULT_CHECKOUT_ITEMS>(DEFAULT_CHECKOUT_ITEMS);
+  const [items, setItems] = useState<CheckoutItem[]>(() => {
+    try {
+      const saved = sessionStorage.getItem('checkout_selected_items');
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (Array.isArray(parsed)) return parsed;
+      }
+    } catch {
+      // ignore
+    }
+    return [];
+  });
+  const [loadingItems, setLoadingItems] = useState(true);
   const [cartCount, setCartCount] = useState<number>(() => getStoredCartCount());
   const [paymentMethod, setPaymentMethod] = useState<'VNPAY' | 'MOMO' | 'CARD' | 'COD'>('VNPAY');
 
@@ -113,7 +78,14 @@ export const CheckoutPage: FC<CheckoutPageProps> = ({
   const [voucherCode, setVoucherCode] = useState('');
   const [voucherApplied, setVoucherApplied] = useState(false);
   const [appliedVoucherCode, setAppliedVoucherCode] = useState('');
+  const [voucherDiscount, setVoucherDiscount] = useState(0);
   const [voucherError, setVoucherError] = useState<string | null>(null);
+  const [isValidatingVoucher, setIsValidatingVoucher] = useState(false);
+
+  // Server Preview calculation values
+  const [serverSubtotal, setServerSubtotal] = useState<number | null>(null);
+  const [serverShipping, setServerShipping] = useState<number | null>(null);
+  const [serverTotal, setServerTotal] = useState<number | null>(null);
 
   // Address
   const [addresses, setAddresses] = useState<AddressItem[]>([]);
@@ -147,32 +119,52 @@ export const CheckoutPage: FC<CheckoutPageProps> = ({
     return subscribeCartCount(setCartCount);
   }, []);
 
-  // Load items from sessionStorage (passed from CartPage) or fallback to demo
+  // Tải danh sách sản phẩm: ưu tiên từ sessionStorage (khi chọn từ giỏ), nếu không có thì gọi trực tiếp API giỏ hàng
   useEffect(() => {
-    try {
-      const saved = sessionStorage.getItem('checkout_selected_items');
-      if (saved) {
-        const parsed = JSON.parse(saved);
-        if (Array.isArray(parsed) && parsed.length > 0) {
-          setItems(
-            parsed.map((item: CartItem, idx: number) => ({
-              ...item,
-              certBadge: idx === 0 ? 'VietGAP' : idx === 1 ? 'GlobalGAP' : 'Organic',
-              subTag: idx === 0 ? 'OCOP 4 Sao' : idx === 1 ? 'OCOP 5 Sao' : 'Hữu cơ chuẩn USDA',
-              coopName: item.productName.includes('Cà chua')
-                ? 'HTX Rau sạch Ba Quý • Hộp 500g'
-                : item.productName.includes('Sầu riêng')
-                  ? 'Vựa Nông Trại Chợ Lách Bến Tre • Khay 500g'
-                  : 'Trang trại Mộc Châu Farm • Túi 400g',
-              originalPrice: Math.round(item.unitPrice * 1.2),
-            })),
-          );
+    let isMounted = true;
+    const loadItems = async () => {
+      setLoadingItems(true);
+      try {
+        const saved = sessionStorage.getItem('checkout_selected_items');
+        if (saved) {
+          const parsed = JSON.parse(saved);
+          if (Array.isArray(parsed) && parsed.length > 0) {
+            if (isMounted) {
+              setItems(parsed);
+              setLoadingItems(false);
+            }
+            return;
+          }
         }
-      }
-    } catch {
-      // fallback to DEFAULT_CHECKOUT_ITEMS
-    }
 
+        // Nếu không có trong sessionStorage nhưng đã đăng nhập, lấy trực tiếp từ API giỏ hàng thực tế
+        if (loggedIn) {
+          const cart = await shoppingService.getCart();
+          if (isMounted && cart && cart.items && cart.items.length > 0) {
+            setItems(cart.items);
+            sessionStorage.setItem('checkout_selected_items', JSON.stringify(cart.items));
+          } else if (isMounted) {
+            setItems([]);
+          }
+        } else if (isMounted) {
+          setItems([]);
+        }
+      } catch (err) {
+        console.warn('Lỗi khi tải sản phẩm thanh toán:', err);
+        if (isMounted) setItems([]);
+      } finally {
+        if (isMounted) setLoadingItems(false);
+      }
+    };
+
+    loadItems();
+    return () => {
+      isMounted = false;
+    };
+  }, [loggedIn]);
+
+  // Tải danh sách địa chỉ nhận hàng
+  useEffect(() => {
     if (loggedIn) {
       addressService
         .getMyAddresses()
@@ -267,30 +259,74 @@ export const CheckoutPage: FC<CheckoutPageProps> = ({
     }
   };
 
-  // Quantity updater
-  const handleUpdateQty = (itemId: number, newQty: number) => {
+  // Đồng bộ lại tính tiền từ backend
+  const refreshPreview = async (vCode?: string) => {
+    if (!loggedIn || items.length === 0) return;
+    try {
+      const preview = await shoppingService.previewCheckout(vCode || undefined);
+      setServerSubtotal(preview.subtotal);
+      setServerShipping(preview.shippingFee);
+      setVoucherDiscount(preview.discountAmount);
+      setServerTotal(preview.totalAmount);
+      if (preview.voucherCode) {
+        setVoucherApplied(true);
+        setAppliedVoucherCode(preview.voucherCode);
+      }
+    } catch (err) {
+      if (vCode) {
+        setVoucherApplied(false);
+        setAppliedVoucherCode('');
+        setVoucherDiscount(0);
+        setVoucherError(err instanceof Error ? err.message : 'Mã giảm giá không hợp lệ hoặc đã hết hạn');
+      }
+    }
+  };
+
+  useEffect(() => {
+    if (loggedIn && items.length > 0) {
+      refreshPreview(appliedVoucherCode || undefined);
+    }
+  }, [items.length, loggedIn]);
+
+  // Cập nhật số lượng
+  const handleUpdateQty = async (itemId: number, newQty: number) => {
     if (newQty < 1) return;
-    setItems((prev) =>
-      prev.map((i) =>
-        i.id === itemId
-          ? { ...i, quantity: newQty, lineTotal: i.unitPrice * newQty }
-          : i,
-      ),
+    const updated = items.map((i) =>
+      i.id === itemId
+        ? { ...i, quantity: newQty, lineTotal: i.unitPrice * newQty }
+        : i,
     );
+    setItems(updated);
+    sessionStorage.setItem('checkout_selected_items', JSON.stringify(updated));
+    if (loggedIn) {
+      try {
+        await shoppingService.updateQuantity(itemId, newQty);
+        refreshPreview(appliedVoucherCode);
+      } catch {
+        // silent fail
+      }
+    }
   };
 
-  // Remove item
-  const handleRemoveItem = (itemId: number) => {
-    setItems((prev) => prev.filter((i) => i.id !== itemId));
+  // Xóa sản phẩm
+  const handleRemoveItem = async (itemId: number) => {
+    const updated = items.filter((i) => i.id !== itemId);
+    setItems(updated);
+    sessionStorage.setItem('checkout_selected_items', JSON.stringify(updated));
+    if (loggedIn) {
+      try {
+        await shoppingService.removeItem(itemId);
+        refreshPreview(appliedVoucherCode);
+      } catch {
+        // silent fail
+      }
+    }
   };
 
-  // Voucher handlers
-  const handleApplyVoucher = () => {
+  // Xử lý áp dụng voucher trực tiếp từ API backend
+  const handleApplyVoucher = async () => {
     if (voucherApplied) {
-      setVoucherApplied(false);
-      setVoucherCode('');
-      setAppliedVoucherCode('');
-      setVoucherError(null);
+      handleRemoveVoucher();
       return;
     }
     const code = voucherCode.trim().toUpperCase();
@@ -298,42 +334,77 @@ export const CheckoutPage: FC<CheckoutPageProps> = ({
       setVoucherError('Vui lòng nhập mã giảm giá');
       return;
     }
-    // Accept valid voucher codes
-    if (['BIEPXANH20', 'GIAM20', 'NONGSANVIET', 'VIETGAP', 'FREESHIP'].includes(code)) {
+    if (!loggedIn) {
+      setVoucherError('Vui lòng đăng nhập để áp dụng mã giảm giá');
+      return;
+    }
+
+    setIsValidatingVoucher(true);
+    setVoucherError(null);
+    try {
+      const preview = await shoppingService.previewCheckout(code);
       setVoucherApplied(true);
       setAppliedVoucherCode(code);
+      setVoucherDiscount(preview.discountAmount);
+      setServerSubtotal(preview.subtotal);
+      setServerShipping(preview.shippingFee);
+      setServerTotal(preview.totalAmount);
       setVoucherError(null);
-    } else {
+    } catch (err) {
       setVoucherApplied(false);
-      setVoucherError('Mã giảm giá không hợp lệ hoặc đã hết hạn');
+      setAppliedVoucherCode('');
+      setVoucherDiscount(0);
+      setVoucherError(err instanceof Error ? err.message : 'Mã giảm giá không hợp lệ hoặc đã hết hạn');
+    } finally {
+      setIsValidatingVoucher(false);
     }
   };
 
-  const handleRemoveVoucher = () => {
+  const handleRemoveVoucher = async () => {
     setVoucherApplied(false);
     setVoucherCode('');
     setAppliedVoucherCode('');
+    setVoucherDiscount(0);
     setVoucherError(null);
+    if (loggedIn && items.length > 0) {
+      try {
+        const preview = await shoppingService.previewCheckout();
+        setServerSubtotal(preview.subtotal);
+        setServerShipping(preview.shippingFee);
+        setServerTotal(preview.totalAmount);
+      } catch {
+        // ignore
+      }
+    }
   };
 
-  // Calculations
-  const subtotal = items.reduce((sum, i) => sum + i.unitPrice * i.quantity, 0);
-  const shippingFee = subtotal >= 300000 || subtotal === 0 ? 0 : 30000;
-  const voucherDiscount = voucherApplied ? 20000 : 0;
-  const total = Math.max(0, subtotal + shippingFee - voucherDiscount);
-  const points = Math.max(10, Math.floor(total / 10000));
+  // Tính toán: ưu tiên kết quả chính xác từ API preview của Backend, fallback tính toán cơ bản
+  const clientSubtotal = items.reduce((sum, i) => sum + i.unitPrice * i.quantity, 0);
+  const subtotal = serverSubtotal !== null ? serverSubtotal : clientSubtotal;
+  const shippingFee = serverShipping !== null
+    ? serverShipping
+    : (subtotal >= 300000 || subtotal === 0 ? 0 : 30000);
+  const total = serverTotal !== null
+    ? serverTotal
+    : Math.max(0, subtotal + shippingFee - voucherDiscount);
+  const points = Math.max(0, Math.floor(total / 10000));
 
   // Current Address Display
   const currentAddress = addresses.find((a) => a.id === selectedAddressId) ?? null;
 
-  // Confirm order
+  // Xác nhận đặt hàng trực tiếp qua Backend API (đã xóa toàn bộ mockOrder giả)
   const handleConfirmOrder = async () => {
+    if (!loggedIn) {
+      setError('Vui lòng đăng nhập trước khi tiến hành đặt hàng');
+      onNavigateAuth('login');
+      return;
+    }
     if (items.length === 0) {
       setError('Không có sản phẩm nào để đặt hàng');
       return;
     }
     if (!selectedAddressId || !currentAddress) {
-      setError('Vui lòng thêm địa chỉ nhận hàng trước khi tiến hành đặt hàng');
+      setError('Vui lòng chọn địa chỉ nhận hàng trước khi tiến hành đặt hàng');
       handleOpenAddressModal();
       return;
     }
@@ -341,47 +412,17 @@ export const CheckoutPage: FC<CheckoutPageProps> = ({
     setError(null);
 
     try {
-      if (loggedIn && selectedAddressId) {
-        const order = await shoppingService.createOrder({
-          addressId: selectedAddressId,
-          paymentMethod: paymentMethod === 'COD' ? 'COD' : 'MOCK_ONLINE',
-          voucherCode: voucherApplied ? appliedVoucherCode : undefined,
-          note: driverNote,
-        });
-        onOrderCreated(order);
-      } else {
-        // Mock order creation for smooth demo
-        const mockOrder: Order = {
-          id: Math.floor(Math.random() * 90000) + 10000,
-          orderCode: `NSV-${Date.now().toString().slice(-6)}`,
-          status: 'CONFIRMED',
-          paymentMethod: paymentMethod === 'COD' ? 'COD' : 'MOCK_ONLINE',
-          receiverName: currentAddress?.receiverName || 'Khách hàng',
-          receiverPhone: currentAddress?.receiverPhone || '0912345678',
-          shippingAddress: currentAddress?.detailAddress || 'Địa chỉ nhận hàng',
-          note: driverNote,
-          voucherCode: voucherApplied ? appliedVoucherCode : null,
-          subtotal,
-          discountAmount: voucherDiscount,
-          shippingFee,
-          totalAmount: total,
-          items: items.map((i) => ({
-            productId: i.productId,
-            productName: i.productName,
-            imageUrl: i.imageUrl,
-            unit: i.unit,
-            unitPrice: i.unitPrice,
-            quantity: i.quantity,
-            lineTotal: i.lineTotal,
-          })),
-          createdAt: new Date().toISOString(),
-        };
-        setTimeout(() => {
-          onOrderCreated(mockOrder);
-        }, 600);
-      }
+      const order = await shoppingService.createOrder({
+        addressId: selectedAddressId,
+        paymentMethod: paymentMethod === 'COD' ? 'COD' : (paymentMethod as any),
+        voucherCode: voucherApplied && appliedVoucherCode ? appliedVoucherCode : undefined,
+        note: driverNote,
+      });
+      sessionStorage.removeItem('checkout_selected_items');
+      onOrderCreated(order);
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Đặt hàng thất bại');
+      setError(e instanceof Error ? e.message : 'Đặt hàng thất bại. Vui lòng kiểm tra lại thông tin.');
+    } finally {
       setSubmitting(false);
     }
   };
@@ -512,74 +553,111 @@ export const CheckoutPage: FC<CheckoutPageProps> = ({
 
               {/* Items List */}
               <div className="checkout-items-list">
-                {items.map((item) => (
-                  <div className="checkout-item" key={item.id}>
-                    <input type="checkbox" checked readOnly className="cart-checkbox" />
-
-                    <div className="checkout-item__img-wrap">
-                      <img
-                        src={item.imageUrl || ''}
-                        alt={item.productName}
-                        className="checkout-item__img"
-                      />
-                      {item.certBadge && (
-                        <span className="checkout-item__cert-badge">{item.certBadge}</span>
-                      )}
-                    </div>
-
-                    <div className="checkout-item__details">
-                      <div className="checkout-item__name-row">
-                        <span className="checkout-item__name">{item.productName}</span>
-                        {item.subTag && (
-                          <span className="checkout-item__sub-tag">{item.subTag}</span>
-                        )}
-                      </div>
-                      <span className="checkout-item__vendor">{item.coopName}</span>
-                      <div className="checkout-item__prices">
-                        <span className="checkout-item__price">{formatVnd(item.unitPrice)}</span>
-                        {item.originalPrice && item.originalPrice > item.unitPrice && (
-                          <span className="checkout-item__old-price">
-                            {formatVnd(item.originalPrice)}
-                          </span>
-                        )}
-                      </div>
-                    </div>
-
-                    {/* Quantity controls */}
-                    <div className="checkout-item__qty-box">
-                      <button
-                        type="button"
-                        className="checkout-item__qty-btn"
-                        onClick={() => handleUpdateQty(item.id, item.quantity - 1)}
-                      >
-                        −
-                      </button>
-                      <span className="checkout-item__qty-val">{item.quantity}</span>
-                      <button
-                        type="button"
-                        className="checkout-item__qty-btn"
-                        onClick={() => handleUpdateQty(item.id, item.quantity + 1)}
-                      >
-                        +
-                      </button>
-                    </div>
-
-                    {/* Line total */}
-                    <div className="checkout-item__total">
-                      {formatVnd(item.unitPrice * item.quantity)}
-                    </div>
-
-                    {/* Delete */}
+                {loadingItems ? (
+                  <div style={{ padding: '36px 16px', textAlign: 'center', color: '#64748b' }}>
+                    Đang tải danh sách sản phẩm...
+                  </div>
+                ) : items.length === 0 ? (
+                  <div
+                    style={{
+                      padding: '36px 16px',
+                      textAlign: 'center',
+                      background: '#f8fafc',
+                      borderRadius: 12,
+                      border: '1px dashed #cbd5e1',
+                    }}
+                  >
+                    <p style={{ color: '#334155', fontWeight: 600, marginBottom: 8, fontSize: '0.95rem' }}>
+                      Chưa có sản phẩm nào để thanh toán
+                    </p>
+                    <p style={{ color: '#64748b', fontSize: '0.85rem', marginBottom: 16 }}>
+                      Vui lòng quay lại giỏ hàng và chọn các sản phẩm bạn muốn đặt.
+                    </p>
                     <button
                       type="button"
-                      className="checkout-item__del"
-                      onClick={() => handleRemoveItem(item.id)}
-                      title="Xóa"
+                      className="cart-checkout-btn"
+                      style={{
+                        display: 'inline-block',
+                        width: 'auto',
+                        padding: '9px 24px',
+                        fontSize: 13,
+                        margin: 0,
+                      }}
+                      onClick={onNavigateCart}
                     >
-                      <Trash2 size={16} />
+                      Quay lại giỏ hàng
                     </button>
                   </div>
-                ))}
+                ) : (
+                  items.map((item) => (
+                    <div className="checkout-item" key={item.id}>
+                      <input type="checkbox" checked readOnly className="cart-checkbox" />
+
+                      <div className="checkout-item__img-wrap">
+                        <img
+                          src={item.imageUrl || ''}
+                          alt={item.productName}
+                          className="checkout-item__img"
+                        />
+                        {item.certBadge && (
+                          <span className="checkout-item__cert-badge">{item.certBadge}</span>
+                        )}
+                      </div>
+
+                      <div className="checkout-item__details">
+                        <div className="checkout-item__name-row">
+                          <span className="checkout-item__name">{item.productName}</span>
+                          {item.subTag && (
+                            <span className="checkout-item__sub-tag">{item.subTag}</span>
+                          )}
+                        </div>
+                        <span className="checkout-item__vendor">{item.coopName}</span>
+                        <div className="checkout-item__prices">
+                          <span className="checkout-item__price">{formatVnd(item.unitPrice)}</span>
+                          {item.originalPrice && item.originalPrice > item.unitPrice && (
+                            <span className="checkout-item__old-price">
+                              {formatVnd(item.originalPrice)}
+                            </span>
+                          )}
+                        </div>
+                      </div>
+
+                      {/* Quantity controls */}
+                      <div className="checkout-item__qty-box">
+                        <button
+                          type="button"
+                          className="checkout-item__qty-btn"
+                          onClick={() => handleUpdateQty(item.id, item.quantity - 1)}
+                        >
+                          −
+                        </button>
+                        <span className="checkout-item__qty-val">{item.quantity}</span>
+                        <button
+                          type="button"
+                          className="checkout-item__qty-btn"
+                          onClick={() => handleUpdateQty(item.id, item.quantity + 1)}
+                        >
+                          +
+                        </button>
+                      </div>
+
+                      {/* Line total */}
+                      <div className="checkout-item__total">
+                        {formatVnd(item.unitPrice * item.quantity)}
+                      </div>
+
+                      {/* Delete */}
+                      <button
+                        type="button"
+                        className="checkout-item__del"
+                        onClick={() => handleRemoveItem(item.id)}
+                        title="Xóa"
+                      >
+                        <Trash2 size={16} />
+                      </button>
+                    </div>
+                  ))
+                )}
               </div>
             </div>
 
@@ -724,9 +802,10 @@ export const CheckoutPage: FC<CheckoutPageProps> = ({
                 <button
                   type="button"
                   className={`voucher-apply-btn ${voucherApplied ? 'voucher-apply-btn--applied' : ''}`}
+                  disabled={isValidatingVoucher}
                   onClick={handleApplyVoucher}
                 >
-                  {voucherApplied ? 'Hủy mã' : 'Áp dụng'}
+                  {isValidatingVoucher ? 'Đang kiểm tra...' : voucherApplied ? 'Hủy mã' : 'Áp dụng'}
                 </button>
               </div>
 

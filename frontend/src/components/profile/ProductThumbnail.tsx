@@ -3,12 +3,18 @@ import type { OrderItemProduct } from '../../types/profile';
 import './ProductThumbnail.css';
 
 interface ProductThumbnailProps {
-  imageType: OrderItemProduct['imageType'];
+  imageType?: OrderItemProduct['imageType'];
+  imageUrl?: string | null;
   certBadge?: OrderItemProduct['certBadge'];
   alt?: string;
 }
 
-export const ProductThumbnail: FC<ProductThumbnailProps> = ({ imageType, certBadge, alt }) => {
+export const ProductThumbnail: FC<ProductThumbnailProps> = ({
+  imageType = 'veggie_combo',
+  imageUrl,
+  certBadge,
+  alt,
+}) => {
   const renderSvgGraphic = () => {
     switch (imageType) {
       case 'cherry_tomato':
@@ -150,7 +156,18 @@ export const ProductThumbnail: FC<ProductThumbnailProps> = ({ imageType, certBad
 
   return (
     <div className="product-thumb" title={alt}>
-      {renderSvgGraphic()}
+      {imageUrl ? (
+        <img
+          src={imageUrl}
+          alt={alt || 'Sản phẩm'}
+          className="product-thumb__img"
+          onError={(e) => {
+            (e.currentTarget as HTMLElement).style.display = 'none';
+          }}
+        />
+      ) : (
+        renderSvgGraphic()
+      )}
 
       {/* Certificate badge overlay in corner */}
       {certBadge && (

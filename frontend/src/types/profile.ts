@@ -60,6 +60,10 @@ export interface MetricCardData {
 
 export interface OrderItemProduct {
   id: string;
+  productId?: number;
+  quantity?: number;
+  unitPrice?: number;
+  unit?: string;
   name: string;
   farm: string;
   quantityText: string;
@@ -73,7 +77,8 @@ export interface OrderItemProduct {
     text: string;
     variant: 'green' | 'orange' | 'blue';
   }[];
-  imageType: 'cherry_tomato' | 'durian' | 'baby_cabbage' | 'pomelo' | 'st25_rice' | 'honey' | 'veggie_combo';
+  imageType?: 'cherry_tomato' | 'durian' | 'baby_cabbage' | 'pomelo' | 'st25_rice' | 'honey' | 'veggie_combo';
+  imageUrl?: string | null;
 }
 
 export interface ColdChainTelemetry {

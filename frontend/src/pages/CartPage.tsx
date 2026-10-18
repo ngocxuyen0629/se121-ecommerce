@@ -11,6 +11,7 @@ import {
 } from '../services/shoppingService';
 import {
   getStoredCartItems,
+  saveStoredCartItems,
   updateStoredCartQty,
   removeStoredCartItem,
   subscribeCartCount,
@@ -81,6 +82,24 @@ export const CartPage: FC<CartPageProps> = ({
         setActiveUser({ fullName: profileName, email: profile.email });
       }
     }).catch(() => {});
+  }, [loggedIn]);
+
+  // Đồng bộ giỏ hàng từ backend nếu đã đăng nhập
+  useEffect(() => {
+    if (!loggedIn) return;
+    shoppingService
+      .getCart()
+      .then((backendCart) => {
+        if (backendCart && Array.isArray(backendCart.items) && backendCart.items.length > 0) {
+          const stored = getStoredCartItems();
+          if (stored.length === 0) {
+            saveStoredCartItems(backendCart.items);
+            setItems(backendCart.items);
+            setSelectedIds(new Set(backendCart.items.map((i) => i.id)));
+          }
+        }
+      })
+      .catch(() => {});
   }, [loggedIn]);
 
   const [items, setItems] = useState<CartItem[]>(() => getStoredCartItems());
