@@ -5,9 +5,9 @@
 
 .plist-page {
   min-height: 100vh;
-  background-color: #f8faf8;
-  color: #111827;
-  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  background-color: #FFFAF5;
+  color: #14231a;
+  font-family: var(--font-body);
 }
 
 .plist-container {
@@ -23,7 +23,7 @@
   gap: 8px;
   padding: 14px 0;
   font-size: 13px;
-  color: #6b7280;
+  color: #5d6b5c;
 }
 
 .plist-breadcrumb a,
@@ -31,7 +31,7 @@
   background: none;
   border: none;
   padding: 0;
-  color: #6b7280;
+  color: #5d6b5c;
   font-size: 13px;
   cursor: pointer;
   text-decoration: none;
@@ -40,24 +40,24 @@
 
 .plist-breadcrumb a:hover,
 .plist-breadcrumb button:hover {
-  color: #166534;
+  color: #385723;
   text-decoration: underline;
 }
 
 .plist-breadcrumb__sep {
-  color: #9ca3af;
+  color: #8a9684;
   font-size: 12px;
 }
 
 .plist-breadcrumb__current {
-  color: #111827;
+  color: #14231a;
   font-weight: 600;
 }
 
 /* 2. Hero Green Banner */
 .plist-hero {
   position: relative;
-  background: linear-gradient(135deg, #1b6336 0%, #17522d 60%, #134625 100%);
+  background: linear-gradient(135deg, #385723 0%, #2c441b 60%, #001910 100%);
   border-radius: 18px;
   padding: 34px 40px;
   color: #ffffff;
@@ -78,7 +78,7 @@
   gap: 6px;
   background: rgba(255, 255, 255, 0.15);
   border: 1px solid rgba(255, 255, 255, 0.25);
-  color: #bbf7d0;
+  color: #C7D9B5;
   font-size: 11.5px;
   font-weight: 700;
   letter-spacing: 0.5px;
@@ -121,11 +121,11 @@
   border-radius: 999px;
   font-size: 13px;
   font-weight: 500;
-  color: #f0fdf4;
+  color: #F1F6EA;
 }
 
 .plist-hero__feature-item svg {
-  color: #4ade80;
+  color: #94AB71;
 }
 
 /* Leaf watermark in background */
@@ -156,7 +156,7 @@
 }
 
 .plist-categories::-webkit-scrollbar-thumb {
-  background: #d1d5db;
+  background: #D8D2C0;
   border-radius: 4px;
 }
 
@@ -165,12 +165,12 @@
   align-items: center;
   gap: 8px;
   background: #ffffff;
-  border: 1.5px solid #e5e7eb;
+  border: 1.5px solid #E9E3D3;
   padding: 8px 16px;
   border-radius: 999px;
   font-size: 13.5px;
   font-weight: 600;
-  color: #374151;
+  color: #2f3d31;
   cursor: pointer;
   white-space: nowrap;
   transition: all 0.2s ease;
@@ -178,14 +178,14 @@
 }
 
 .plist-cat-pill:hover {
-  border-color: #22c55e;
-  color: #166534;
-  background: #f0fdf4;
+  border-color: #94AB71;
+  color: #385723;
+  background: #F1F6EA;
 }
 
 .plist-cat-pill--active {
-  background: #14532d !important;
-  border-color: #14532d !important;
+  background: #385723 !important;
+  border-color: #385723 !important;
   color: #ffffff !important;
   box-shadow: 0 2px 8px rgba(20, 83, 45, 0.25);
 }
@@ -193,8 +193,8 @@
 .plist-cat-pill__count {
   font-size: 11.5px;
   font-weight: 700;
-  background: #f3f4f6;
-  color: #4b5563;
+  background: #F6F1E6;
+  color: #4a5a42;
   padding: 1px 7px;
   border-radius: 999px;
   transition: all 0.2s;
@@ -223,7 +223,7 @@
 /* Left Sidebar Filter */
 .plist-sidebar {
   background: #ffffff;
-  border: 1px solid #e5e7eb;
+  border: 1px solid #E9E3D3;
   border-radius: 16px;
   padding: 20px;
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04);
@@ -234,7 +234,7 @@
   align-items: center;
   justify-content: space-between;
   padding-bottom: 14px;
-  border-bottom: 1.5px solid #f3f4f6;
+  border-bottom: 1.5px solid #F6F1E6;
   margin-bottom: 18px;
 }
 
@@ -244,7 +244,7 @@
   gap: 8px;
   font-size: 15px;
   font-weight: 700;
-  color: #111827;
+  color: #14231a;
   margin: 0;
 }
 
@@ -253,7 +253,7 @@
   border: none;
   font-size: 12.5px;
   font-weight: 600;
-  color: #166534;
+  color: #385723;
   cursor: pointer;
   padding: 0;
   transition: color 0.15s;
@@ -261,7 +261,7 @@
 
 .plist-sidebar__reset-btn:hover {
   text-decoration: underline;
-  color: #15803d;
+  color: #385723;
 }
 
 /* Filter Section */
@@ -279,12 +279,12 @@
   justify-content: space-between;
   font-size: 13.5px;
   font-weight: 700;
-  color: #111827;
+  color: #14231a;
   margin-bottom: 10px;
 }
 
 .plist-filter-group__header svg {
-  color: #9ca3af;
+  color: #8a9684;
 }
 
 .plist-filter-group__list {
@@ -299,13 +299,13 @@
   justify-content: space-between;
   cursor: pointer;
   font-size: 13px;
-  color: #374151;
+  color: #2f3d31;
   user-select: none;
   transition: color 0.15s;
 }
 
 .plist-filter-item:hover {
-  color: #166534;
+  color: #385723;
 }
 
 .plist-filter-item__left {
@@ -318,15 +318,15 @@
 .plist-filter-item input[type="radio"] {
   width: 16px;
   height: 16px;
-  accent-color: #166534;
+  accent-color: #385723;
   cursor: pointer;
   border-radius: 4px;
 }
 
 .plist-filter-item__count {
   font-size: 11.5px;
-  color: #9ca3af;
-  background: #f9fafb;
+  color: #8a9684;
+  background: #FFFAF5;
   padding: 1px 6px;
   border-radius: 6px;
 }
@@ -341,21 +341,21 @@
 
 .plist-price-input {
   width: 100%;
-  border: 1px solid #d1d5db;
+  border: 1px solid #D8D2C0;
   border-radius: 6px;
   padding: 6px 8px;
   font-size: 12px;
-  color: #111827;
+  color: #14231a;
   background: #ffffff;
   outline: none;
 }
 
 .plist-price-input:focus {
-  border-color: #166534;
+  border-color: #385723;
 }
 
 .plist-price-btn {
-  background: #166534;
+  background: #385723;
   color: #ffffff;
   border: none;
   border-radius: 6px;
@@ -388,13 +388,13 @@
 .plist-main__title {
   font-size: 20px;
   font-weight: 800;
-  color: #111827;
+  color: #14231a;
   margin: 0 0 4px 0;
 }
 
 .plist-main__count {
   font-size: 13px;
-  color: #6b7280;
+  color: #5d6b5c;
   margin: 0;
 }
 
@@ -409,16 +409,16 @@
   align-items: center;
   gap: 8px;
   font-size: 13px;
-  color: #4b5563;
+  color: #4a5a42;
 }
 
 .plist-sort-select {
-  border: 1px solid #d1d5db;
+  border: 1px solid #D8D2C0;
   border-radius: 8px;
   padding: 7px 12px;
   font-size: 13px;
   font-weight: 600;
-  color: #374151;
+  color: #2f3d31;
   background: #ffffff;
   outline: none;
   cursor: pointer;
@@ -426,7 +426,7 @@
 
 .plist-view-modes {
   display: flex;
-  border: 1px solid #e5e7eb;
+  border: 1px solid #E9E3D3;
   border-radius: 8px;
   overflow: hidden;
   background: #ffffff;
@@ -436,7 +436,7 @@
   border: none;
   background: none;
   padding: 7px 9px;
-  color: #6b7280;
+  color: #5d6b5c;
   cursor: pointer;
   display: flex;
   align-items: center;
@@ -445,8 +445,8 @@
 }
 
 .plist-view-btn--active {
-  background: #f0fdf4;
-  color: #166534;
+  background: #F1F6EA;
+  color: #385723;
 }
 
 /* Active Filter Chips Bar */
@@ -456,14 +456,14 @@
   gap: 8px;
   flex-wrap: wrap;
   padding: 10px 14px;
-  background: #f3f4f6;
+  background: #F6F1E6;
   border-radius: 8px;
   margin-bottom: 20px;
   font-size: 12.5px;
 }
 
 .plist-active-bar__label {
-  color: #6b7280;
+  color: #5d6b5c;
   font-weight: 600;
 }
 
@@ -472,8 +472,8 @@
   align-items: center;
   gap: 6px;
   background: #ffffff;
-  border: 1px solid #d1d5db;
-  color: #374151;
+  border: 1px solid #D8D2C0;
+  color: #2f3d31;
   padding: 3px 10px;
   border-radius: 999px;
   font-size: 12px;
@@ -485,7 +485,7 @@
   border: none;
   padding: 0;
   cursor: pointer;
-  color: #9ca3af;
+  color: #8a9684;
   display: flex;
   align-items: center;
   transition: color 0.15s;
@@ -547,7 +547,7 @@
 /* Product Card */
 .plist-card {
   background: #ffffff;
-  border: 1px solid #e5e7eb;
+  border: 1px solid #E9E3D3;
   border-radius: 14px;
   overflow: hidden;
   display: flex;
@@ -558,7 +558,7 @@
 
 .plist-card:hover {
   transform: translateY(-3px);
-  border-color: #86efac;
+  border-color: #C7D9B5;
   box-shadow: 0 10px 22px rgba(22, 101, 52, 0.08);
 }
 
@@ -568,7 +568,7 @@
   width: 100%;
   aspect-ratio: 4 / 3;
   overflow: hidden;
-  background: #f3f4f6;
+  background: #F6F1E6;
   cursor: pointer;
 }
 
@@ -600,12 +600,12 @@
   align-items: center;
   gap: 3px;
   background: #ffffff;
-  color: #15803d;
+  color: #385723;
   font-size: 10.5px;
   font-weight: 700;
   padding: 2.5px 8px;
   border-radius: 999px;
-  border: 1px solid #86efac;
+  border: 1px solid #C7D9B5;
   box-shadow: 0 2px 4px rgba(0, 0, 0, 0.08);
 }
 
@@ -620,11 +620,11 @@
 }
 
 .plist-badge-sub--green {
-  background: #16a34a;
+  background: #4a6a2d;
 }
 
 .plist-badge-sub--forest {
-  background: #166534;
+  background: #385723;
 }
 
 .plist-badge-sub--emerald {
@@ -657,7 +657,7 @@
   align-items: center;
   justify-content: center;
   cursor: pointer;
-  color: #6b7280;
+  color: #5d6b5c;
   z-index: 2;
   backdrop-filter: blur(4px);
   box-shadow: 0 2px 6px rgba(0, 0, 0, 0.1);
@@ -688,7 +688,7 @@
   align-items: center;
   gap: 5px;
   font-size: 11.5px;
-  color: #6b7280;
+  color: #5d6b5c;
   margin-bottom: 6px;
   white-space: nowrap;
   overflow: hidden;
@@ -698,7 +698,7 @@
 .plist-card__title {
   font-size: 13.5px;
   font-weight: 700;
-  color: #111827;
+  color: #14231a;
   line-height: 1.4;
   margin: 0 0 8px 0;
   display: -webkit-box;
@@ -711,7 +711,7 @@
 }
 
 .plist-card__title:hover {
-  color: #166534;
+  color: #385723;
 }
 
 /* Meta Chips */
@@ -728,9 +728,9 @@
   font-weight: 600;
   padding: 2px 6px;
   border-radius: 4px;
-  background: #f0fdf4;
-  color: #166534;
-  border: 1px solid #dcfce7;
+  background: #F1F6EA;
+  color: #385723;
+  border: 1px solid #DDE9CF;
 }
 
 .plist-card__meta-rating {
@@ -757,18 +757,18 @@
 .plist-card__price-main {
   font-size: 16px;
   font-weight: 800;
-  color: #166534;
+  color: #385723;
 }
 
 .plist-card__price-unit {
   font-size: 12px;
   font-weight: 400;
-  color: #6b7280;
+  color: #5d6b5c;
 }
 
 .plist-card__price-old {
   font-size: 12px;
-  color: #9ca3af;
+  color: #8a9684;
   text-decoration: line-through;
   margin-top: 1px;
 }
@@ -779,7 +779,7 @@
   height: 34px;
   padding: 0 14px;
   border-radius: 999px;
-  background: #14532d;
+  background: #385723;
   color: #ffffff;
   border: none;
   display: inline-flex;
@@ -796,7 +796,7 @@
 }
 
 .plist-card__cart-btn:hover {
-  background: #166534;
+  background: #385723;
   transform: translateY(-1px);
   box-shadow: 0 5px 12px rgba(20, 83, 45, 0.35);
 }
@@ -806,15 +806,15 @@
 }
 
 .plist-card__cart-btn--added {
-  background: #15803d;
+  background: #385723;
   box-shadow: 0 3px 8px rgba(21, 128, 61, 0.25);
 }
 
 /* 6. Middle Policy Banner (24h Guarantee) */
 .plist-policy-banner {
   grid-column: 1 / -1;
-  background: linear-gradient(90deg, #ecfdf5 0%, #f0fdf4 100%);
-  border: 1.5px solid #86efac;
+  background: linear-gradient(90deg, #ecfdf5 0%, #F1F6EA 100%);
+  border: 1.5px solid #C7D9B5;
   border-radius: 14px;
   padding: 18px 24px;
   display: flex;
@@ -841,8 +841,8 @@
   width: 44px;
   height: 44px;
   border-radius: 50%;
-  background: #dcfce7;
-  color: #166534;
+  background: #DDE9CF;
+  color: #385723;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -852,13 +852,13 @@
 .plist-policy-banner__title {
   font-size: 15px;
   font-weight: 800;
-  color: #14532d;
+  color: #385723;
   margin: 0 0 4px 0;
 }
 
 .plist-policy-banner__desc {
   font-size: 12.5px;
-  color: #374151;
+  color: #2f3d31;
   margin: 0;
   line-height: 1.45;
   max-width: 680px;
@@ -868,7 +868,7 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  background: #166534;
+  background: #385723;
   color: #ffffff;
   border: none;
   border-radius: 999px;
@@ -881,7 +881,7 @@
 }
 
 .plist-policy-banner__btn:hover {
-  background: #14532d;
+  background: #385723;
   transform: translateX(2px);
 }
 
@@ -891,7 +891,7 @@
   align-items: center;
   justify-content: space-between;
   padding: 20px 0;
-  border-top: 1px solid #e5e7eb;
+  border-top: 1px solid #E9E3D3;
   flex-wrap: wrap;
   gap: 16px;
 }
@@ -901,16 +901,16 @@
   align-items: center;
   gap: 8px;
   font-size: 13px;
-  color: #6b7280;
+  color: #5d6b5c;
 }
 
 .plist-pagination__select {
-  border: 1px solid #d1d5db;
+  border: 1px solid #D8D2C0;
   border-radius: 6px;
   padding: 4px 8px;
   font-size: 12.5px;
   background: #ffffff;
-  color: #374151;
+  color: #2f3d31;
   cursor: pointer;
 }
 
@@ -924,9 +924,9 @@
   min-width: 34px;
   height: 34px;
   border-radius: 8px;
-  border: 1px solid #e5e7eb;
+  border: 1px solid #E9E3D3;
   background: #ffffff;
-  color: #374151;
+  color: #2f3d31;
   font-size: 13px;
   font-weight: 600;
   display: flex;
@@ -938,14 +938,14 @@
 }
 
 .plist-page-btn:hover:not(:disabled) {
-  border-color: #22c55e;
-  color: #166534;
-  background: #f0fdf4;
+  border-color: #94AB71;
+  color: #385723;
+  background: #F1F6EA;
 }
 
 .plist-page-btn--active {
-  background: #14532d !important;
-  border-color: #14532d !important;
+  background: #385723 !important;
+  border-color: #385723 !important;
   color: #ffffff !important;
 }
 
@@ -960,7 +960,7 @@
   bottom: 24px;
   left: 50%;
   transform: translateX(-50%);
-  background: #14532d;
+  background: #385723;
   color: #ffffff;
   padding: 12px 24px;
   border-radius: 12px;
@@ -1005,8 +1005,8 @@
   width: 72px;
   height: 72px;
   border-radius: 50%;
-  background: #f0fdf4;
-  color: #166534;
+  background: #F1F6EA;
+  color: #385723;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -1016,20 +1016,20 @@
 .plist-empty-title {
   font-size: 18px;
   font-weight: 700;
-  color: #111827;
+  color: #14231a;
   margin-bottom: 8px;
 }
 
 .plist-empty-desc {
   font-size: 14px;
-  color: #6b7280;
+  color: #5d6b5c;
   max-width: 460px;
   margin-bottom: 24px;
   line-height: 1.5;
 }
 
 .plist-empty-btn {
-  background: linear-gradient(135deg, #166534 0%, #15803d 100%);
+  background: linear-gradient(135deg, #385723 0%, #385723 100%);
   color: #ffffff;
   border: none;
   padding: 11px 26px;

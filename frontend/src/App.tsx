@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import { LandingPage } from './pages/LandingPage';
 import { HomePage } from './pages/HomePage';
 import { LoginPage } from './pages/LoginPage';
 import { ProfilePage } from './pages/ProfilePage';
@@ -13,7 +14,7 @@ import { userService } from './services/userService';
 import type { AuthTab } from './types/auth';
 
 interface RouteInfo {
-  page: 'home' | 'auth' | 'profile' | 'cart' | 'checkout' | 'order-success' | 'products' | 'product-detail';
+  page: 'landing' | 'home' | 'auth' | 'profile' | 'cart' | 'checkout' | 'order-success' | 'products' | 'product-detail';
   productId?: number;
   orderId?: number;
   categoryId?: number;
@@ -96,9 +97,9 @@ function parseInitialRoute(): RouteInfo {
     };
   }
 
-  // Root '/' and '/home' load HomePage
+  // Root '/' là landing page giới thiệu; '/home' là cửa hàng
   return {
-    page: 'home',
+    page: 'landing',
     authTab: 'login',
     profileTab: 'personal_info',
   };
@@ -244,6 +245,15 @@ function App() {
     setRouteInfo({ page, authTab: 'login', profileTab: 'personal_info', orderId, categoryId });
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
+
+  if (routeInfo.page === 'landing') {
+    return (
+      <LandingPage
+        onEnterShop={handleNavigateHome}
+        onNavigateAuth={handleNavigateAuth}
+      />
+    );
+  }
 
   if (routeInfo.page === 'product-detail') {
     return (

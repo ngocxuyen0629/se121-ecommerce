@@ -15,32 +15,32 @@
   align-items: flex-start;
   margin-bottom: 20px;
   padding-bottom: 16px;
-  border-bottom: 2px solid #e2e8f0;
+  border-bottom: 2px solid #E9E3D3;
 }
 
 .invoice-paper__brand {
   font-size: 18px;
   font-weight: 800;
-  color: #15803d;
+  color: #385723;
   margin: 0;
 }
 
 .invoice-paper__brand-sub {
   font-size: 12px;
-  color: #475569;
+  color: #4a5a42;
   margin: 2px 0;
 }
 
 .invoice-paper__meta {
   font-size: 11px;
-  color: #64748b;
+  color: #5d6b5c;
   margin: 0;
 }
 
 .invoice-paper__badge {
-  background: #f0fdf4;
-  border: 1px solid #86efac;
-  color: #15803d;
+  background: #F1F6EA;
+  border: 1px solid #C7D9B5;
+  color: #385723;
   padding: 6px 12px;
   border-radius: 8px;
   font-size: 11px;
@@ -59,7 +59,7 @@
 }
 
 .invoice-paper__info-grid .lbl {
-  color: #64748b;
+  color: #5d6b5c;
   margin-right: 6px;
 }
 
@@ -71,16 +71,16 @@
 }
 
 .invoice-table th {
-  background: #f8fafc;
+  background: #FFFAF5;
   padding: 10px 12px;
-  border-bottom: 2px solid #e2e8f0;
-  color: #334155;
+  border-bottom: 2px solid #E9E3D3;
+  color: #2f3d31;
   font-weight: 600;
 }
 
 .invoice-table td {
   padding: 10px 12px;
-  border-bottom: 1px solid #f1f5f9;
+  border-bottom: 1px solid #F6F1E6;
   color: #1e293b;
 }
 
@@ -90,14 +90,14 @@
 
 .table-farm {
   font-size: 11px;
-  color: #64748b;
+  color: #5d6b5c;
 }
 
 .invoice-paper__totals {
   display: flex;
   flex-direction: column;
   gap: 8px;
-  border-top: 1px solid #e2e8f0;
+  border-top: 1px solid #E9E3D3;
   padding-top: 14px;
 }
 
@@ -105,11 +105,11 @@
   display: flex;
   justify-content: space-between;
   font-size: 13px;
-  color: #475569;
+  color: #4a5a42;
 }
 
 .invoice-row--total {
   font-size: 15px;
   padding-top: 6px;
-  border-top: 1px dashed #e2e8f0;
+  border-top: 1px dashed #E9E3D3;
 }

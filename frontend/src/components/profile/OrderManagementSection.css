@@ -23,14 +23,14 @@
 .order-mgmt__title {
   font-size: 20px;
   font-weight: 800;
-  color: #0f172a;
+  color: #001910;
   margin: 0;
   letter-spacing: -0.3px;
 }
 
 .order-mgmt__subtitle {
   font-size: 13px;
-  color: #64748b;
+  color: #5d6b5c;
   margin: 0;
 }
 
@@ -51,7 +51,7 @@
 }
 
 .order-mgmt__export-btn:hover {
-  background-color: #d1fae5;
+  background-color: #C7D9B5;
   border-color: #6ee7b7;
   color: #047857;
 }
@@ -59,7 +59,7 @@
 .order-mgmt__refresh-btn {
   background-color: #ffffff;
   border: 1px solid #cbd5e1;
-  color: #475569;
+  color: #4a5a42;
   padding: 8px 12px;
   border-radius: 8px;
   font-size: 12.5px;
@@ -73,7 +73,7 @@
 }
 
 .order-mgmt__refresh-btn:hover:not(:disabled) {
-  background-color: #f8fafc;
+  background-color: #FFFAF5;
   border-color: #94a3b8;
   color: #1e293b;
 }
@@ -86,7 +86,7 @@
 .order-mgmt__loading,
 .order-mgmt__error {
   background: #ffffff;
-  border: 1px solid #e2e8f0;
+  border: 1px solid #E9E3D3;
   border-radius: 12px;
   padding: 48px 24px;
   text-align: center;
@@ -95,7 +95,7 @@
   align-items: center;
   gap: 12px;
   margin-bottom: 20px;
-  color: #64748b;
+  color: #5d6b5c;
 }
 
 .order-mgmt__error {
@@ -123,13 +123,13 @@
 }
 
 .order-mgmt__empty p {
-  color: #64748b;
+  color: #5d6b5c;
   font-size: 14px;
   margin: 0;
 }
 
 .order-mgmt__btn-reset {
-  background: #15803d;
+  background: #385723;
   color: #ffffff;
   border: none;
   padding: 8px 16px;
@@ -151,7 +151,7 @@
 
 .order-mgmt__pagination-count {
   font-size: 12.5px;
-  color: #64748b;
+  color: #5d6b5c;
 }
 
 .order-mgmt__pagination-pages {
@@ -164,9 +164,9 @@
   width: 30px;
   height: 30px;
   border-radius: 6px;
-  border: 1px solid #e2e8f0;
+  border: 1px solid #E9E3D3;
   background: #ffffff;
-  color: #64748b;
+  color: #5d6b5c;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -177,7 +177,7 @@
 .order-mgmt__page-arrow:hover:not(:disabled) {
   border-color: #cbd5e1;
   color: #1e293b;
-  background-color: #f8fafc;
+  background-color: #FFFAF5;
 }
 
 .order-mgmt__page-arrow:disabled {
@@ -189,9 +189,9 @@
   width: 30px;
   height: 30px;
   border-radius: 6px;
-  border: 1px solid #e2e8f0;
+  border: 1px solid #E9E3D3;
   background: #ffffff;
-  color: #475569;
+  color: #4a5a42;
   font-size: 13px;
   font-weight: 600;
   display: flex;
@@ -203,12 +203,12 @@
 
 .order-mgmt__page-num:hover:not(.order-mgmt__page-num--active) {
   border-color: #cbd5e1;
-  background-color: #f8fafc;
+  background-color: #FFFAF5;
 }
 
 .order-mgmt__page-num--active {
-  background: #15803d !important;
-  border-color: #15803d !important;
+  background: #385723 !important;
+  border-color: #385723 !important;
   color: #ffffff !important;
 }
 

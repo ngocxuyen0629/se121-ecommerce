@@ -24,7 +24,7 @@
 .address-book__title {
   font-size: 20px;
   font-weight: 800;
-  color: #0f172a;
+  color: #001910;
   margin: 0;
   letter-spacing: -0.3px;
 }
@@ -60,13 +60,13 @@
 
 .address-book__subtitle {
   font-size: 13px;
-  color: #64748b;
+  color: #5d6b5c;
   margin: 4px 0 0 0;
 }
 
 .address-book__subtitle code {
-  color: #15803d;
-  background: #f0fdf4;
+  color: #385723;
+  background: #F1F6EA;
   padding: 1px 6px;
   border-radius: 4px;
   font-family: ui-monospace, SFMono-Regular, monospace;
@@ -80,8 +80,8 @@
 
 .address-book__refresh-btn {
   background: #ffffff;
-  border: 1px solid #e2e8f0;
-  color: #475569;
+  border: 1px solid #E9E3D3;
+  color: #4a5a42;
   padding: 8px 12px;
   border-radius: 8px;
   font-size: 13px;
@@ -94,8 +94,8 @@
 }
 
 .address-book__refresh-btn:hover:not(:disabled) {
-  background: #f8fafc;
-  color: #0f172a;
+  background: #FFFAF5;
+  color: #001910;
   border-color: #cbd5e1;
 }
 
@@ -105,8 +105,8 @@
 }
 
 .address-book__add-btn {
-  background: #15803d;
-  border: 1px solid #166534;
+  background: #385723;
+  border: 1px solid #385723;
   color: #ffffff;
   padding: 8px 14px;
   border-radius: 8px;
@@ -121,7 +121,7 @@
 }
 
 .address-book__add-btn:hover:not(:disabled) {
-  background: #166534;
+  background: #385723;
   box-shadow: 0 2px 4px rgba(21, 128, 61, 0.25);
 }
 
@@ -189,30 +189,30 @@
 }
 
 .address-auth-btn--primary {
-  background: #15803d;
-  border: 1px solid #166534;
+  background: #385723;
+  border: 1px solid #385723;
   color: #ffffff;
 }
 
 .address-auth-btn--primary:hover {
-  background: #166534;
+  background: #385723;
 }
 
 .address-auth-btn--demo {
   background: #ffffff;
   border: 1px solid #cbd5e1;
-  color: #334155;
+  color: #2f3d31;
 }
 
 .address-auth-btn--demo:hover:not(:disabled) {
-  background: #f1f5f9;
-  color: #0f172a;
+  background: #F6F1E6;
+  color: #001910;
 }
 
 /* Loading & Empty & Error states */
 .address-book__loading {
   background: #ffffff;
-  border: 1px solid #e2e8f0;
+  border: 1px solid #E9E3D3;
   border-radius: 12px;
   padding: 40px 20px;
   display: flex;
@@ -220,12 +220,12 @@
   align-items: center;
   justify-content: center;
   gap: 12px;
-  color: #64748b;
+  color: #5d6b5c;
   font-size: 13.5px;
 }
 
 .address-book__loading .spin-icon {
-  color: #15803d;
+  color: #385723;
 }
 
 .address-book__error {
@@ -292,7 +292,7 @@
 .address-book__empty-text {
   margin: 0 0 18px 0;
   font-size: 13px;
-  color: #64748b;
+  color: #5d6b5c;
   max-width: 380px;
 }
 
@@ -305,7 +305,7 @@
 
 .address-item-card {
   background: #ffffff;
-  border: 1px solid #e5e7eb;
+  border: 1px solid #E9E3D3;
   border-radius: 12px;
   padding: 18px 20px;
   display: flex;
@@ -322,7 +322,7 @@
 }
 
 .address-item-card--default {
-  border-color: #86efac;
+  border-color: #C7D9B5;
   background: #fbfefb;
   box-shadow: 0 2px 6px rgba(22, 163, 74, 0.06);
 }
@@ -351,7 +351,7 @@
 .address-item-card__name {
   font-size: 14.5px;
   font-weight: 700;
-  color: #0f172a;
+  color: #001910;
 }
 
 .address-item-card__divider {
@@ -360,14 +360,14 @@
 
 .address-item-card__phone {
   font-size: 13px;
-  color: #64748b;
+  color: #5d6b5c;
   font-weight: 500;
 }
 
 .address-item-card__default-badge {
   font-size: 11px;
   font-weight: 700;
-  background: #15803d;
+  background: #385723;
   color: #ffffff;
   padding: 2px 8px;
   border-radius: 9999px;
@@ -378,7 +378,7 @@
 
 .address-item-card__detail {
   font-size: 13.5px;
-  color: #334155;
+  color: #2f3d31;
   margin: 0;
   display: flex;
   align-items: flex-start;
@@ -387,7 +387,7 @@
 }
 
 .address-item-card__pin {
-  color: #15803d;
+  color: #385723;
   flex-shrink: 0;
   margin-top: 2px;
 }
@@ -436,24 +436,24 @@
 .address-action-btn--edit {
   background: #ffffff;
   border: 1px solid #cbd5e1;
-  color: #334155;
+  color: #2f3d31;
 }
 
 .address-action-btn--edit:hover {
-  background: #f1f5f9;
-  color: #0f172a;
+  background: #F6F1E6;
+  color: #001910;
   border-color: #94a3b8;
 }
 
 .address-action-btn--default {
   background: #ffffff;
-  border: 1px solid #d1d5db;
-  color: #374151;
+  border: 1px solid #D8D2C0;
+  color: #2f3d31;
 }
 
 .address-action-btn--default:hover {
-  background: #f8fafc;
-  color: #0f172a;
+  background: #FFFAF5;
+  color: #001910;
 }
 
 .address-action-btn--delete {
@@ -510,6 +510,6 @@
     width: 100%;
     justify-content: flex-end;
     padding-top: 10px;
-    border-top: 1px solid #f1f5f9;
+    border-top: 1px solid #F6F1E6;
   }
 }

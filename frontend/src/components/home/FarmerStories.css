@@ -23,20 +23,20 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  background-color: #eef8f2;
-  color: #166534;
+  background-color: #F1F6EA;
+  color: #385723;
   padding: 4px 12px;
   border-radius: 999px;
   font-size: 11.5px;
   font-weight: 700;
   margin-bottom: 8px;
-  border: 1px solid #c7eed5;
+  border: 1px solid #C7D9B5;
 }
 
 .farmer-stories__title {
   font-size: 28px;
   font-weight: 800;
-  color: #111827;
+  color: #14231a;
   letter-spacing: -0.02em;
   margin: 0;
 }
@@ -44,7 +44,7 @@
 .farmer-stories__subtitle {
   max-width: 440px;
   font-size: 13.5px;
-  color: #4b5563;
+  color: #4a5a42;
   line-height: 1.55;
   margin: 0;
 }
@@ -70,7 +70,7 @@
 .farmer-card:hover {
   transform: translateY(-3px);
   box-shadow: 0 10px 24px rgba(22, 101, 52, 0.08);
-  border-color: #86efac;
+  border-color: #C7D9B5;
 }
 
 .farmer-card__img-wrap {
@@ -109,14 +109,14 @@
 .farmer-card__name {
   font-size: 16px;
   font-weight: 800;
-  color: #111827;
+  color: #14231a;
   margin: 0 0 10px 0;
   line-height: 1.35;
 }
 
 .farmer-card__quote {
   font-size: 12.5px;
-  color: #4b5563;
+  color: #4a5a42;
   line-height: 1.6;
   font-style: italic;
   margin: 0 0 16px 0;
@@ -128,7 +128,7 @@
   gap: 6px;
   font-size: 12.5px;
   font-weight: 700;
-  color: #166534;
+  color: #385723;
   text-decoration: none;
   transition: gap 0.2s;
 }
@@ -143,9 +143,9 @@
   grid-template-columns: repeat(3, 1fr);
   gap: 24px;
   padding: 32px;
-  background: linear-gradient(135deg, #f0fdf4 0%, #dcfce7 100%);
+  background: linear-gradient(135deg, #F1F6EA 0%, #DDE9CF 100%);
   border-radius: 20px;
-  border: 1px solid #bbf7d0;
+  border: 1px solid #C7D9B5;
 }
 
 .farmer-stat-item {
@@ -160,7 +160,7 @@
   height: 48px;
   border-radius: 50%;
   background: #ffffff;
-  color: #166534;
+  color: #385723;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -171,7 +171,7 @@
 .farmer-stat-item__number {
   font-size: 38px;
   font-weight: 900;
-  color: #166534;
+  color: #385723;
   line-height: 1;
   margin-bottom: 6px;
   letter-spacing: -0.02em;
@@ -179,14 +179,14 @@
 
 .farmer-stat-item__label {
   font-size: 14.5px;
-  color: #111827;
+  color: #14231a;
   font-weight: 700;
   margin-bottom: 4px;
 }
 
 .farmer-stat-item__desc {
   font-size: 12px;
-  color: #4b5563;
+  color: #4a5a42;
   max-width: 240px;
 }
 

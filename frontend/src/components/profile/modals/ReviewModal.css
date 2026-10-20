@@ -23,14 +23,14 @@
   align-items: center;
   gap: 8px;
   padding: 16px;
-  background: #f8fafc;
+  background: #FFFAF5;
   border-radius: 12px;
-  border: 1px solid #e2e8f0;
+  border: 1px solid #E9E3D3;
 }
 
 .review-stars-lbl {
   font-size: 13px;
-  color: #475569;
+  color: #4a5a42;
   margin: 0;
 }
 
@@ -59,14 +59,14 @@
 .rating-desc {
   font-size: 12px;
   font-weight: 600;
-  color: #15803d;
+  color: #385723;
 }
 
 .field-lbl {
   display: block;
   font-size: 12.5px;
   font-weight: 600;
-  color: #334155;
+  color: #2f3d31;
   margin-bottom: 6px;
 }
 
@@ -78,25 +78,25 @@
 
 .review-tag-pill {
   background: #ffffff;
-  border: 1px solid #d1d5db;
+  border: 1px solid #D8D2C0;
   border-radius: 9999px;
   padding: 5px 12px;
   font-size: 12px;
-  color: #475569;
+  color: #4a5a42;
   cursor: pointer;
   transition: all 0.15s ease;
 }
 
 .review-tag-pill--active {
-  background: #dcfce7;
-  border-color: #86efac;
-  color: #15803d;
+  background: #DDE9CF;
+  border-color: #C7D9B5;
+  color: #385723;
   font-weight: 600;
 }
 
 .review-textarea {
   width: 100%;
-  border: 1px solid #d1d5db;
+  border: 1px solid #D8D2C0;
   border-radius: 8px;
   padding: 10px 12px;
   font-size: 13px;
@@ -106,7 +106,7 @@
 }
 
 .review-textarea:focus {
-  border-color: #16a34a;
+  border-color: #94AB71;
 }
 
 .review-modal__success {
@@ -120,12 +120,12 @@
 
 .review-modal__success h4 {
   font-size: 16px;
-  color: #0f172a;
+  color: #001910;
   margin: 0;
 }
 
 .review-modal__success p {
   font-size: 13px;
-  color: #64748b;
+  color: #5d6b5c;
   margin: 0;
 }

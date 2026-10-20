@@ -1,0 +1,97 @@
+/* Lớp hoàn thiện giao diện dùng chung cho các trang ngoài landing.
+   Chỉ bổ sung (radius, bóng, hover, animation) — không đổi bố cục. */
+
+:root {
+  --shadow-soft: 0 1px 2px rgba(0, 25, 16, 0.04), 0 8px 24px rgba(56, 87, 35, 0.07);
+  --shadow-lift: 0 2px 4px rgba(0, 25, 16, 0.05), 0 18px 40px rgba(56, 87, 35, 0.14);
+}
+
+/* Thẻ nội dung */
+.plist-card,
+.checkout-card,
+.cart-summary-card,
+.shop-card,
+.cart-voucher-card {
+  border-radius: 20px;
+  box-shadow: var(--shadow-soft);
+  border-color: #ece6d6;
+}
+.plist-card:hover {
+  box-shadow: var(--shadow-lift);
+  transform: translateY(-5px);
+  border-color: #C7D9B5;
+}
+
+/* Banner đầu trang danh sách: nền tối + điểm nhấn bơ */
+.plist-hero {
+  border-radius: 28px;
+  padding: 44px 48px;
+  background:
+    radial-gradient(600px 260px at 90% 0%, rgba(249, 237, 178, 0.18), transparent 70%),
+    linear-gradient(135deg, #385723 0%, #1e3a14 55%, #001910 100%);
+  box-shadow: 0 20px 48px rgba(0, 25, 16, 0.22);
+}
+.plist-hero__title {
+  font-family: var(--font-display);
+  font-size: clamp(30px, 4vw, 46px);
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+.plist-hero__badge { color: #F9EDB2; }
+
+/* Tiêu đề trang giỏ hàng / thanh toán / hồ sơ */
+.shop-page__title,
+.cart-page__title,
+.checkout-page__title {
+  font-family: var(--font-display);
+  font-weight: 600;
+  color: #001910;
+}
+
+/* Nút chính: bo tròn hơn, phản hồi hover */
+button[class*='btn-primary'],
+.cart-summary-card button[class*='checkout'],
+.shop-btn {
+  border-radius: 14px;
+  transition: transform 0.2s ease, box-shadow 0.2s ease, background-color 0.2s ease;
+}
+button[class*='btn-primary']:hover:not(:disabled),
+.shop-btn:hover:not(:disabled) {
+  transform: translateY(-2px);
+  box-shadow: 0 10px 22px rgba(56, 87, 35, 0.28);
+}
+
+/* Ô nhập liệu */
+input:not([type='checkbox']):not([type='radio']),
+select,
+textarea {
+  border-radius: 12px;
+}
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible {
+  outline: 2px solid #94AB71;
+  outline-offset: 1px;
+}
+
+/* Chuyển trang mượt */
+@keyframes page-enter {
+  from { opacity: 0; transform: translateY(14px); }
+  to { opacity: 1; transform: none; }
+}
+.plist-page main,
+.plist-hero,
+.checkout-card,
+.cart-summary-card,
+.shop-card,
+.pdetail-gallery,
+.home-page__main > section {
+  animation: page-enter 0.55s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+/* Thanh cuộn nhẹ nhàng */
+html { scrollbar-color: #94AB71 #FFFAF5; }
+
+@media (max-width: 640px) {
+  .plist-hero { padding: 28px 22px; border-radius: 22px; }
+}

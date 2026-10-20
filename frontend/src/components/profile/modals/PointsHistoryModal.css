@@ -11,15 +11,15 @@
 .points-modal__badge {
   font-size: 10.5px;
   font-weight: 800;
-  color: #15803d;
+  color: #385723;
   display: inline-flex;
   align-items: center;
   gap: 4px;
 }
 
 .points-summary-card {
-  background: linear-gradient(135deg, #f0fdf4 0%, #fefce8 100%);
-  border: 1px solid #bbf7d0;
+  background: linear-gradient(135deg, #F1F6EA 0%, #fefce8 100%);
+  border: 1px solid #C7D9B5;
   border-radius: 12px;
   padding: 14px 18px;
   display: flex;
@@ -38,7 +38,7 @@
 
 .points-summary-item .lbl {
   font-size: 11px;
-  color: #64748b;
+  color: #5d6b5c;
   font-weight: 600;
   text-transform: uppercase;
 }
@@ -46,12 +46,12 @@
 .points-summary-item .val {
   font-size: 16px;
   font-weight: 800;
-  color: #0f172a;
+  color: #001910;
 }
 
 .points-summary-item .sub {
   font-size: 10.5px;
-  color: #64748b;
+  color: #5d6b5c;
 }
 
 .points-summary-divider {
@@ -82,8 +82,8 @@
 }
 
 .points-item {
-  background: #f8fafc;
-  border: 1px solid #e2e8f0;
+  background: #FFFAF5;
+  border: 1px solid #E9E3D3;
   border-radius: 10px;
   padding: 10px 14px;
   display: flex;
@@ -102,7 +102,7 @@
   height: 32px;
   border-radius: 50%;
   background: #ffffff;
-  border: 1px solid #e2e8f0;
+  border: 1px solid #E9E3D3;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -124,7 +124,7 @@
 
 .points-item__date {
   font-size: 11px;
-  color: #64748b;
+  color: #5d6b5c;
 }
 
 .points-item__amount {

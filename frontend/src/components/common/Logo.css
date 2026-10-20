@@ -1,87 +1,73 @@
 .brand-logo {
   display: inline-flex;
   align-items: center;
-  gap: 12px;
+  gap: 10px;
   text-decoration: none;
   user-select: none;
 }
 
-.brand-logo__icon-wrapper {
-  display: flex;
-  align-items: center;
-  justify-content: center;
+.brand-logo__mark {
+  height: 44px;
+  width: auto;
   flex-shrink: 0;
-}
-
-.brand-logo__svg {
-  width: 38px;
-  height: 38px;
   transition: transform 0.2s ease;
 }
 
-.brand-logo:hover .brand-logo__svg {
-  transform: scale(1.05);
-}
-
-.brand-logo__bg {
-  fill: #4ade80;
-}
-
-.brand-logo--header .brand-logo__bg {
-  fill: #4ade80;
-}
-
-.brand-logo--header .brand-logo__svg path {
-  stroke: #14532d;
+.brand-logo:hover .brand-logo__mark {
+  transform: scale(1.06) rotate(-3deg);
 }
 
 .brand-logo__text-group {
   display: flex;
   flex-direction: column;
-  line-height: 1.15;
+  line-height: 1.1;
 }
 
 .brand-logo__title {
-  font-family: 'Plus Jakarta Sans', system-ui, sans-serif;
-  font-weight: 800;
-  font-size: 19px;
-  letter-spacing: -0.02em;
-  color: #14532d;
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 20px;
+  letter-spacing: -0.01em;
+  color: #0f6b30;
+}
+
+.brand-logo__title-accent {
+  color: #5a9a1e;
 }
 
 .brand-logo__subtitle {
-  font-family: 'Plus Jakarta Sans', system-ui, sans-serif;
   font-weight: 700;
   font-size: 9.5px;
-  letter-spacing: 0.08em;
-  color: #52795d;
-  margin-top: 3px;
+  letter-spacing: 0.1em;
+  color: #4a6a2d;
+  margin-top: 4px;
 }
 
-/* White variant for dark backgrounds */
-.brand-logo--white .brand-logo__bg {
-  fill: rgba(255, 255, 255, 0.2);
+/* Footer variant */
+.brand-logo--footer .brand-logo__mark {
+  height: 34px;
 }
 
-.brand-logo--white .brand-logo__svg path {
-  stroke: #ffffff;
+.brand-logo--footer .brand-logo__title {
+  font-size: 17px;
+}
+
+/* Trên nền tối: đặt logo trên chip kem để giữ nguyên màu thương hiệu */
+.brand-logo--white .brand-logo__mark {
+  height: 42px;
+  padding: 4px 6px;
+  border-radius: 14px;
+  background: #fffaf5;
 }
 
 .brand-logo--white .brand-logo__title {
   color: #ffffff;
 }
 
+.brand-logo--white .brand-logo__title-accent {
+  color: #F9EDB2;
+}
+
 .brand-logo--white .brand-logo__subtitle {
   color: rgba(255, 255, 255, 0.8);
-}
-
-/* Footer variant */
-.brand-logo--footer .brand-logo__svg {
-  width: 32px;
-  height: 32px;
-}
-
-.brand-logo--footer .brand-logo__title {
-  font-size: 17px;
-  color: #15803d;
 }
