@@ -28,6 +28,8 @@ import {
   addStoredCartItem,
   clearStoredCartItems,
 } from '../services/cartStorage';
+import { traceabilityService } from '../services/traceabilityService';
+import { reviewService } from '../services/reviewService';
 import { userService } from '../services/userService';
 import './ProductDetailPage.css';
 
@@ -39,6 +41,7 @@ interface ProductDetailPageProps {
   onNavigateProfile?: (tab?: string) => void;
   onNavigateProducts?: (categoryId?: number, keyword?: string) => void;
   onNavigateProductDetail?: (productId: number) => void;
+  onNavigateTrace?: (code: string) => void;
   onNavigateCheckout?: () => void;
 }
 
@@ -56,6 +59,7 @@ export const ProductDetailPage: FC<ProductDetailPageProps> = ({
   onNavigateProfile,
   onNavigateProducts,
   onNavigateProductDetail,
+  onNavigateTrace,
   onNavigateCheckout,
 }) => {
   // 1. User & Cart Session
@@ -124,8 +128,36 @@ export const ProductDetailPage: FC<ProductDetailPageProps> = ({
   };
 
   // 2. Load Product Detail Data
-  const [product, setProduct] = useState<DetailedProduct>(() =>
-    getDetailedProduct(productId),
+  // Mã QR, điểm và số đánh giá lấy từ API thật; dữ liệu mẫu chỉ là giá trị rỗng ban đầu
+  const withoutMockMeta = (p: DetailedProduct): DetailedProduct => ({
+    ...p,
+    qrCode: '',
+    averageRating: 0,
+    totalReviews: 0,
+    reviews: [],
+  });
+
+  const [baseProduct, setProduct] = useState<DetailedProduct>(() =>
+    withoutMockMeta(getDetailedProduct(productId)),
+  );
+  // Dữ liệu thật theo từng sản phẩm; đổi sản phẩm thì meta cũ tự bị bỏ qua
+  const [meta, setMeta] = useState<{
+    productId: number;
+    qrCode?: string;
+    averageRating?: number;
+    totalReviews?: number;
+  }>({ productId: 0 });
+  const product = useMemo<DetailedProduct>(
+    () =>
+      meta.productId === productId
+        ? {
+            ...baseProduct,
+            qrCode: meta.qrCode ?? '',
+            averageRating: meta.averageRating ?? 0,
+            totalReviews: meta.totalReviews ?? 0,
+          }
+        : baseProduct,
+    [baseProduct, meta, productId],
   );
 
   useEffect(() => {
@@ -152,8 +184,8 @@ export const ProductDetailPage: FC<ProductDetailPageProps> = ({
               apiProduct.certifications[0]
             : mockDetail.certBadge;
 
-        setProduct({
-          ...mockDetail,
+        setProduct(() => ({
+          ...withoutMockMeta(mockDetail),
           id: Number(apiProduct.id),
           name: apiProduct.name,
           price: Number(apiProduct.price),
@@ -168,15 +200,41 @@ export const ProductDetailPage: FC<ProductDetailPageProps> = ({
             apiProduct.cultivationProcess || mockDetail.cultivationProcess,
           freshnessNote:
             apiProduct.freshnessNote || mockDetail.freshnessNote,
-        });
+        }));
       })
       .catch(() => {
         if (!isMounted) return;
-        setProduct(getDetailedProduct(productId));
+        setProduct(withoutMockMeta(getDetailedProduct(productId)));
       });
 
     return () => {
       isMounted = false;
+    };
+  }, [productId]);
+
+  // Mã truy xuất của lô mới nhất + điểm đánh giá thật (thay cho dữ liệu mẫu)
+  useEffect(() => {
+    let alive = true;
+    traceabilityService
+      .getBatches(productId)
+      .then((batches) => {
+        if (alive) setMeta((prev) => ({ ...(prev.productId === productId ? prev : { productId }), qrCode: batches[0]?.qrCode ?? '' }));
+      })
+      .catch(() => alive && setMeta((prev) => ({ ...(prev.productId === productId ? prev : { productId }), qrCode: '' })));
+    reviewService
+      .list(productId, { size: 1 })
+      .then((r) => {
+        if (alive) {
+          setMeta((prev) => ({
+            ...(prev.productId === productId ? prev : { productId }),
+            averageRating: r.summary.average,
+            totalReviews: r.summary.total,
+          }));
+        }
+      })
+      .catch(() => {});
+    return () => {
+      alive = false;
     };
   }, [productId]);
 
@@ -382,6 +440,7 @@ export const ProductDetailPage: FC<ProductDetailPageProps> = ({
             subBadgeColor={product.subBadgeColor}
             discountPercent={discountPercent}
             qrCode={product.qrCode}
+            onOpenTrace={() => product.qrCode && onNavigateTrace?.(product.qrCode)}
             onOpenLightbox={(url) => setLightboxImage(url)}
             onCopyLink={handleCopyLink}
           />
@@ -432,14 +491,22 @@ export const ProductDetailPage: FC<ProductDetailPageProps> = ({
           </div>
 
           <div className="pdetail-tabs-content">
-            {activeTab === 'desc' && <ProductSpecsTab product={product} />}
+            {activeTab === 'desc' && <ProductSpecsTab
+                product={product}
+                onOpenTrace={() => product.qrCode && onNavigateTrace?.(product.qrCode)}
+              />}
             {activeTab === 'reviews' && (
               <ProductReviewsTab
-                product={product}
+                productId={product.id}
                 currentUser={currentUser}
-                currentSku={currentSku}
-                onOpenLightbox={(url) => setLightboxImage(url)}
                 showToast={showToast}
+                onReviewSummaryChange={(avg, total) =>
+                  setMeta((prev) => ({
+                    ...(prev.productId === productId ? prev : { productId }),
+                    averageRating: avg,
+                    totalReviews: total,
+                  }))
+                }
               />
             )}
           </div>
@@ -452,7 +519,7 @@ export const ProductDetailPage: FC<ProductDetailPageProps> = ({
             if (onNavigateProductDetail) {
               onNavigateProductDetail(id);
             } else {
-              setProduct(getDetailedProduct(id));
+              setProduct(withoutMockMeta(getDetailedProduct(id)));
             }
           }}
         />

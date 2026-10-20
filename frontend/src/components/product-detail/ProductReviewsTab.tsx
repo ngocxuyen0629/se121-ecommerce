@@ -1,199 +1,202 @@
-import { useState, useEffect, useMemo, type FC, type FormEvent } from 'react';
+import { useCallback, useEffect, useState, type FC, type FormEvent } from 'react';
+import { Star, Plus, MessageSquare, CheckCircle2, Lock } from 'lucide-react';
+import { isLoggedIn } from '../../services/shoppingService';
 import {
-  Star,
-  Camera,
-  Plus,
-  MessageSquare,
-  CheckCircle2,
-  ThumbsUp,
-} from 'lucide-react';
-import type {
-  DetailedProduct,
-  ProductReview,
-  ProductSku,
-} from '../../types/productDetail';
+  reviewService,
+  type Review,
+  type ReviewEligibility,
+  type ReviewSummary,
+} from '../../services/reviewService';
 
 interface ProductReviewsTabProps {
-  product: DetailedProduct;
+  productId: number;
   currentUser: { fullName?: string; email?: string } | null;
-  currentSku: ProductSku | null;
-  onOpenLightbox: (imageUrl: string) => void;
   showToast: (msg: string) => void;
+  onReviewSummaryChange?: (average: number, total: number) => void;
 }
 
+const PAGE_SIZE = 5;
+const STAR_LABELS = ['', 'Rất tệ', 'Chưa ưng ý', 'Bình thường', 'Hài lòng', 'Tuyệt vời'];
+
+const fmtDateTime = (iso: string) => {
+  const d = new Date(iso);
+  return Number.isNaN(d.getTime())
+    ? iso
+    : d.toLocaleDateString('vi-VN', { day: '2-digit', month: '2-digit', year: 'numeric' });
+};
+
 export const ProductReviewsTab: FC<ProductReviewsTabProps> = ({
-  product,
+  productId,
   currentUser,
-  currentSku,
-  onOpenLightbox,
   showToast,
+  onReviewSummaryChange,
 }) => {
-  const [reviewFilter, setReviewFilter] = useState<'all' | '5' | '4' | '3' | 'images'>('all');
-  const [reviewList, setReviewList] = useState<ProductReview[]>(product.reviews || []);
-  const [reviewPage, setReviewPage] = useState<number>(1);
-  const [helpfulLiked, setHelpfulLiked] = useState<Record<number, boolean>>({});
+  const [reviews, setReviews] = useState<Review[]>([]);
+  const [summary, setSummary] = useState<ReviewSummary | null>(null);
+  const [filter, setFilter] = useState<number | null>(null);
+  const [page, setPage] = useState(0);
+  const [totalPages, setTotalPages] = useState(1);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
+  const [eligibility, setEligibility] = useState<ReviewEligibility | null>(null);
+  const [showForm, setShowForm] = useState(false);
+  const [rating, setRating] = useState(5);
+  const [comment, setComment] = useState('');
+  const [submitting, setSubmitting] = useState(false);
+
+  const load = useCallback(
+    async (nextPage: number, nextFilter: number | null) => {
+      setLoading(true);
+      setError(null);
+      try {
+        const res = await reviewService.list(productId, {
+          rating: nextFilter ?? undefined,
+          page: nextPage,
+          size: PAGE_SIZE,
+        });
+        setReviews(res.reviews.content);
+        setTotalPages(Math.max(1, res.reviews.totalPages));
+        setSummary(res.summary);
+        onReviewSummaryChange?.(res.summary.average, res.summary.total);
+      } catch (e) {
+        setError(e instanceof Error ? e.message : 'Không thể tải đánh giá');
+      } finally {
+        setLoading(false);
+      }
+    },
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [productId],
+  );
 
   useEffect(() => {
-    setReviewList(product.reviews || []);
-    setReviewPage(1);
-  }, [product.id, product.reviews]);
+    setFilter(null);
+    setPage(0);
+    setShowForm(false);
+    load(0, null);
+  }, [productId, load]);
 
-  const filteredReviews = useMemo(() => {
-    return reviewList.filter((rev) => {
-      if (reviewFilter === '5') return rev.rating === 5;
-      if (reviewFilter === '4') return rev.rating === 4;
-      if (reviewFilter === '3') return rev.rating === 3;
-      if (reviewFilter === 'images') return rev.images && rev.images.length > 0;
-      return true;
-    });
-  }, [reviewList, reviewFilter]);
-
-  const reviewsPerPage = 3;
-  const totalReviewPages = Math.max(1, Math.ceil(filteredReviews.length / reviewsPerPage));
-  const paginatedReviews = useMemo(() => {
-    const start = (reviewPage - 1) * reviewsPerPage;
-    return filteredReviews.slice(start, start + reviewsPerPage);
-  }, [filteredReviews, reviewPage]);
-
-  // Review Form
-  const [showReviewForm, setShowReviewForm] = useState<boolean>(false);
-  const [newRating, setNewRating] = useState<number>(5);
-  const [newComment, setNewComment] = useState<string>('');
-  const [newUserName, setNewUserName] = useState<string>(currentUser?.fullName || '');
-
-  const handleSubmitReview = (e: FormEvent) => {
-    e.preventDefault();
-    if (!newComment.trim()) {
-      showToast('Vui lòng nhập nội dung đánh giá của bạn.');
+  useEffect(() => {
+    if (!isLoggedIn()) {
+      setEligibility(null);
       return;
     }
+    reviewService
+      .eligibility(productId)
+      .then(setEligibility)
+      .catch(() => setEligibility(null));
+  }, [productId, currentUser]);
 
-    const createdReview: ProductReview = {
-      id: Date.now(),
-      userId: currentUser ? 999 : 0,
-      userName: newUserName.trim() || 'Khách hàng thân thiết',
-      userAvatar: `https://i.pravatar.cc/150?img=${Math.floor(Math.random() * 60) + 1}`,
-      rating: newRating,
-      createdAt: 'Vừa xong',
-      skuVariationText: currentSku
-        ? Object.entries(currentSku.attributes)
-            .map(([k, v]) => `${k}: ${v}`)
-            .join(' · ')
-        : 'Sản phẩm tiêu chuẩn',
-      comment: newComment.trim(),
-      images: [],
-      helpfulCount: 0,
-      isVerifiedPurchase: true,
-    };
-
-    setReviewList((prev) => [createdReview, ...prev]);
-    setNewComment('');
-    setShowReviewForm(false);
-    showToast('Cảm ơn bạn đã gửi đánh giá! Đánh giá đã được đăng.');
+  const changeFilter = (f: number | null) => {
+    setFilter(f);
+    setPage(0);
+    load(0, f);
   };
 
-  const handleHelpful = (reviewId: number) => {
-    if (helpfulLiked[reviewId]) return;
-    setHelpfulLiked((prev) => ({ ...prev, [reviewId]: true }));
-    setReviewList((prev) =>
-      prev.map((r) =>
-        r.id === reviewId ? { ...r, helpfulCount: r.helpfulCount + 1 } : r,
-      ),
+  const changePage = (p: number) => {
+    setPage(p);
+    load(p, filter);
+  };
+
+  const handleSubmit = async (e: FormEvent) => {
+    e.preventDefault();
+    setSubmitting(true);
+    try {
+      await reviewService.create(productId, rating, comment.trim());
+      showToast('Cảm ơn bạn! Đánh giá đã được đăng.');
+      setComment('');
+      setRating(5);
+      setShowForm(false);
+      setEligibility({ canReview: false, reason: 'ALREADY_REVIEWED' });
+      setFilter(null);
+      setPage(0);
+      await load(0, null);
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Không thể gửi đánh giá');
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const total = summary?.total ?? 0;
+  const average = summary?.average ?? 0;
+
+  const writeArea = () => {
+    if (!isLoggedIn()) {
+      return (
+        <p className="pdetail-review-hint">
+          <Lock size={14} /> Đăng nhập và nhận hàng thành công để viết đánh giá.
+        </p>
+      );
+    }
+    if (!eligibility) return null;
+    if (eligibility.canReview) {
+      return (
+        <button type="button" className="pdetail-write-review-btn" onClick={() => setShowForm((v) => !v)}>
+          <Plus size={15} /> Viết đánh giá sản phẩm
+        </button>
+      );
+    }
+    return (
+      <p className="pdetail-review-hint">
+        <Lock size={14} />{' '}
+        {eligibility.reason === 'ALREADY_REVIEWED'
+          ? 'Bạn đã đánh giá sản phẩm này.'
+          : 'Bạn có thể đánh giá sau khi đơn hàng chứa sản phẩm này được giao thành công.'}
+      </p>
     );
-    showToast('Cảm ơn bạn đã ghi nhận đánh giá hữu ích!');
   };
 
   return (
     <div className="pdetail-tab-panel">
-      {/* Review Header Stats Box & Filters */}
       <div className="pdetail-reviews-topbox">
-        {/* Left: Summary score */}
         <div className="pdetail-review-scorecard">
           <div className="pdetail-scorecard-score">
-            {product.averageRating.toFixed(1)}
+            {average.toFixed(1)}
             <span>/5</span>
           </div>
           <div className="pdetail-scorecard-stars">
             {Array.from({ length: 5 }).map((_, i) => (
-              <Star key={i} size={18} fill="#f59e0b" color="#f59e0b" />
+              <Star
+                key={i}
+                size={18}
+                fill={i < Math.round(average) ? '#f59e0b' : 'none'}
+                color="#f59e0b"
+              />
             ))}
           </div>
           <div className="pdetail-scorecard-total">
-            Tổng: <strong>{product.totalReviews}</strong> review
+            Tổng: <strong>{total}</strong> đánh giá
           </div>
         </div>
 
-        {/* Right: Review Filters */}
         <div className="pdetail-review-filters">
           <span className="pdetail-review-filters__title">Lọc theo:</span>
           <div className="pdetail-review-filter-btns">
             <button
               type="button"
-              className={`pdetail-rfilter-btn ${reviewFilter === 'all' ? 'pdetail-rfilter-btn--active' : ''}`}
-              onClick={() => {
-                setReviewFilter('all');
-                setReviewPage(1);
-              }}
+              className={`pdetail-rfilter-btn ${filter === null ? 'pdetail-rfilter-btn--active' : ''}`}
+              onClick={() => changeFilter(null)}
             >
-              Tất cả ({reviewList.length})
+              Tất cả ({total})
             </button>
-            <button
-              type="button"
-              className={`pdetail-rfilter-btn ${reviewFilter === '5' ? 'pdetail-rfilter-btn--active' : ''}`}
-              onClick={() => {
-                setReviewFilter('5');
-                setReviewPage(1);
-              }}
-            >
-              5 Sao ({reviewList.filter((r) => r.rating === 5).length})
-            </button>
-            <button
-              type="button"
-              className={`pdetail-rfilter-btn ${reviewFilter === '4' ? 'pdetail-rfilter-btn--active' : ''}`}
-              onClick={() => {
-                setReviewFilter('4');
-                setReviewPage(1);
-              }}
-            >
-              4 Sao ({reviewList.filter((r) => r.rating === 4).length})
-            </button>
-            <button
-              type="button"
-              className={`pdetail-rfilter-btn ${reviewFilter === '3' ? 'pdetail-rfilter-btn--active' : ''}`}
-              onClick={() => {
-                setReviewFilter('3');
-                setReviewPage(1);
-              }}
-            >
-              3 Sao ({reviewList.filter((r) => r.rating === 3).length})
-            </button>
-            <button
-              type="button"
-              className={`pdetail-rfilter-btn ${reviewFilter === 'images' ? 'pdetail-rfilter-btn--active' : ''}`}
-              onClick={() => {
-                setReviewFilter('images');
-                setReviewPage(1);
-              }}
-            >
-              <Camera size={13} /> Có hình ảnh (
-              {reviewList.filter((r) => r.images && r.images.length > 0).length}
-              )
-            </button>
+            {[5, 4, 3, 2, 1].map((star) => (
+              <button
+                key={star}
+                type="button"
+                className={`pdetail-rfilter-btn ${filter === star ? 'pdetail-rfilter-btn--active' : ''}`}
+                onClick={() => changeFilter(star)}
+              >
+                {star} Sao ({summary?.distribution?.[String(star)] ?? 0})
+              </button>
+            ))}
           </div>
-
-          <button
-            type="button"
-            className="pdetail-write-review-btn"
-            onClick={() => setShowReviewForm((prev) => !prev)}
-          >
-            <Plus size={15} /> Viết đánh giá sản phẩm
-          </button>
+          {writeArea()}
         </div>
       </div>
 
-      {/* Inline Review Writing Form */}
-      {showReviewForm && (
-        <form className="pdetail-review-form" onSubmit={handleSubmitReview}>
+      {showForm && (
+        <form className="pdetail-review-form" onSubmit={handleSubmit}>
           <h4>Đánh giá của bạn về sản phẩm này</h4>
           <div className="pdetail-form-row">
             <label>Chấm điểm số sao:</label>
@@ -202,86 +205,74 @@ export const ProductReviewsTab: FC<ProductReviewsTabProps> = ({
                 <button
                   key={star}
                   type="button"
-                  onClick={() => setNewRating(star)}
+                  onClick={() => setRating(star)}
                   className="pdetail-star-btn"
+                  aria-label={`${star} sao`}
                 >
-                  <Star
-                    size={22}
-                    fill={star <= newRating ? '#f59e0b' : 'none'}
-                    color="#f59e0b"
-                  />
+                  <Star size={22} fill={star <= rating ? '#f59e0b' : 'none'} color="#f59e0b" />
                 </button>
               ))}
               <span className="pdetail-star-desc">
-                {newRating === 5
-                  ? 'Tuyệt vời (5 sao)'
-                  : newRating === 4
-                    ? 'Hài lòng (4 sao)'
-                    : newRating === 3
-                      ? 'Bình thường (3 sao)'
-                      : 'Chưa ưng ý'}
+                {STAR_LABELS[rating]} ({rating} sao)
               </span>
             </div>
           </div>
 
           <div className="pdetail-form-row">
-            <label>Họ và tên của bạn:</label>
-            <input
-              type="text"
-              placeholder="VD: Nguyễn Văn A"
-              value={newUserName}
-              onChange={(e) => setNewUserName(e.target.value)}
-              className="pdetail-form-input"
-            />
-          </div>
-
-          <div className="pdetail-form-row">
-            <label>Nhận xét chi tiết về sản phẩm:</label>
+            <label htmlFor="review-comment">Nhận xét chi tiết (không bắt buộc):</label>
             <textarea
+              id="review-comment"
               rows={3}
-              placeholder="Hãy chia sẻ trải nghiệm về độ tươi, vị ngon, quy cách đóng gói và thời gian nhận hàng..."
-              value={newComment}
-              onChange={(e) => setNewComment(e.target.value)}
+              maxLength={1000}
+              placeholder="Chia sẻ trải nghiệm về độ tươi, vị ngon, quy cách đóng gói và thời gian nhận hàng..."
+              value={comment}
+              onChange={(e) => setComment(e.target.value)}
               className="pdetail-form-textarea"
-              required
             />
           </div>
 
           <div className="pdetail-form-actions">
-            <button
-              type="button"
-              className="pdetail-form-cancel"
-              onClick={() => setShowReviewForm(false)}
-            >
+            <button type="button" className="pdetail-form-cancel" onClick={() => setShowForm(false)}>
               Hủy
             </button>
-            <button type="submit" className="pdetail-form-submit">
-              Gửi nhận xét
+            <button type="submit" className="pdetail-form-submit" disabled={submitting}>
+              {submitting ? 'Đang gửi…' : 'Gửi đánh giá'}
             </button>
           </div>
         </form>
       )}
 
-      {/* Reviews List */}
-      <div className="pdetail-reviews-list">
-        {paginatedReviews.length === 0 ? (
+      <div className="pdetail-reviews-list" aria-busy={loading}>
+        {error ? (
+          <div className="pdetail-reviews-empty" role="alert">
+            <MessageSquare size={36} color="#8a9684" />
+            <p>{error}</p>
+            <button type="button" className="pdetail-rfilter-btn" onClick={() => load(page, filter)}>
+              Thử lại
+            </button>
+          </div>
+        ) : loading && reviews.length === 0 ? (
           <div className="pdetail-reviews-empty">
-            <MessageSquare size={36} color="#9ca3af" />
-            <p>Chưa có đánh giá nào phù hợp với bộ lọc đã chọn.</p>
+            <p>Đang tải đánh giá…</p>
+          </div>
+        ) : reviews.length === 0 ? (
+          <div className="pdetail-reviews-empty">
+            <MessageSquare size={36} color="#8a9684" />
+            <p>{filter ? 'Chưa có đánh giá nào với số sao này.' : 'Sản phẩm chưa có đánh giá nào.'}</p>
           </div>
         ) : (
-          paginatedReviews.map((rev) => (
+          reviews.map((rev) => (
             <article key={rev.id} className="pdetail-review-item">
               <div className="pdetail-review-item__user-bar">
                 <img
-                  src={rev.userAvatar || 'https://i.pravatar.cc/150?img=12'}
+                  src={rev.userAvatar || `https://ui-avatars.com/api/?background=C7D9B5&color=385723&name=${encodeURIComponent(rev.userName)}`}
                   alt={rev.userName}
                   className="pdetail-review-avatar"
                 />
                 <div className="pdetail-review-user-info">
                   <div className="pdetail-review-name-row">
                     <strong>{rev.userName}</strong>
-                    {rev.isVerifiedPurchase && (
+                    {rev.verifiedPurchase && (
                       <span className="pdetail-verified-badge">
                         <CheckCircle2 size={13} /> Đã mua hàng
                       </span>
@@ -293,83 +284,40 @@ export const ProductReviewsTab: FC<ProductReviewsTabProps> = ({
                         <Star
                           key={i}
                           size={14}
-                          fill={i < rev.rating ? '#f59e0b' : '#e5e7eb'}
-                          color={i < rev.rating ? '#f59e0b' : '#e5e7eb'}
+                          fill={i < rev.rating ? '#f59e0b' : '#E9E3D3'}
+                          color={i < rev.rating ? '#f59e0b' : '#E9E3D3'}
                         />
                       ))}
                     </span>
-                    <span className="pdetail-review-date">
-                      {rev.createdAt}
-                    </span>
+                    <span className="pdetail-review-date">{fmtDateTime(rev.createdAt)}</span>
                   </div>
                 </div>
               </div>
-
-              {rev.skuVariationText && (
-                <div className="pdetail-review-sku-tag">
-                  {rev.skuVariationText}
-                </div>
-              )}
-
-              <div className="pdetail-review-comment">
-                {rev.comment}
-              </div>
-
-              {/* Attached Review Images */}
-              {rev.images && rev.images.length > 0 && (
-                <div className="pdetail-review-images-row">
-                  <div className="pdetail-review-images-thumbs">
-                    {rev.images.map((imgUrl, i) => (
-                      <button
-                        key={i}
-                        type="button"
-                        className="pdetail-review-img-thumb"
-                        onClick={() => onOpenLightbox(imgUrl)}
-                        title="Xem ảnh phóng to"
-                      >
-                        <img src={imgUrl} alt={`Review ảnh ${i + 1}`} />
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              )}
-
-              <div className="pdetail-review-footer">
-                <button
-                  type="button"
-                  className={`pdetail-review-helpful-btn ${helpfulLiked[rev.id] ? 'pdetail-review-helpful-btn--liked' : ''}`}
-                  onClick={() => handleHelpful(rev.id)}
-                >
-                  <ThumbsUp size={13} /> Hữu ích ({rev.helpfulCount})
-                </button>
-              </div>
+              {rev.comment && <div className="pdetail-review-comment">{rev.comment}</div>}
             </article>
           ))
         )}
       </div>
 
-      {/* Review Pagination */}
-      {totalReviewPages > 1 && (
+      {totalPages > 1 && (
         <div className="pdetail-reviews-pagination">
           <button
             type="button"
             className="pdetail-rpage-btn"
-            onClick={() => setReviewPage((p) => Math.max(1, p - 1))}
-            disabled={reviewPage <= 1}
+            onClick={() => changePage(page - 1)}
+            disabled={page <= 0}
             aria-label="Trang trước"
           >
             &lt;
           </button>
           <span className="pdetail-rpage-info">
-            Trang {reviewPage} / {totalReviewPages}
+            Trang {page + 1} / {totalPages}
           </span>
           <button
             type="button"
             className="pdetail-rpage-btn"
-            onClick={() =>
-              setReviewPage((p) => Math.min(totalReviewPages, p + 1))
-            }
-            disabled={reviewPage >= totalReviewPages}
+            onClick={() => changePage(page + 1)}
+            disabled={page >= totalPages - 1}
             aria-label="Trang sau"
           >
             &gt;

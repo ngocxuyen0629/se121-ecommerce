@@ -7,6 +7,7 @@ import { ProductListPage } from './pages/ProductListPage';
 import { ProductDetailPage } from './pages/ProductDetailPage';
 import { CartPage } from './pages/CartPage';
 import { CheckoutPage } from './pages/CheckoutPage';
+import { TracePage } from './pages/TracePage';
 import { OrderSuccessPage } from './pages/OrderSuccessPage';
 import { clearStoredCartItems } from './services/cartStorage';
 import { userService } from './services/userService';
@@ -14,8 +15,9 @@ import { userService } from './services/userService';
 import type { AuthTab } from './types/auth';
 
 interface RouteInfo {
-  page: 'landing' | 'home' | 'auth' | 'profile' | 'cart' | 'checkout' | 'order-success' | 'products' | 'product-detail';
+  page: 'trace' | 'landing' | 'home' | 'auth' | 'profile' | 'cart' | 'checkout' | 'order-success' | 'products' | 'product-detail';
   productId?: number;
+  traceCode?: string;
   orderId?: number;
   categoryId?: number;
   keyword?: string;
@@ -34,6 +36,12 @@ function parseInitialRoute(): RouteInfo {
       authTab: (tabParam === 'register' ? 'register' : 'login') as AuthTab,
       profileTab: 'personal_info',
     };
+  }
+
+  if (path.startsWith('/trace')) {
+    // /trace/<code> (đường dẫn trong mã QR) hoặc /trace?code=<code>
+    const raw = path.startsWith('/trace/') ? decodeURIComponent(window.location.pathname.slice('/trace/'.length)).replace(/\/$/, '') : params.get('code') || '';
+    return { page: 'trace', traceCode: raw, authTab: 'login', profileTab: 'personal_info' };
   }
 
   if (path === '/product' || (path === '/products' && params.get('id'))) {
@@ -219,6 +227,12 @@ function App() {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
+  const handleNavigateTrace = (code: string) => {
+    window.history.pushState({ page: 'trace', code }, '', `/trace/${encodeURIComponent(code)}`);
+    setRouteInfo({ page: 'trace', traceCode: code, authTab: 'login', profileTab: 'personal_info' });
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
   const handleNavigateProducts = (categoryId?: number, keyword?: string) => {
     const params = new URLSearchParams();
     if (categoryId && categoryId !== 0) {
@@ -255,6 +269,16 @@ function App() {
     );
   }
 
+  if (routeInfo.page === 'trace') {
+    return (
+      <TracePage
+        code={routeInfo.traceCode || ''}
+        onNavigateHome={handleNavigateHome}
+        onNavigateProductDetail={handleNavigateProductDetail}
+      />
+    );
+  }
+
   if (routeInfo.page === 'product-detail') {
     return (
       <ProductDetailPage
@@ -265,6 +289,7 @@ function App() {
         onNavigateProfile={(tab) => handleNavigateProfile(tab || 'personal_info')}
         onNavigateProducts={handleNavigateProducts}
         onNavigateProductDetail={handleNavigateProductDetail}
+        onNavigateTrace={handleNavigateTrace}
         onNavigateCheckout={() => go('checkout', '/checkout')}
       />
     );
@@ -362,6 +387,7 @@ function App() {
       onExploreCategory={(id) => handleNavigateProducts(id, undefined)}
       onNavigateProducts={handleNavigateProducts}
       onNavigateProductDetail={handleNavigateProductDetail}
+      onNavigateTrace={handleNavigateTrace}
     />
   );
 }

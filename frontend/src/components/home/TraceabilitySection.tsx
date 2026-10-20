@@ -2,7 +2,11 @@ import { useState, type FC } from 'react';
 import { Search, QrCode, CheckCircle2, ShieldCheck, Sparkles } from 'lucide-react';
 import './TraceabilitySection.css';
 
-export const TraceabilitySection: FC = () => {
+interface TraceabilitySectionProps {
+  onLookup?: (code: string) => void;
+}
+
+export const TraceabilitySection: FC<TraceabilitySectionProps> = ({ onLookup }) => {
   const [lookupCode, setLookupCode] = useState('');
   const [lookupResult, setLookupResult] = useState<string | null>(null);
 
@@ -36,10 +40,14 @@ export const TraceabilitySection: FC = () => {
 
   const handleLookup = (e: React.FormEvent) => {
     e.preventDefault();
-    const code = lookupCode.trim() || 'NSV-24-001';
-    setLookupResult(
-      `Mã [${code.toUpperCase()}]: Lô Rau Cải Thìa VietGAP thu hoạch tại HTX Đơn Dương, Lâm Đồng. Đạt chuẩn kiểm định an toàn 100%.`
-    );
+    const code = lookupCode.trim();
+    if (!code) {
+      setLookupResult('Vui lòng nhập mã tem truy xuất (ví dụ: TRACE-LOT-XOAICATHOALOC).');
+      return;
+    }
+    setLookupResult(null);
+    // Mã QR luôn có tiền tố TRACE-; cho phép nhập thẳng mã lô (LOT-...)
+    onLookup?.(code);
   };
 
   return (
@@ -95,7 +103,7 @@ export const TraceabilitySection: FC = () => {
               <Search size={18} className="traceability-lookup__icon" />
               <input
                 type="text"
-                placeholder="Nhập mã tem truy xuất (Ví dụ: NSV-24-001)"
+                placeholder="Nhập mã truy xuất (Ví dụ: TRACE-LOT-XOAICATHOALOC)"
                 value={lookupCode}
                 onChange={(e) => setLookupCode(e.target.value)}
               />

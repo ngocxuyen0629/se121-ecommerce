@@ -17,6 +17,7 @@ interface ProductImageGalleryProps {
   subBadgeColor?: string;
   discountPercent: number;
   qrCode?: string;
+  onOpenTrace?: () => void;
   onOpenLightbox: (imageUrl: string) => void;
   onCopyLink: () => void;
 }
@@ -29,6 +30,7 @@ export const ProductImageGallery: FC<ProductImageGalleryProps> = ({
   subBadgeColor,
   discountPercent,
   qrCode,
+  onOpenTrace,
   onOpenLightbox,
   onCopyLink,
 }) => {
@@ -152,9 +154,20 @@ export const ProductImageGallery: FC<ProductImageGalleryProps> = ({
           <Share2 size={15} /> Chia sẻ liên kết
         </button>
         <div className="pdetail-meta-sep">•</div>
-        <span className="pdetail-meta-qr">
-          <QrCode size={15} /> {qrCode || 'QR: NSV-2026-CHUA-DEN'}
-        </span>
+        {qrCode ? (
+          <button
+            type="button"
+            className="pdetail-meta-qr pdetail-meta-qr--btn"
+            onClick={onOpenTrace}
+            title="Xem hành trình nguồn gốc của lô hàng này"
+          >
+            <QrCode size={15} /> Truy xuất: {qrCode}
+          </button>
+        ) : (
+          <span className="pdetail-meta-qr">
+            <QrCode size={15} /> Chưa có mã truy xuất
+          </span>
+        )}
       </div>
     </section>
   );

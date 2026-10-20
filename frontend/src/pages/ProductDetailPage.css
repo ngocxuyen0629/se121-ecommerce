@@ -1742,3 +1742,23 @@
     grid-template-columns: 1fr;
   }
 }
+
+.pdetail-meta-qr--btn {
+  border: 0;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 0.2s, transform 0.2s;
+}
+.pdetail-meta-qr--btn:hover {
+  background: #C7D9B5;
+  transform: translateY(-1px);
+}
+
+.pdetail-review-hint {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  color: #5d6b5c;
+}

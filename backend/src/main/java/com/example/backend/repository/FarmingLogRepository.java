@@ -7,4 +7,6 @@ import java.util.List;
 
 public interface FarmingLogRepository extends JpaRepository<FarmingLog, Long> {
     List<FarmingLog> findByBatchIdOrderByActivityDateAsc(Long batchId);
+
+    void deleteByBatchId(Long batchId);
 }
