@@ -197,3 +197,5 @@
   .lp-story { min-height: 560px; padding: 24px 16px; }
   .lp-story__card { margin: 0; padding: 24px; }
 }
+
+.lp-intro__mark { height: 72px; width: auto; padding: 8px 12px; border-radius: 20px; background: #fffaf5; }

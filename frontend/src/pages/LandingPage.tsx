@@ -18,6 +18,7 @@ import {
   TicketPercent,
 } from 'lucide-react';
 import { Logo } from '../components/common/Logo';
+import logoMark from '../assets/logo-mark.png';
 import heroImage from '../assets/hero-veg-crate.jpg';
 import farmImage from '../assets/farm-banner.jpg';
 import farmerImage from '../assets/farmer-ba-hung.jpg';
@@ -242,7 +243,7 @@ export const LandingPage: FC<LandingPageProps> = ({ onEnterShop, onNavigateAuth 
         <div className="lp-intro__panel" />
         <div className="lp-intro__inner">
           <div className="lp-intro__logo">
-            <Leaf size={44} strokeWidth={1.6} />
+            <img src={logoMark} alt="" className="lp-intro__mark" />
             <span>Nông Sản Việt</span>
           </div>
           <div className="lp-intro__bar">
