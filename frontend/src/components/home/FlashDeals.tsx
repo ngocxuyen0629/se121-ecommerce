@@ -121,7 +121,7 @@ export const FlashDeals: FC<FlashDealsProps> = ({ onAddToCart }) => {
                 </div>
               </div>
               <img
-                src="https://images.unsplash.com/photo-1571771894821-ce9b6c11b08e?w=300&q=80"
+                src="/products/p6.jpg"
                 alt="Dưa lưới"
                 className="side-deal-card__img"
               />
