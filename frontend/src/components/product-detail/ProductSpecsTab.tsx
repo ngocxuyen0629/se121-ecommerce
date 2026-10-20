@@ -4,9 +4,10 @@ import type { DetailedProduct } from '../../types/productDetail';
 
 interface ProductSpecsTabProps {
   product: DetailedProduct;
+  onOpenTrace?: () => void;
 }
 
-export const ProductSpecsTab: FC<ProductSpecsTabProps> = ({ product }) => {
+export const ProductSpecsTab: FC<ProductSpecsTabProps> = ({ product, onOpenTrace }) => {
   return (
     <div className="pdetail-tab-panel">
       {/* Specifications & Origin Table */}
@@ -50,7 +51,13 @@ export const ProductSpecsTab: FC<ProductSpecsTabProps> = ({ product }) => {
             <tr>
               <th>Mã định danh vùng trồng</th>
               <td>
-                <span className="pdetail-spec-code">{product.qrCode}</span>
+                {product.qrCode ? (
+                  <button type="button" className="pdetail-spec-code" onClick={onOpenTrace} style={{ border: 0, cursor: 'pointer' }}>
+                    {product.qrCode} →
+                  </button>
+                ) : (
+                  <span className="pdetail-spec-code">Chưa có mã truy xuất</span>
+                )}
               </td>
             </tr>
             <tr>

@@ -27,6 +27,7 @@ interface HomePageProps {
   onExploreCategory?: (categoryId: number) => void;
   onNavigateProducts?: (categoryId?: number, keyword?: string) => void;
   onNavigateProductDetail?: (productId: number) => void;
+  onNavigateTrace?: (code: string) => void;
 }
 
 interface UserSession {
@@ -42,6 +43,7 @@ export const HomePage: FC<HomePageProps> = ({
   onExploreCategory,
   onNavigateProducts,
   onNavigateProductDetail,
+  onNavigateTrace,
 }) => {
   const [currentUser, setCurrentUser] = useState<UserSession | null>(() => {
     const token = localStorage.getItem('accessToken') || sessionStorage.getItem('accessToken');
@@ -192,7 +194,7 @@ export const HomePage: FC<HomePageProps> = ({
           onAddToCart={handleAddToCart}
           onSelectProduct={onNavigateProductDetail}
         />
-        <TraceabilitySection />
+        <TraceabilitySection onLookup={onNavigateTrace} />
         <FlashDeals onAddToCart={handleAddToCart} />
         <FarmerStories />
       </main>
