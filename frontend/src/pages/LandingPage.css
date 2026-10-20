@@ -146,8 +146,8 @@
 .lp-bento__item { background: #fff; border: 1px solid rgba(15, 61, 34, 0.08); border-radius: 28px; padding: 32px; min-height: 240px; display: flex; flex-direction: column; justify-content: flex-end; transition: transform 0.3s ease, box-shadow 0.3s ease; }
 .lp-bento__item:hover { transform: translateY(-6px); box-shadow: 0 20px 44px rgba(15, 61, 34, 0.12); }
 .lp-bento__item--wide { grid-column: span 2; background: var(--lp-forest-2); color: #fff; }
-.lp-bento__item--wide p { color: rgba(255, 255, 255, 0.78); }
-.lp-bento__item--wide .lp-bento__icon { background: rgba(249, 237, 178, 0.16); color: var(--lp-gold); }
+.lp-bento__item.lp-bento__item--wide p { color: rgba(255, 255, 255, 0.78); }
+.lp-bento__item.lp-bento__item--wide .lp-bento__icon { background: rgba(249, 237, 178, 0.16); color: var(--lp-gold); }
 .lp-bento__icon { width: 48px; height: 48px; border-radius: 14px; background: #E3EDD6; color: var(--lp-forest-2); display: grid; place-items: center; margin-bottom: auto; }
 .lp-bento__item h3 { font-size: 24px; font-weight: 600; margin: 24px 0 8px; }
 .lp-bento__item p { color: var(--lp-muted); line-height: 1.6; font-size: 15px; }
