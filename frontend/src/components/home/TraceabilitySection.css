@@ -33,14 +33,14 @@
 .traceability-section__title {
   font-size: 30px;
   font-weight: 800;
-  color: #111827;
+  color: #14231a;
   letter-spacing: -0.02em;
   margin: 0 0 10px 0;
 }
 
 .traceability-section__subtitle {
   font-size: 14.5px;
-  color: #4b5563;
+  color: #4a5a42;
   line-height: 1.6;
   margin: 0;
 }
@@ -89,13 +89,13 @@
 .traceability-step-title {
   font-size: 14px;
   font-weight: 700;
-  color: #111827;
+  color: #14231a;
   margin: 0 0 6px 0;
 }
 
 .traceability-step-desc {
   font-size: 12px;
-  color: #6b7280;
+  color: #5d6b5c;
   line-height: 1.45;
   margin: 0;
 }
@@ -153,7 +153,7 @@
 
 .traceability-lookup__item-meta {
   font-size: 12.5px;
-  color: #4b5563;
+  color: #4a5a42;
   margin: 0;
 }
 
@@ -174,13 +174,13 @@
 .traceability-lookup__icon {
   position: absolute;
   left: 14px;
-  color: #9ca3af;
+  color: #8a9684;
 }
 
 .traceability-lookup__input-wrap input {
   width: 100%;
   padding: 12px 14px 12px 42px;
-  border: 1.5px solid #d1d5db;
+  border: 1.5px solid #D8D2C0;
   border-radius: 12px;
   font-size: 14px;
   outline: none;

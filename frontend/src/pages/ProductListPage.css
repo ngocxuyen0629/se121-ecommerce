@@ -6,7 +6,7 @@
 .plist-page {
   min-height: 100vh;
   background-color: #FFFAF5;
-  color: #111827;
+  color: #14231a;
   font-family: var(--font-body);
 }
 
@@ -23,7 +23,7 @@
   gap: 8px;
   padding: 14px 0;
   font-size: 13px;
-  color: #6b7280;
+  color: #5d6b5c;
 }
 
 .plist-breadcrumb a,
@@ -31,7 +31,7 @@
   background: none;
   border: none;
   padding: 0;
-  color: #6b7280;
+  color: #5d6b5c;
   font-size: 13px;
   cursor: pointer;
   text-decoration: none;
@@ -45,19 +45,19 @@
 }
 
 .plist-breadcrumb__sep {
-  color: #9ca3af;
+  color: #8a9684;
   font-size: 12px;
 }
 
 .plist-breadcrumb__current {
-  color: #111827;
+  color: #14231a;
   font-weight: 600;
 }
 
 /* 2. Hero Green Banner */
 .plist-hero {
   position: relative;
-  background: linear-gradient(135deg, #1b6336 0%, #17522d 60%, #134625 100%);
+  background: linear-gradient(135deg, #385723 0%, #2c441b 60%, #001910 100%);
   border-radius: 18px;
   padding: 34px 40px;
   color: #ffffff;
@@ -156,7 +156,7 @@
 }
 
 .plist-categories::-webkit-scrollbar-thumb {
-  background: #d1d5db;
+  background: #D8D2C0;
   border-radius: 4px;
 }
 
@@ -165,12 +165,12 @@
   align-items: center;
   gap: 8px;
   background: #ffffff;
-  border: 1.5px solid #e5e7eb;
+  border: 1.5px solid #E9E3D3;
   padding: 8px 16px;
   border-radius: 999px;
   font-size: 13.5px;
   font-weight: 600;
-  color: #374151;
+  color: #2f3d31;
   cursor: pointer;
   white-space: nowrap;
   transition: all 0.2s ease;
@@ -193,8 +193,8 @@
 .plist-cat-pill__count {
   font-size: 11.5px;
   font-weight: 700;
-  background: #f3f4f6;
-  color: #4b5563;
+  background: #F6F1E6;
+  color: #4a5a42;
   padding: 1px 7px;
   border-radius: 999px;
   transition: all 0.2s;
@@ -223,7 +223,7 @@
 /* Left Sidebar Filter */
 .plist-sidebar {
   background: #ffffff;
-  border: 1px solid #e5e7eb;
+  border: 1px solid #E9E3D3;
   border-radius: 16px;
   padding: 20px;
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04);
@@ -234,7 +234,7 @@
   align-items: center;
   justify-content: space-between;
   padding-bottom: 14px;
-  border-bottom: 1.5px solid #f3f4f6;
+  border-bottom: 1.5px solid #F6F1E6;
   margin-bottom: 18px;
 }
 
@@ -244,7 +244,7 @@
   gap: 8px;
   font-size: 15px;
   font-weight: 700;
-  color: #111827;
+  color: #14231a;
   margin: 0;
 }
 
@@ -279,12 +279,12 @@
   justify-content: space-between;
   font-size: 13.5px;
   font-weight: 700;
-  color: #111827;
+  color: #14231a;
   margin-bottom: 10px;
 }
 
 .plist-filter-group__header svg {
-  color: #9ca3af;
+  color: #8a9684;
 }
 
 .plist-filter-group__list {
@@ -299,7 +299,7 @@
   justify-content: space-between;
   cursor: pointer;
   font-size: 13px;
-  color: #374151;
+  color: #2f3d31;
   user-select: none;
   transition: color 0.15s;
 }
@@ -325,8 +325,8 @@
 
 .plist-filter-item__count {
   font-size: 11.5px;
-  color: #9ca3af;
-  background: #f9fafb;
+  color: #8a9684;
+  background: #FFFAF5;
   padding: 1px 6px;
   border-radius: 6px;
 }
@@ -341,11 +341,11 @@
 
 .plist-price-input {
   width: 100%;
-  border: 1px solid #d1d5db;
+  border: 1px solid #D8D2C0;
   border-radius: 6px;
   padding: 6px 8px;
   font-size: 12px;
-  color: #111827;
+  color: #14231a;
   background: #ffffff;
   outline: none;
 }
@@ -388,13 +388,13 @@
 .plist-main__title {
   font-size: 20px;
   font-weight: 800;
-  color: #111827;
+  color: #14231a;
   margin: 0 0 4px 0;
 }
 
 .plist-main__count {
   font-size: 13px;
-  color: #6b7280;
+  color: #5d6b5c;
   margin: 0;
 }
 
@@ -409,16 +409,16 @@
   align-items: center;
   gap: 8px;
   font-size: 13px;
-  color: #4b5563;
+  color: #4a5a42;
 }
 
 .plist-sort-select {
-  border: 1px solid #d1d5db;
+  border: 1px solid #D8D2C0;
   border-radius: 8px;
   padding: 7px 12px;
   font-size: 13px;
   font-weight: 600;
-  color: #374151;
+  color: #2f3d31;
   background: #ffffff;
   outline: none;
   cursor: pointer;
@@ -426,7 +426,7 @@
 
 .plist-view-modes {
   display: flex;
-  border: 1px solid #e5e7eb;
+  border: 1px solid #E9E3D3;
   border-radius: 8px;
   overflow: hidden;
   background: #ffffff;
@@ -436,7 +436,7 @@
   border: none;
   background: none;
   padding: 7px 9px;
-  color: #6b7280;
+  color: #5d6b5c;
   cursor: pointer;
   display: flex;
   align-items: center;
@@ -456,14 +456,14 @@
   gap: 8px;
   flex-wrap: wrap;
   padding: 10px 14px;
-  background: #f3f4f6;
+  background: #F6F1E6;
   border-radius: 8px;
   margin-bottom: 20px;
   font-size: 12.5px;
 }
 
 .plist-active-bar__label {
-  color: #6b7280;
+  color: #5d6b5c;
   font-weight: 600;
 }
 
@@ -472,8 +472,8 @@
   align-items: center;
   gap: 6px;
   background: #ffffff;
-  border: 1px solid #d1d5db;
-  color: #374151;
+  border: 1px solid #D8D2C0;
+  color: #2f3d31;
   padding: 3px 10px;
   border-radius: 999px;
   font-size: 12px;
@@ -485,7 +485,7 @@
   border: none;
   padding: 0;
   cursor: pointer;
-  color: #9ca3af;
+  color: #8a9684;
   display: flex;
   align-items: center;
   transition: color 0.15s;
@@ -547,7 +547,7 @@
 /* Product Card */
 .plist-card {
   background: #ffffff;
-  border: 1px solid #e5e7eb;
+  border: 1px solid #E9E3D3;
   border-radius: 14px;
   overflow: hidden;
   display: flex;
@@ -568,7 +568,7 @@
   width: 100%;
   aspect-ratio: 4 / 3;
   overflow: hidden;
-  background: #f3f4f6;
+  background: #F6F1E6;
   cursor: pointer;
 }
 
@@ -620,7 +620,7 @@
 }
 
 .plist-badge-sub--green {
-  background: #94AB71;
+  background: #4a6a2d;
 }
 
 .plist-badge-sub--forest {
@@ -657,7 +657,7 @@
   align-items: center;
   justify-content: center;
   cursor: pointer;
-  color: #6b7280;
+  color: #5d6b5c;
   z-index: 2;
   backdrop-filter: blur(4px);
   box-shadow: 0 2px 6px rgba(0, 0, 0, 0.1);
@@ -688,7 +688,7 @@
   align-items: center;
   gap: 5px;
   font-size: 11.5px;
-  color: #6b7280;
+  color: #5d6b5c;
   margin-bottom: 6px;
   white-space: nowrap;
   overflow: hidden;
@@ -698,7 +698,7 @@
 .plist-card__title {
   font-size: 13.5px;
   font-weight: 700;
-  color: #111827;
+  color: #14231a;
   line-height: 1.4;
   margin: 0 0 8px 0;
   display: -webkit-box;
@@ -763,12 +763,12 @@
 .plist-card__price-unit {
   font-size: 12px;
   font-weight: 400;
-  color: #6b7280;
+  color: #5d6b5c;
 }
 
 .plist-card__price-old {
   font-size: 12px;
-  color: #9ca3af;
+  color: #8a9684;
   text-decoration: line-through;
   margin-top: 1px;
 }
@@ -858,7 +858,7 @@
 
 .plist-policy-banner__desc {
   font-size: 12.5px;
-  color: #374151;
+  color: #2f3d31;
   margin: 0;
   line-height: 1.45;
   max-width: 680px;
@@ -891,7 +891,7 @@
   align-items: center;
   justify-content: space-between;
   padding: 20px 0;
-  border-top: 1px solid #e5e7eb;
+  border-top: 1px solid #E9E3D3;
   flex-wrap: wrap;
   gap: 16px;
 }
@@ -901,16 +901,16 @@
   align-items: center;
   gap: 8px;
   font-size: 13px;
-  color: #6b7280;
+  color: #5d6b5c;
 }
 
 .plist-pagination__select {
-  border: 1px solid #d1d5db;
+  border: 1px solid #D8D2C0;
   border-radius: 6px;
   padding: 4px 8px;
   font-size: 12.5px;
   background: #ffffff;
-  color: #374151;
+  color: #2f3d31;
   cursor: pointer;
 }
 
@@ -924,9 +924,9 @@
   min-width: 34px;
   height: 34px;
   border-radius: 8px;
-  border: 1px solid #e5e7eb;
+  border: 1px solid #E9E3D3;
   background: #ffffff;
-  color: #374151;
+  color: #2f3d31;
   font-size: 13px;
   font-weight: 600;
   display: flex;
@@ -1016,13 +1016,13 @@
 .plist-empty-title {
   font-size: 18px;
   font-weight: 700;
-  color: #111827;
+  color: #14231a;
   margin-bottom: 8px;
 }
 
 .plist-empty-desc {
   font-size: 14px;
-  color: #6b7280;
+  color: #5d6b5c;
   max-width: 460px;
   margin-bottom: 24px;
   line-height: 1.5;

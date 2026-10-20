@@ -60,13 +60,13 @@
 
 .ai-chat-widget__subtitle {
   font-size: 10px;
-  color: #6b7280;
+  color: #5d6b5c;
 }
 
 .ai-chat-widget__close {
   background: none;
   border: none;
-  color: #9ca3af;
+  color: #8a9684;
   cursor: pointer;
   padding: 3px;
   border-radius: 4px;
@@ -115,7 +115,7 @@
   border-radius: 6px;
   padding: 4px 8px;
   font-size: 10.5px;
-  color: #374151;
+  color: #2f3d31;
   text-align: left;
   cursor: pointer;
   transition: all 0.15s ease;
@@ -131,8 +131,8 @@
   display: flex;
   align-items: center;
   gap: 6px;
-  background-color: #f9fafb;
-  border: 1px solid #e5e7eb;
+  background-color: #FFFAF5;
+  border: 1px solid #E9E3D3;
   border-radius: 8px;
   padding: 4px 8px;
 }

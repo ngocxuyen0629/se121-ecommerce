@@ -21,7 +21,7 @@
   font-family: inherit;
   font-size: 16px;
   font-weight: 500;
-  color: #6b7280;
+  color: #5d6b5c;
   cursor: pointer;
   position: relative;
   display: inline-flex;
@@ -31,7 +31,7 @@
 }
 
 .auth-tabs__btn:hover {
-  color: #1f2937;
+  color: #1d2b21;
 }
 
 .auth-tabs__btn--active {
@@ -68,14 +68,14 @@
 .auth-heading__title {
   font-size: 24px;
   font-weight: 800;
-  color: #111827;
+  color: #14231a;
   margin: 0 0 6px 0;
   letter-spacing: -0.02em;
 }
 
 .auth-heading__subtitle {
   font-size: 13.5px;
-  color: #6b7280;
+  color: #5d6b5c;
   margin: 0;
   line-height: 1.5;
 }
@@ -118,7 +118,7 @@
 .form-label {
   font-size: 13.5px;
   font-weight: 600;
-  color: #374151;
+  color: #2f3d31;
 }
 
 .form-forgot-link {
@@ -147,7 +147,7 @@
 .form-input-icon {
   position: absolute;
   left: 14px;
-  color: #9ca3af;
+  color: #8a9684;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -158,18 +158,18 @@
   width: 100%;
   padding: 12px 14px 12px 42px;
   background-color: #ffffff;
-  border: 1.5px solid #d1d5db;
+  border: 1.5px solid #D8D2C0;
   border-radius: 12px;
   font-family: inherit;
   font-size: 14px;
-  color: #111827;
+  color: #14231a;
   transition: all 0.2s ease;
   outline: none;
   box-sizing: border-box;
 }
 
 .form-input::placeholder {
-  color: #9ca3af;
+  color: #8a9684;
   font-size: 13.5px;
 }
 
@@ -187,7 +187,7 @@
   right: 12px;
   background: none;
   border: none;
-  color: #6b7280;
+  color: #5d6b5c;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -198,7 +198,7 @@
 }
 
 .form-password-toggle:hover {
-  color: #111827;
+  color: #14231a;
 }
 
 /* Custom Checkbox */
@@ -236,7 +236,7 @@
 
 .checkbox-custom__input:not(:checked) + .checkbox-custom__box {
   background-color: #ffffff;
-  border-color: #d1d5db;
+  border-color: #D8D2C0;
 }
 
 .checkbox-custom:hover .checkbox-custom__box {
@@ -245,7 +245,7 @@
 
 .checkbox-custom__label {
   font-size: 13.5px;
-  color: #374151;
+  color: #2f3d31;
   font-weight: 500;
 }
 

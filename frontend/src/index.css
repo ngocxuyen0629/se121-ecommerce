@@ -22,7 +22,7 @@
   line-height: 1.5;
   font-weight: 400;
   color-scheme: light;
-  color: #1f2937;
+  color: #1d2b21;
   background-color: #FFFAF5;
   font-synthesis: none;
   text-rendering: optimizeLegibility;
@@ -35,7 +35,7 @@ body {
   min-width: 320px;
   min-height: 100vh;
   background-color: #FFFAF5;
-  color: #1f2937;
+  color: #1d2b21;
 }
 
 #root {

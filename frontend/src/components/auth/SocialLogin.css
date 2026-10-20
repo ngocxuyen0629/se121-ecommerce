@@ -12,12 +12,12 @@
 .social-login__divider-line {
   flex: 1;
   height: 1px;
-  background-color: #e5e7eb;
+  background-color: #E9E3D3;
 }
 
 .social-login__divider-text {
   font-size: 12.5px;
-  color: #6b7280;
+  color: #5d6b5c;
   white-space: nowrap;
   font-weight: 500;
 }
@@ -35,26 +35,26 @@
   gap: 12px;
   padding: 12px 20px;
   background-color: #ffffff;
-  border: 1.5px solid #e5e7eb;
+  border: 1.5px solid #E9E3D3;
   border-radius: 12px;
   font-size: 14px;
   font-weight: 600;
-  color: #374151;
+  color: #2f3d31;
   cursor: pointer;
   transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
   box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
 }
 
 .social-login__google-btn:hover {
-  background-color: #f9fafb;
-  border-color: #d1d5db;
+  background-color: #FFFAF5;
+  border-color: #D8D2C0;
   box-shadow: 0 3px 8px rgba(0, 0, 0, 0.06);
   transform: translateY(-1px);
 }
 
 .social-login__google-btn:active {
   transform: translateY(0);
-  background-color: #f3f4f6;
+  background-color: #F6F1E6;
 }
 
 .social-login__google-btn:disabled {

@@ -30,7 +30,7 @@
   border: none;
   padding: 0;
   font-size: 13px;
-  color: #64748b;
+  color: #5d6b5c;
   cursor: pointer;
   display: inline-flex;
   align-items: center;
@@ -54,6 +54,6 @@
 }
 
 .profile-breadcrumb__item--active {
-  color: #334155;
+  color: #2f3d31;
   font-weight: 500;
 }
