@@ -74,7 +74,7 @@
 }
 
 .profile-footer__links a:hover {
-  color: #15803d;
+  color: #385723;
 }
 
 .profile-footer__hotline-box {
@@ -91,7 +91,7 @@
 
 .profile-footer__hotline-link {
   font-size: 16px;
-  color: #15803d;
+  color: #385723;
   font-weight: 800;
   display: inline-flex;
   align-items: center;
@@ -128,9 +128,9 @@
 }
 
 .cert-tag--vietgap {
-  border-color: #86efac;
-  background: #f0fdf4;
-  color: #15803d;
+  border-color: #C7D9B5;
+  background: #F1F6EA;
+  color: #385723;
 }
 
 .cert-tag--globalgap {
@@ -146,8 +146,8 @@
 }
 
 .cert-tag--usda {
-  border-color: #bbf7d0;
-  background: #f0fdf4;
+  border-color: #C7D9B5;
+  background: #F1F6EA;
   color: #047857;
 }
 

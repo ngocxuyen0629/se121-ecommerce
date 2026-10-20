@@ -40,9 +40,9 @@
 }
 
 .order-filters__tab-btn--active {
-  background: #15803d !important;
+  background: #385723 !important;
   color: #ffffff !important;
-  border-color: #15803d !important;
+  border-color: #385723 !important;
   font-weight: 600;
   box-shadow: 0 2px 4px rgba(21, 128, 61, 0.2);
 }
@@ -85,7 +85,7 @@
 }
 
 .order-filters__search-input:focus {
-  border-color: #16a34a;
+  border-color: #94AB71;
   box-shadow: 0 0 0 3px rgba(22, 163, 74, 0.1);
 }
 
@@ -111,7 +111,7 @@
 }
 
 .order-filters__select:focus {
-  border-color: #16a34a;
+  border-color: #94AB71;
 }
 
 .order-filters__select-chevron {
@@ -140,7 +140,7 @@
 .order-filters__filter-btn:hover {
   background-color: #f8fafc;
   border-color: #cbd5e1;
-  color: #15803d;
+  color: #385723;
 }
 
 @media (max-width: 768px) {

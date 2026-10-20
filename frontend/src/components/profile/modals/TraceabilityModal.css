@@ -7,7 +7,7 @@
 .traceability-modal__badge {
   font-size: 10.5px;
   font-weight: 800;
-  color: #15803d;
+  color: #385723;
   display: flex;
   align-items: center;
   gap: 5px;
@@ -15,8 +15,8 @@
 }
 
 .traceability-cert-banner {
-  background: #f0fdf4;
-  border: 1px solid #bbf7d0;
+  background: #F1F6EA;
+  border: 1px solid #C7D9B5;
   border-radius: 12px;
   padding: 14px 16px;
   display: flex;
@@ -28,20 +28,20 @@
   background: #ffffff;
   padding: 8px;
   border-radius: 10px;
-  border: 1px solid #86efac;
-  color: #15803d;
+  border: 1px solid #C7D9B5;
+  color: #385723;
 }
 
 .traceability-cert-banner__info h4 {
   font-size: 14px;
   font-weight: 700;
-  color: #14532d;
+  color: #385723;
   margin: 0 0 3px 0;
 }
 
 .traceability-cert-banner__info p {
   font-size: 12px;
-  color: #166534;
+  color: #385723;
   margin: 0 0 8px 0;
 }
 
@@ -53,8 +53,8 @@
 
 .tag-safe {
   background: #ffffff;
-  color: #15803d;
-  border: 1px solid #86efac;
+  color: #385723;
+  border: 1px solid #C7D9B5;
   font-size: 10.5px;
   font-weight: 600;
   padding: 2px 8px;
@@ -109,19 +109,19 @@
 }
 
 .timeline-marker--done {
-  color: #16a34a;
+  color: #94AB71;
 }
 
 .timeline-marker--active {
-  background: #dcfce7;
-  border: 2px solid #16a34a;
+  background: #DDE9CF;
+  border: 2px solid #94AB71;
 }
 
 .timeline-pulse-dot {
   width: 8px;
   height: 8px;
   border-radius: 50%;
-  background: #16a34a;
+  background: #94AB71;
   animation: pulse 1.2s infinite;
 }
 
@@ -161,7 +161,7 @@
   align-items: center;
   gap: 6px;
   font-size: 12px;
-  color: #15803d;
+  color: #385723;
   font-weight: 500;
   text-decoration: none;
   margin-right: auto;

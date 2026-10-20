@@ -51,7 +51,7 @@
 }
 
 .order-mgmt__export-btn:hover {
-  background-color: #d1fae5;
+  background-color: #C7D9B5;
   border-color: #6ee7b7;
   color: #047857;
 }
@@ -129,7 +129,7 @@
 }
 
 .order-mgmt__btn-reset {
-  background: #15803d;
+  background: #385723;
   color: #ffffff;
   border: none;
   padding: 8px 16px;
@@ -207,8 +207,8 @@
 }
 
 .order-mgmt__page-num--active {
-  background: #15803d !important;
-  border-color: #15803d !important;
+  background: #385723 !important;
+  border-color: #385723 !important;
   color: #ffffff !important;
 }
 

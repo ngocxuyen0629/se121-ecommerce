@@ -25,7 +25,7 @@
 
 /* Membership Banner */
 .personal-info__membership-banner {
-  background: linear-gradient(135deg, #fef9c3 0%, #fef08a 50%, #dcfce7 100%);
+  background: linear-gradient(135deg, #fef9c3 0%, #fef08a 50%, #DDE9CF 100%);
   border: 1px solid #fde047;
   border-radius: 14px;
   padding: 16px 20px;
@@ -72,7 +72,7 @@
 .personal-info__membership-badge {
   font-size: 11px;
   font-weight: 700;
-  background: #15803d;
+  background: #385723;
   color: #ffffff;
   padding: 2px 7px;
   border-radius: 9999px;
@@ -108,8 +108,8 @@
 
 .personal-info__view-points-btn {
   background: #ffffff;
-  border: 1px solid #bbf7d0;
-  color: #15803d;
+  border: 1px solid #C7D9B5;
+  color: #385723;
   font-size: 11px;
   font-weight: 700;
   padding: 4px 10px;
@@ -123,8 +123,8 @@
 }
 
 .personal-info__view-points-btn:hover {
-  background-color: #f0fdf4;
-  border-color: #86efac;
+  background-color: #F1F6EA;
+  border-color: #C7D9B5;
 }
 
 .points-label {
@@ -137,7 +137,7 @@
 .points-value {
   font-size: 20px;
   font-weight: 800;
-  color: #15803d;
+  color: #385723;
   line-height: 1.1;
 }
 
@@ -172,9 +172,9 @@
   align-items: center;
   gap: 5px;
   padding: 5px 12px;
-  background: #f0fdf4;
-  border: 1px solid #86efac;
-  color: #15803d;
+  background: #F1F6EA;
+  border: 1px solid #C7D9B5;
+  color: #385723;
   font-size: 12px;
   font-weight: 600;
   border-radius: 8px;
@@ -183,9 +183,9 @@
 }
 
 .personal-info__edit-toggle-btn:hover {
-  background: #dcfce7;
-  border-color: #4ade80;
-  color: #166534;
+  background: #DDE9CF;
+  border-color: #94AB71;
+  color: #385723;
 }
 
 .personal-info__edit-toggle-btn--cancel {
@@ -263,8 +263,8 @@
 }
 
 .personal-info__avatar-upload-btn:hover {
-  color: #16a34a;
-  border-color: #16a34a;
+  color: #94AB71;
+  border-color: #94AB71;
 }
 
 .personal-info__avatar-info {
@@ -288,7 +288,7 @@
   border: none;
   padding: 0;
   font-size: 11.5px;
-  color: #15803d;
+  color: #385723;
   cursor: pointer;
   text-align: left;
   font-weight: 600;
@@ -336,8 +336,8 @@
 .personal-info__verified-pill {
   font-size: 10.5px;
   font-weight: 600;
-  color: #15803d;
-  background: #f0fdf4;
+  color: #385723;
+  background: #F1F6EA;
   padding: 1px 6px;
   border-radius: 9999px;
   display: inline-flex;
@@ -359,7 +359,7 @@
 }
 
 .personal-info__input:focus {
-  border-color: #16a34a;
+  border-color: #94AB71;
   box-shadow: 0 0 0 3px rgba(22, 163, 74, 0.1);
 }
 
@@ -417,8 +417,8 @@
 }
 
 .personal-info__submit-btn {
-  background: #15803d;
-  border: 1px solid #166534;
+  background: #385723;
+  border: 1px solid #385723;
   color: #ffffff;
   padding: 9px 18px;
   border-radius: 8px;
@@ -429,7 +429,7 @@
 }
 
 .personal-info__submit-btn:hover {
-  background: #166534;
+  background: #385723;
 }
 
 .personal-info__btn-cancel-action {
@@ -481,7 +481,7 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  color: #15803d;
+  color: #385723;
 }
 
 .personal-info__security-text {
@@ -511,8 +511,8 @@
 .personal-info__status-pill {
   font-size: 10px;
   font-weight: 700;
-  background: #dcfce7;
-  color: #15803d;
+  background: #DDE9CF;
+  color: #385723;
   padding: 1px 6px;
   border-radius: 9999px;
 }
@@ -603,7 +603,7 @@
 }
 
 .personal-info__switch input:checked + .personal-info__slider {
-  background-color: #16a34a;
+  background-color: #94AB71;
 }
 
 .personal-info__switch input:checked + .personal-info__slider:before {
@@ -611,8 +611,8 @@
 }
 
 .personal-info__security-tip {
-  background: #f0fdf4;
-  border: 1px solid #bbf7d0;
+  background: #F1F6EA;
+  border: 1px solid #C7D9B5;
   border-radius: 10px;
   padding: 12px 14px;
   display: flex;
@@ -623,12 +623,12 @@
 .personal-info__security-tip strong {
   display: block;
   font-size: 12.5px;
-  color: #14532d;
+  color: #385723;
 }
 
 .personal-info__security-tip p {
   font-size: 11.5px;
-  color: #166534;
+  color: #385723;
   margin: 2px 0 0 0;
   line-height: 1.4;
 }

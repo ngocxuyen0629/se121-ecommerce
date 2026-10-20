@@ -22,14 +22,14 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  background-color: #eef8f2;
-  color: #166534;
+  background-color: #F1F6EA;
+  color: #385723;
   padding: 4px 12px;
   border-radius: 999px;
   font-size: 11.5px;
   font-weight: 700;
   margin-bottom: 6px;
-  border: 1px solid #c7eed5;
+  border: 1px solid #C7D9B5;
 }
 
 .seasonal-section__title {
@@ -67,7 +67,7 @@
 }
 
 .seasonal-tab-btn--active {
-  background-color: #166534;
+  background-color: #385723;
   color: #ffffff;
   box-shadow: 0 2px 6px rgba(22, 101, 52, 0.2);
 }
@@ -213,7 +213,7 @@
   justify-content: space-between;
   margin-top: auto;
   padding-top: 10px;
-  border-top: 1px dashed #f1f5f2;
+  border-top: 1px dashed #FFFAF5;
 }
 
 .product-card__price-box {
@@ -224,7 +224,7 @@
 .product-card__price {
   font-size: 17px;
   font-weight: 800;
-  color: #166534;
+  color: #385723;
 }
 
 .product-card__original-price {
@@ -242,9 +242,9 @@
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  background: #f0fdf4;
-  border: 1.5px solid #86efac;
-  color: #166534;
+  background: #F1F6EA;
+  border: 1.5px solid #C7D9B5;
+  color: #385723;
   font-size: 12.5px;
   font-weight: 700;
   padding: 7px 14px;
@@ -254,15 +254,15 @@
 }
 
 .product-card__add-btn:hover {
-  background: #166534;
+  background: #385723;
   color: #ffffff;
-  border-color: #166534;
+  border-color: #385723;
 }
 
 .product-card__add-btn--added {
-  background: #166534;
+  background: #385723;
   color: #ffffff;
-  border-color: #166534;
+  border-color: #385723;
 }
 
 @media (max-width: 1024px) {

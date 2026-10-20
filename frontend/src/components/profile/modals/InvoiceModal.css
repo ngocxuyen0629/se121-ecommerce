@@ -21,7 +21,7 @@
 .invoice-paper__brand {
   font-size: 18px;
   font-weight: 800;
-  color: #15803d;
+  color: #385723;
   margin: 0;
 }
 
@@ -38,9 +38,9 @@
 }
 
 .invoice-paper__badge {
-  background: #f0fdf4;
-  border: 1px solid #86efac;
-  color: #15803d;
+  background: #F1F6EA;
+  border: 1px solid #C7D9B5;
+  color: #385723;
   padding: 6px 12px;
   border-radius: 8px;
   font-size: 11px;

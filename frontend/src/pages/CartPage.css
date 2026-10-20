@@ -37,7 +37,7 @@
 }
 
 .cart-breadcrumb button:hover {
-  color: #166534;
+  color: #385723;
   text-decoration: underline;
 }
 
@@ -126,7 +126,7 @@
 .cart-checkbox {
   width: 18px;
   height: 18px;
-  accent-color: #166534;
+  accent-color: #385723;
   cursor: pointer;
   border-radius: 4px;
 }
@@ -202,7 +202,7 @@
 }
 
 .cart-item-row__name:hover {
-  color: #166534;
+  color: #385723;
 }
 
 .cart-item-row__meta {
@@ -217,13 +217,13 @@
   display: inline-flex;
   align-items: center;
   gap: 3px;
-  background: #f0fdf4;
-  color: #15803d;
+  background: #F1F6EA;
+  color: #385723;
   font-size: 11px;
   font-weight: 700;
   padding: 2px 8px;
   border-radius: 999px;
-  border: 1px solid #bbf7d0;
+  border: 1px solid #C7D9B5;
 }
 
 .cart-item-row__unit-price {
@@ -284,7 +284,7 @@
 .cart-item-row__line-total {
   font-size: 15px;
   font-weight: 800;
-  color: #166534;
+  color: #385723;
   text-align: right;
 }
 
@@ -322,8 +322,8 @@
   width: 80px;
   height: 80px;
   border-radius: 50%;
-  background: #f0fdf4;
-  color: #166534;
+  background: #F1F6EA;
+  color: #385723;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -336,10 +336,10 @@
 }
 
 .cart-empty__icon-box:hover {
-  background: #dcfce7;
-  color: #15803d;
+  background: #DDE9CF;
+  color: #385723;
   transform: scale(1.08);
-  border-color: #86efac;
+  border-color: #C7D9B5;
   box-shadow: 0 8px 24px rgba(22, 101, 52, 0.2);
 }
 
@@ -401,7 +401,7 @@
 }
 
 .cart-summary-row__val--free {
-  color: #166534;
+  color: #385723;
   font-weight: 700;
 }
 
@@ -436,7 +436,7 @@
 .cart-summary-total-amount {
   font-size: 24px;
   font-weight: 900;
-  color: #166534;
+  color: #385723;
   line-height: 1.1;
   letter-spacing: -0.02em;
 }
@@ -451,7 +451,7 @@
 .cart-checkout-btn {
   width: 100%;
   height: 48px;
-  background: #166534;
+  background: #385723;
   color: #ffffff;
   border: none;
   border-radius: 12px;
@@ -468,7 +468,7 @@
 }
 
 .cart-checkout-btn:hover:not(:disabled) {
-  background: #14532d;
+  background: #385723;
   transform: translateY(-1px);
   box-shadow: 0 6px 16px rgba(22, 101, 52, 0.35);
 }
@@ -484,8 +484,8 @@
   width: 100%;
   height: 44px;
   background: #ffffff;
-  color: #166534;
-  border: 1.5px solid #166534;
+  color: #385723;
+  border: 1.5px solid #385723;
   border-radius: 12px;
   font-size: 14px;
   font-weight: 700;
@@ -498,7 +498,7 @@
 }
 
 .cart-continue-btn:hover {
-  background: #f0fdf4;
+  background: #F1F6EA;
 }
 
 /* Voucher Box in Cart Page */
@@ -524,8 +524,8 @@
   width: 38px;
   height: 38px;
   border-radius: 10px;
-  background: #f0fdf4;
-  color: #166534;
+  background: #F1F6EA;
+  color: #385723;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -547,7 +547,7 @@
 .cart-voucher-card__btn {
   background: none;
   border: none;
-  color: #166534;
+  color: #385723;
   font-size: 13.5px;
   font-weight: 700;
   cursor: pointer;
@@ -557,7 +557,7 @@
 }
 
 .cart-voucher-card__btn:hover {
-  background: #f0fdf4;
+  background: #F1F6EA;
 }
 
 /* Mobile Responsive */

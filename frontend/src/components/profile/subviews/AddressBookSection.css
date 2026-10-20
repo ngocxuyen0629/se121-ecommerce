@@ -65,8 +65,8 @@
 }
 
 .address-book__subtitle code {
-  color: #15803d;
-  background: #f0fdf4;
+  color: #385723;
+  background: #F1F6EA;
   padding: 1px 6px;
   border-radius: 4px;
   font-family: ui-monospace, SFMono-Regular, monospace;
@@ -105,8 +105,8 @@
 }
 
 .address-book__add-btn {
-  background: #15803d;
-  border: 1px solid #166534;
+  background: #385723;
+  border: 1px solid #385723;
   color: #ffffff;
   padding: 8px 14px;
   border-radius: 8px;
@@ -121,7 +121,7 @@
 }
 
 .address-book__add-btn:hover:not(:disabled) {
-  background: #166534;
+  background: #385723;
   box-shadow: 0 2px 4px rgba(21, 128, 61, 0.25);
 }
 
@@ -189,13 +189,13 @@
 }
 
 .address-auth-btn--primary {
-  background: #15803d;
-  border: 1px solid #166534;
+  background: #385723;
+  border: 1px solid #385723;
   color: #ffffff;
 }
 
 .address-auth-btn--primary:hover {
-  background: #166534;
+  background: #385723;
 }
 
 .address-auth-btn--demo {
@@ -225,7 +225,7 @@
 }
 
 .address-book__loading .spin-icon {
-  color: #15803d;
+  color: #385723;
 }
 
 .address-book__error {
@@ -322,7 +322,7 @@
 }
 
 .address-item-card--default {
-  border-color: #86efac;
+  border-color: #C7D9B5;
   background: #fbfefb;
   box-shadow: 0 2px 6px rgba(22, 163, 74, 0.06);
 }
@@ -367,7 +367,7 @@
 .address-item-card__default-badge {
   font-size: 11px;
   font-weight: 700;
-  background: #15803d;
+  background: #385723;
   color: #ffffff;
   padding: 2px 8px;
   border-radius: 9999px;
@@ -387,7 +387,7 @@
 }
 
 .address-item-card__pin {
-  color: #15803d;
+  color: #385723;
   flex-shrink: 0;
   margin-top: 2px;
 }

@@ -1,5 +1,5 @@
 .home-footer {
-  background-color: #f8faf8;
+  background-color: #FFFAF5;
   border-top: 1px solid #e7eee9;
   padding: 56px 0 24px 0;
   color: #374151;
@@ -63,7 +63,7 @@
 }
 
 .home-footer__links a:hover {
-  color: #166534;
+  color: #385723;
   text-decoration: underline;
 }
 
@@ -107,12 +107,12 @@
   display: flex;
   align-items: center;
   gap: 6px;
-  background-color: #eef8f2;
-  border: 1px solid #c7eed5;
+  background-color: #F1F6EA;
+  border: 1px solid #C7D9B5;
   border-radius: 8px;
   padding: 8px 10px;
   font-size: 11px;
-  color: #166534;
+  color: #385723;
   font-weight: 500;
 }
 
@@ -145,7 +145,7 @@
 }
 
 .home-footer__bottom-links a:hover {
-  color: #166534;
+  color: #385723;
   text-decoration: underline;
 }
 

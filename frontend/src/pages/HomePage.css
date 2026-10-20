@@ -19,7 +19,7 @@
   position: fixed;
   bottom: 30px;
   right: 30px;
-  background-color: #166534;
+  background-color: #385723;
   color: #ffffff;
   padding: 12px 22px;
   border-radius: 12px;
@@ -35,7 +35,7 @@
 
 .home-toast__icon {
   flex-shrink: 0;
-  color: #86efac;
+  color: #C7D9B5;
 }
 
 @keyframes slideInUp {

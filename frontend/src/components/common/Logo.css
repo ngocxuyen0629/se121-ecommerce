@@ -24,15 +24,15 @@
 }
 
 .brand-logo__bg {
-  fill: #4ade80;
+  fill: #94AB71;
 }
 
 .brand-logo--header .brand-logo__bg {
-  fill: #4ade80;
+  fill: #94AB71;
 }
 
 .brand-logo--header .brand-logo__svg path {
-  stroke: #14532d;
+  stroke: #385723;
 }
 
 .brand-logo__text-group {
@@ -46,7 +46,7 @@
   font-weight: 800;
   font-size: 19px;
   letter-spacing: -0.02em;
-  color: #14532d;
+  color: #385723;
 }
 
 .brand-logo__subtitle {
@@ -83,5 +83,5 @@
 
 .brand-logo--footer .brand-logo__title {
   font-size: 17px;
-  color: #15803d;
+  color: #385723;
 }

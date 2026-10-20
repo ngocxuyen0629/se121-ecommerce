@@ -41,7 +41,7 @@
 }
 
 .checkout-header__breadcrumb button:hover {
-  color: #166534;
+  color: #385723;
   text-decoration: underline;
 }
 
@@ -100,17 +100,17 @@
 }
 
 .checkout-card__title-icon {
-  color: #166534;
+  color: #385723;
 }
 
 .checkout-card__badge-tag {
-  background: #f0fdf4;
-  color: #15803d;
+  background: #F1F6EA;
+  color: #385723;
   font-size: 11.5px;
   font-weight: 700;
   padding: 3px 10px;
   border-radius: 999px;
-  border: 1px solid #bbf7d0;
+  border: 1px solid #C7D9B5;
 }
 
 .checkout-card__link-btn {
@@ -129,7 +129,7 @@
 .checkout-card__change-btn {
   background: none;
   border: none;
-  color: #166534;
+  color: #385723;
   font-size: 13.5px;
   font-weight: 700;
   cursor: pointer;
@@ -139,13 +139,13 @@
 }
 
 .checkout-card__change-btn:hover {
-  background: #f0fdf4;
+  background: #F1F6EA;
 }
 
 /* Section 1: Fresh Items in Cart */
 .cold-chain-group-bar {
-  background: #f0fdf4;
-  border: 1px solid #bbf7d0;
+  background: #F1F6EA;
+  border: 1px solid #C7D9B5;
   border-radius: 10px;
   padding: 10px 14px;
   display: flex;
@@ -159,12 +159,12 @@
   display: flex;
   align-items: center;
   gap: 6px;
-  color: #14532d;
+  color: #385723;
   font-weight: 700;
 }
 
 .cold-chain-group-bar__badge {
-  background: #16a34a;
+  background: #94AB71;
   color: #ffffff;
   font-size: 11px;
   font-weight: 700;
@@ -215,7 +215,7 @@
   position: absolute;
   top: 4px;
   left: 4px;
-  background: #166534;
+  background: #385723;
   color: #ffffff;
   font-size: 9px;
   font-weight: 800;
@@ -268,7 +268,7 @@
 
 .checkout-item__price {
   font-weight: 700;
-  color: #166534;
+  color: #385723;
 }
 
 .checkout-item__old-price {
@@ -352,14 +352,14 @@
 }
 
 .checkout-safe-batch__icon {
-  color: #166534;
+  color: #385723;
   flex-shrink: 0;
 }
 
 .checkout-safe-batch__link {
   background: none;
   border: none;
-  color: #166534;
+  color: #385723;
   font-size: 12px;
   font-weight: 700;
   cursor: pointer;
@@ -397,13 +397,13 @@
 }
 
 .shipping-card:hover {
-  border-color: #86efac;
+  border-color: #C7D9B5;
 }
 
 .shipping-card--active {
-  border-color: #166534;
+  border-color: #385723;
   background: #fbfdfb;
-  box-shadow: 0 0 0 1px #166534;
+  box-shadow: 0 0 0 1px #385723;
 }
 
 .shipping-card__top {
@@ -415,7 +415,7 @@
 
 .shipping-card__radio {
   margin-top: 2px;
-  accent-color: #166534;
+  accent-color: #385723;
   width: 16px;
   height: 16px;
 }
@@ -436,8 +436,8 @@
   padding: 2px 6px;
   border-radius: 4px;
   margin-left: 6px;
-  background: #dcfce7;
-  color: #15803d;
+  background: #DDE9CF;
+  color: #385723;
 }
 
 .shipping-card__desc {
@@ -466,11 +466,11 @@
 .shipping-card__price {
   font-size: 15px;
   font-weight: 800;
-  color: #166534;
+  color: #385723;
 }
 
 .shipping-card__price--free {
-  color: #15803d;
+  color: #385723;
 }
 
 /* Time Slot Selection */
@@ -513,12 +513,12 @@
 }
 
 .time-slot-btn:hover {
-  border-color: #86efac;
+  border-color: #C7D9B5;
 }
 
 .time-slot-btn--active {
-  border-color: #166534;
-  background: #f0fdf4;
+  border-color: #385723;
+  background: #F1F6EA;
 }
 
 .time-slot-btn__time {
@@ -528,7 +528,7 @@
 }
 
 .time-slot-btn--active .time-slot-btn__time {
-  color: #166534;
+  color: #385723;
 }
 
 .time-slot-btn__sub {
@@ -584,8 +584,8 @@
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  background: #f0fdf4;
-  color: #15803d;
+  background: #F1F6EA;
+  color: #385723;
   font-size: 11.5px;
   font-weight: 600;
   padding: 3px 8px;
@@ -605,7 +605,7 @@
 }
 
 .driver-note-input:focus {
-  border-color: #166534;
+  border-color: #385723;
 }
 
 /* Section 4: Payment Methods */
@@ -628,11 +628,11 @@
 }
 
 .payment-card:hover {
-  border-color: #86efac;
+  border-color: #C7D9B5;
 }
 
 .payment-card--active {
-  border-color: #166534;
+  border-color: #385723;
   background: #fbfdfb;
 }
 
@@ -643,7 +643,7 @@
 }
 
 .payment-card__radio {
-  accent-color: #166534;
+  accent-color: #385723;
   width: 16px;
   height: 16px;
 }
@@ -663,7 +663,7 @@
 .payment-card__icon-box--vnpay { background: #005baa; }
 .payment-card__icon-box--momo { background: #a50064; }
 .payment-card__icon-box--card { background: #1e293b; }
-.payment-card__icon-box--cod { background: #15803d; }
+.payment-card__icon-box--cod { background: #385723; }
 
 .payment-card__title {
   font-size: 14px;
@@ -685,8 +685,8 @@
 }
 
 .payment-card__badge--green {
-  background: #dcfce7;
-  color: #166534;
+  background: #DDE9CF;
+  color: #385723;
 }
 
 .payment-card__badge--gray {
@@ -741,11 +741,11 @@
 }
 
 .voucher-code-input:focus {
-  border-color: #166534;
+  border-color: #385723;
 }
 
 .voucher-apply-btn {
-  background: #14532d;
+  background: #385723;
   color: #ffffff;
   border: none;
   border-radius: 10px;
@@ -757,7 +757,7 @@
 }
 
 .voucher-apply-btn:hover {
-  background: #166534;
+  background: #385723;
 }
 
 .voucher-apply-btn--applied {
@@ -784,9 +784,9 @@
   align-items: center;
   justify-content: space-between;
   gap: 6px;
-  background: #f0fdf4;
-  color: #15803d;
-  border: 1px solid #bbf7d0;
+  background: #F1F6EA;
+  color: #385723;
+  border: 1px solid #C7D9B5;
   border-radius: 8px;
   padding: 6px 10px;
   font-size: 12px;
@@ -803,7 +803,7 @@
 .voucher-remove-icon-btn {
   background: transparent;
   border: none;
-  color: #15803d;
+  color: #385723;
   cursor: pointer;
   padding: 2px;
   display: flex;
@@ -812,7 +812,7 @@
 }
 
 .voucher-remove-icon-btn:hover {
-  background: #dcfce7;
+  background: #DDE9CF;
   color: #b91c1c;
 }
 
@@ -847,7 +847,7 @@
 }
 
 .checkout-sum-row__val--discount {
-  color: #15803d;
+  color: #385723;
 }
 
 .checkout-sum-divider {
@@ -876,7 +876,7 @@
 .checkout-total-num {
   font-size: 26px;
   font-weight: 900;
-  color: #14532d;
+  color: #385723;
   line-height: 1.1;
   letter-spacing: -0.02em;
 }
@@ -891,12 +891,12 @@
   display: flex;
   align-items: center;
   gap: 6px;
-  background: #f0fdf4;
-  border: 1px dashed #86efac;
+  background: #F1F6EA;
+  border: 1px dashed #C7D9B5;
   border-radius: 8px;
   padding: 8px 12px;
   font-size: 12.5px;
-  color: #15803d;
+  color: #385723;
   font-weight: 700;
   margin-bottom: 18px;
 }
@@ -904,7 +904,7 @@
 .checkout-submit-btn {
   width: 100%;
   height: 50px;
-  background: #14532d;
+  background: #385723;
   color: #ffffff;
   border: none;
   border-radius: 12px;
@@ -922,7 +922,7 @@
 }
 
 .checkout-submit-btn:hover:not(:disabled) {
-  background: #166534;
+  background: #385723;
   transform: translateY(-1px);
   box-shadow: 0 6px 18px rgba(20, 83, 45, 0.4);
 }
@@ -945,7 +945,7 @@
 /* Guarantee Commitment Card */
 .checkout-guarantee-card {
   background: #f8fafc;
-  border: 1.5px solid #dcfce7;
+  border: 1.5px solid #DDE9CF;
   border-radius: 16px;
   padding: 18px 20px;
 }
@@ -956,7 +956,7 @@
   gap: 8px;
   font-size: 13.5px;
   font-weight: 800;
-  color: #166534;
+  color: #385723;
   margin: 0 0 14px 0;
 }
 
@@ -976,7 +976,7 @@
 }
 
 .checkout-guarantee-item__icon {
-  color: #16a34a;
+  color: #94AB71;
   flex-shrink: 0;
   margin-top: 1px;
 }

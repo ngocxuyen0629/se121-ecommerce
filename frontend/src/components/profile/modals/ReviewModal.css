@@ -59,7 +59,7 @@
 .rating-desc {
   font-size: 12px;
   font-weight: 600;
-  color: #15803d;
+  color: #385723;
 }
 
 .field-lbl {
@@ -88,9 +88,9 @@
 }
 
 .review-tag-pill--active {
-  background: #dcfce7;
-  border-color: #86efac;
-  color: #15803d;
+  background: #DDE9CF;
+  border-color: #C7D9B5;
+  color: #385723;
   font-weight: 600;
 }
 
@@ -106,7 +106,7 @@
 }
 
 .review-textarea:focus {
-  border-color: #16a34a;
+  border-color: #94AB71;
 }
 
 .review-modal__success {

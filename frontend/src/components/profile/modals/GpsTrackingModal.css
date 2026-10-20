@@ -103,8 +103,8 @@
 }
 
 .btn-primary {
-  background: #15803d;
-  border: 1px solid #166534;
+  background: #385723;
+  border: 1px solid #385723;
   color: #ffffff;
   padding: 8px 16px;
   border-radius: 8px;
@@ -114,7 +114,7 @@
 }
 
 .btn-primary:hover {
-  background: #166534;
+  background: #385723;
 }
 
 /* Specific GPS Modal Styles */
@@ -130,7 +130,7 @@
   gap: 6px;
   font-size: 10.5px;
   font-weight: 800;
-  color: #15803d;
+  color: #385723;
   letter-spacing: 0.5px;
 }
 
@@ -160,8 +160,8 @@
 }
 
 .gps-metric-card--temp {
-  background: #f0fdf4;
-  border-color: #bbf7d0;
+  background: #F1F6EA;
+  border-color: #C7D9B5;
 }
 
 .gps-metric-card__header {
@@ -185,7 +185,7 @@
 .gps-metric-card__status {
   font-size: 9px;
   font-weight: 700;
-  background: #15803d;
+  background: #385723;
   color: #ffffff;
   padding: 2px 5px;
   border-radius: 4px;
@@ -197,7 +197,7 @@
 }
 
 .text-forest {
-  color: #15803d;
+  color: #385723;
 }
 
 /* Simulated Map */
@@ -271,7 +271,7 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  color: #15803d;
+  color: #385723;
 }
 
 .gps-modal__driver-name {
@@ -288,7 +288,7 @@
 }
 
 .gps-modal__call-btn {
-  background: #15803d;
+  background: #385723;
   color: #ffffff;
   border: none;
   padding: 8px 14px;
@@ -303,5 +303,5 @@
 }
 
 .gps-modal__call-btn:hover {
-  background: #166534;
+  background: #385723;
 }
