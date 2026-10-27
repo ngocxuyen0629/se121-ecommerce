@@ -1,10 +1,11 @@
 import { useEffect, useState, type FC } from 'react';
 import {
-  ArrowLeft,
   BadgeCheck,
   CalendarDays,
   Clock,
   ExternalLink,
+  Hourglass,
+  Layers,
   Leaf,
   MapPin,
   Package,
@@ -12,8 +13,11 @@ import {
   ShieldAlert,
   ShoppingBag,
   Sprout,
+  Truck,
 } from 'lucide-react';
-import { Logo } from '../components/common/Logo';
+import { HomeHeader } from '../components/home/HomeHeader';
+import { HomeFooter } from '../components/home/HomeFooter';
+import { getStoredCartCount, subscribeCartCount } from '../services/cartStorage';
 import {
   traceabilityService,
   BATCH_STATUS_LABELS,
@@ -27,6 +31,12 @@ interface TracePageProps {
   code: string;
   onNavigateHome: () => void;
   onNavigateProductDetail: (productId: number) => void;
+  onNavigateAuth: (tab?: 'login' | 'register') => void;
+  onNavigateProfile?: (tab?: string) => void;
+  onNavigateCart: () => void;
+  onNavigateProducts?: (categoryId?: number, keyword?: string) => void;
+  currentUser?: { fullName?: string; email?: string } | null;
+  onLogout?: () => void;
 }
 
 const fmtDate = (iso?: string) => {
@@ -35,9 +45,22 @@ const fmtDate = (iso?: string) => {
   return y && m && d ? `${d}/${m}/${y}` : iso;
 };
 
-export const TracePage: FC<TracePageProps> = ({ code, onNavigateHome, onNavigateProductDetail }) => {
+export const TracePage: FC<TracePageProps> = ({
+  code,
+  onNavigateHome,
+  onNavigateProductDetail,
+  onNavigateAuth,
+  onNavigateProfile,
+  onNavigateCart,
+  onNavigateProducts,
+  currentUser,
+  onLogout,
+}) => {
   // Kết quả gắn với mã đã tra cứu; mã đổi thì coi như đang tải lại
   const [result, setResult] = useState<{ code: string; data: TraceResult | null; error: string | null } | null>(null);
+  const [cartCount, setCartCount] = useState<number>(() => getStoredCartCount());
+
+  useEffect(() => subscribeCartCount(setCartCount), []);
 
   useEffect(() => {
     let alive = true;
@@ -64,16 +87,33 @@ export const TracePage: FC<TracePageProps> = ({ code, onNavigateHome, onNavigate
 
   return (
     <div className="trace-page">
-      <header className="trace-header">
-        <button type="button" className="trace-header__logo" onClick={onNavigateHome} aria-label="Về trang chủ">
-          <Logo variant="header" showTagline={false} />
-        </button>
-        <button type="button" className="trace-header__back" onClick={onNavigateHome}>
-          <ArrowLeft size={16} /> Về cửa hàng
-        </button>
-      </header>
+      <HomeHeader
+        onNavigateAuth={onNavigateAuth}
+        onNavigateHome={onNavigateHome}
+        onNavigateProfile={onNavigateProfile}
+        currentUser={currentUser}
+        onLogout={onLogout}
+        cartCount={cartCount}
+        onNavigateCart={onNavigateCart}
+        onNavigateProducts={onNavigateProducts}
+        activeNavId="truy-xuat"
+      />
 
       <main className="trace-main">
+        <nav className="trace-breadcrumb" aria-label="Đường dẫn">
+          <button type="button" onClick={onNavigateHome}>
+            Trang chủ
+          </button>
+          <span aria-hidden="true">›</span>
+          <span>Truy xuất nguồn gốc</span>
+          {data && (
+            <>
+              <span aria-hidden="true">›</span>
+              <strong>{data.product.name}</strong>
+            </>
+          )}
+        </nav>
+
         {loading && (
           <div className="trace-state" role="status">
             <div className="trace-spinner" />
@@ -119,6 +159,12 @@ export const TracePage: FC<TracePageProps> = ({ code, onNavigateHome, onNavigate
                     <Package size={14} /> Lô {data.batch.batchCode}
                   </span>
                 </p>
+                {data.farm && (
+                  <p className="trace-hero__farm">
+                    Sản xuất bởi <strong>{data.farm.name}</strong>
+                    {farmPlace ? ` · ${farmPlace}` : ''}
+                  </p>
+                )}
                 <div className="trace-hero__actions">
                   <button
                     type="button"
@@ -137,133 +183,167 @@ export const TracePage: FC<TracePageProps> = ({ code, onNavigateHome, onNavigate
               </div>
             </section>
 
-            <div className="trace-grid">
-              {/* Thông tin lô */}
-              <section className="trace-card">
-                <h2>
-                  <CalendarDays size={18} /> Thông tin lô hàng
-                </h2>
-                <dl className="trace-dl">
-                  <div>
-                    <dt>Mã lô</dt>
-                    <dd>{data.batch.batchCode}</dd>
-                  </div>
-                  <div>
-                    <dt>Trạng thái</dt>
-                    <dd>{BATCH_STATUS_LABELS[data.batch.status] ?? data.batch.status}</dd>
-                  </div>
-                  <div>
-                    <dt>Ngày sản xuất</dt>
-                    <dd>{fmtDate(data.batch.productionDate)}</dd>
-                  </div>
-                  <div>
-                    <dt>Ngày thu hoạch</dt>
-                    <dd>{fmtDate(data.batch.harvestDate)}</dd>
-                  </div>
-                  <div>
-                    <dt>Hạn sử dụng</dt>
-                    <dd>{fmtDate(data.batch.expiryDate)}</dd>
-                  </div>
-                  <div>
-                    <dt>Sản lượng lô</dt>
-                    <dd>{data.batch.quantity != null ? data.batch.quantity : '—'}</dd>
-                  </div>
-                </dl>
-                {data.product.freshnessNote && (
-                  <p className="trace-note">
-                    <Leaf size={14} /> {data.product.freshnessNote}
-                  </p>
-                )}
-              </section>
-
-              {/* Nông trại */}
-              <section className="trace-card">
-                <h2>
-                  <MapPin size={18} /> Nông trại sản xuất
-                </h2>
-                {data.farm ? (
-                  <>
-                    <div className="trace-farm">
-                      {data.farm.avatarUrl && <img src={data.farm.avatarUrl} alt={data.farm.name} />}
-                      <div>
-                        <strong>{data.farm.name}</strong>
-                        <span>{farmPlace || data.farm.address}</span>
-                      </div>
-                    </div>
-                    {data.farm.description && <p className="trace-muted">{data.farm.description}</p>}
-                    {data.farm.address && <p className="trace-muted">{data.farm.address}</p>}
-                    {data.farm.latitude != null && data.farm.longitude != null && (
-                      <a
-                        className="trace-link"
-                        href={`https://www.google.com/maps?q=${data.farm.latitude},${data.farm.longitude}`}
-                        target="_blank"
-                        rel="noreferrer"
-                      >
-                        Xem vị trí trên bản đồ <ExternalLink size={14} />
-                      </a>
-                    )}
-                  </>
-                ) : (
-                  <p className="trace-muted">Chưa có thông tin nông trại cho sản phẩm này.</p>
-                )}
-              </section>
-            </div>
-
-            {/* Nhật ký canh tác */}
-            <section className="trace-card">
-              <h2>
-                <Clock size={18} /> Nhật ký canh tác &amp; thu hoạch
-              </h2>
-              {data.product.cultivationProcess && <p className="trace-muted">{data.product.cultivationProcess}</p>}
-              {data.farmingLogs.length === 0 ? (
-                <p className="trace-empty">Lô này chưa có nhật ký canh tác chi tiết.</p>
-              ) : (
-                <ol className="trace-timeline">
-                  {data.farmingLogs.map((log) => (
-                    <li key={log.id}>
-                      <span className="trace-timeline__dot" aria-hidden="true" />
-                      <time>{fmtDate(log.activityDate)}</time>
-                      <strong>{log.activityLabel}</strong>
-                      {log.description && <p>{log.description}</p>}
-                    </li>
-                  ))}
-                </ol>
-              )}
+            {/* Dải số liệu nhanh */}
+            <section className="trace-stats" aria-label="Thông tin nhanh về lô hàng">
+              <div className="trace-stat">
+                <Sprout size={20} />
+                <div>
+                  <span>Ngày thu hoạch</span>
+                  <strong>{fmtDate(data.batch.harvestDate)}</strong>
+                </div>
+              </div>
+              <div className="trace-stat">
+                <Hourglass size={20} />
+                <div>
+                  <span>Hạn sử dụng</span>
+                  <strong>{fmtDate(data.batch.expiryDate)}</strong>
+                </div>
+              </div>
+              <div className="trace-stat">
+                <Truck size={20} />
+                <div>
+                  <span>Trạng thái lô</span>
+                  <strong>{BATCH_STATUS_LABELS[data.batch.status] ?? data.batch.status}</strong>
+                </div>
+              </div>
+              <div className="trace-stat">
+                <Layers size={20} />
+                <div>
+                  <span>Sản lượng lô</span>
+                  <strong>{data.batch.quantity != null ? data.batch.quantity : '—'}</strong>
+                </div>
+              </div>
             </section>
 
-            {/* Chứng nhận */}
-            <section className="trace-card">
-              <h2>
-                <BadgeCheck size={18} /> Chứng nhận ({approvedCount}/{data.certifications.length} đã xác thực)
-              </h2>
-              {data.certifications.length === 0 ? (
-                <p className="trace-empty">Sản phẩm chưa gắn chứng nhận.</p>
-              ) : (
-                <div className="trace-certs">
-                  {data.certifications.map((c) => (
-                    <article key={c.id} className={`trace-cert trace-cert--${c.status.toLowerCase()}`}>
-                      <div className="trace-cert__head">
-                        <strong>{CERT_LABELS[c.type] ?? c.type}</strong>
-                        <span className="trace-cert__status">{CERT_STATUS_LABELS[c.status] ?? c.status}</span>
+            <div className="trace-layout">
+              {/* Cột chính: hành trình canh tác */}
+              <div className="trace-col">
+                <section className="trace-card">
+                  <h2>
+                    <Clock size={18} /> Hành trình canh tác &amp; thu hoạch
+                  </h2>
+                  {data.product.cultivationProcess && (
+                    <p className="trace-process">{data.product.cultivationProcess}</p>
+                  )}
+                  {data.farmingLogs.length === 0 ? (
+                    <p className="trace-empty">Lô này chưa có nhật ký canh tác chi tiết.</p>
+                  ) : (
+                    <ol className="trace-timeline">
+                      {data.farmingLogs.map((log) => (
+                        <li key={log.id}>
+                          <span className="trace-timeline__dot" aria-hidden="true" />
+                          <time>{fmtDate(log.activityDate)}</time>
+                          <strong>{log.activityLabel}</strong>
+                          {log.description && <p>{log.description}</p>}
+                        </li>
+                      ))}
+                    </ol>
+                  )}
+                </section>
+
+                {data.product.freshnessNote && (
+                  <section className="trace-card trace-card--note">
+                    <h2>
+                      <Leaf size={18} /> Hướng dẫn bảo quản
+                    </h2>
+                    <p>{data.product.freshnessNote}</p>
+                  </section>
+                )}
+              </div>
+
+              {/* Cột phụ: nông trại, chứng nhận, thông tin lô */}
+              <aside className="trace-col">
+                <section className="trace-card">
+                  <h2>
+                    <MapPin size={18} /> Nông trại sản xuất
+                  </h2>
+                  {data.farm ? (
+                    <>
+                      <div className="trace-farm">
+                        {data.farm.avatarUrl && <img src={data.farm.avatarUrl} alt={data.farm.name} />}
+                        <div>
+                          <strong>{data.farm.name}</strong>
+                          <span>{farmPlace || data.farm.address}</span>
+                        </div>
                       </div>
-                      <p>Mã: {c.certificateCode}</p>
-                      {c.issuer && <p>Cấp bởi: {c.issuer}</p>}
-                      <p>
-                        Hiệu lực: {fmtDate(c.issueDate)} – {fmtDate(c.expiryDate)}
-                      </p>
-                      {c.documentUrl && (
-                        <a className="trace-link" href={c.documentUrl} target="_blank" rel="noreferrer">
-                          Xem giấy chứng nhận <ExternalLink size={14} />
+                      {data.farm.description && <p className="trace-muted">{data.farm.description}</p>}
+                      {data.farm.address && <p className="trace-muted">{data.farm.address}</p>}
+                      {data.farm.latitude != null && data.farm.longitude != null && (
+                        <a
+                          className="trace-link"
+                          href={`https://www.google.com/maps?q=${data.farm.latitude},${data.farm.longitude}`}
+                          target="_blank"
+                          rel="noreferrer"
+                        >
+                          Xem vị trí trên bản đồ <ExternalLink size={14} />
                         </a>
                       )}
-                    </article>
-                  ))}
-                </div>
-              )}
-            </section>
+                    </>
+                  ) : (
+                    <p className="trace-muted">Chưa có thông tin nông trại cho sản phẩm này.</p>
+                  )}
+                </section>
+
+                <section className="trace-card">
+                  <h2>
+                    <BadgeCheck size={18} /> Chứng nhận ({approvedCount}/{data.certifications.length})
+                  </h2>
+                  {data.certifications.length === 0 ? (
+                    <p className="trace-empty">Sản phẩm chưa gắn chứng nhận.</p>
+                  ) : (
+                    <div className="trace-certs">
+                      {data.certifications.map((c) => (
+                        <article key={c.id} className={`trace-cert trace-cert--${c.status.toLowerCase()}`}>
+                          <div className="trace-cert__head">
+                            <strong>{CERT_LABELS[c.type] ?? c.type}</strong>
+                            <span className="trace-cert__status">{CERT_STATUS_LABELS[c.status] ?? c.status}</span>
+                          </div>
+                          <p>Mã: {c.certificateCode}</p>
+                          {c.issuer && <p>Cấp bởi: {c.issuer}</p>}
+                          <p>
+                            Hiệu lực: {fmtDate(c.issueDate)} – {fmtDate(c.expiryDate)}
+                          </p>
+                          {c.documentUrl && (
+                            <a className="trace-link" href={c.documentUrl} target="_blank" rel="noreferrer">
+                              Xem giấy chứng nhận <ExternalLink size={14} />
+                            </a>
+                          )}
+                        </article>
+                      ))}
+                    </div>
+                  )}
+                </section>
+
+                <section className="trace-card">
+                  <h2>
+                    <CalendarDays size={18} /> Thông tin lô hàng
+                  </h2>
+                  <dl className="trace-dl">
+                    <div>
+                      <dt>Mã lô</dt>
+                      <dd>{data.batch.batchCode}</dd>
+                    </div>
+                    <div>
+                      <dt>Ngày sản xuất</dt>
+                      <dd>{fmtDate(data.batch.productionDate)}</dd>
+                    </div>
+                    <div>
+                      <dt>Mã truy xuất</dt>
+                      <dd>{data.qrCode}</dd>
+                    </div>
+                    <div>
+                      <dt>Còn lại trong kho</dt>
+                      <dd>{data.batch.remainingQuantity != null ? data.batch.remainingQuantity : '—'}</dd>
+                    </div>
+                  </dl>
+                </section>
+              </aside>
+            </div>
           </>
         )}
       </main>
+
+      <HomeFooter />
     </div>
   );
 };
