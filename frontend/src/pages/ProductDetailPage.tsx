@@ -497,7 +497,8 @@ export const ProductDetailPage: FC<ProductDetailPageProps> = ({
               />}
             {activeTab === 'reviews' && (
               <ProductReviewsTab
-                productId={product.id}
+                key={productId}
+                productId={productId}
                 currentUser={currentUser}
                 showToast={showToast}
                 onReviewSummaryChange={(avg, total) =>

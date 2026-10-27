@@ -18,6 +18,7 @@ import {
   saveStoredCartItems,
   clearStoredCartItems,
 } from '../services/cartStorage';
+import { consumePendingSection } from '../utils/scrollToSection';
 import './HomePage.css';
 
 interface HomePageProps {
@@ -110,6 +111,9 @@ export const HomePage: FC<HomePageProps> = ({
 
     return unsubscribe;
   }, []);
+
+  // Đến từ tab điều hướng ở trang khác: cuộn tới section đã chọn
+  useEffect(() => consumePendingSection(), []);
 
   const showToast = (msg: string) => {
     setToastMessage(msg);

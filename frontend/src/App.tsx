@@ -275,6 +275,12 @@ function App() {
         code={routeInfo.traceCode || ''}
         onNavigateHome={handleNavigateHome}
         onNavigateProductDetail={handleNavigateProductDetail}
+        onNavigateAuth={(tab) => handleNavigateAuth(tab || 'login')}
+        onNavigateProfile={(tab) => handleNavigateProfile(tab || 'personal_info')}
+        onNavigateCart={() => go('cart', '/cart')}
+        onNavigateProducts={handleNavigateProducts}
+        currentUser={currentUser}
+        onLogout={handleLogout}
       />
     );
   }
