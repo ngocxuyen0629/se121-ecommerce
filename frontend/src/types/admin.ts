@@ -1,0 +1,221 @@
+export type VendorBusinessType = 'INDIVIDUAL' | 'COOPERATIVE' | 'ENTERPRISE';
+export type VendorStatus = 'PENDING_APPROVAL' | 'VERIFIED' | 'APPROVED' | 'REJECTED';
+
+export interface VendorItem {
+  id: number; // 1-1 với users.id
+  representativeName: string;
+  phoneNumber: string;
+  businessType: VendorBusinessType;
+  name: string; // Tên cơ sở / Tên thương hiệu
+  province: string;
+  district: string;
+  ward: string;
+  address: string;
+  latitude: number;
+  longitude: number;
+  businessLicenseUrl: string;
+  idCardFrontUrl: string;
+  idCardBackUrl: string;
+  landUseCertUrl: string;
+  description: string;
+  avatarUrl: string;
+  status: VendorStatus;
+  createdAt: string;
+  updatedAt?: string;
+  rejectionReason?: string;
+  certificationsCount?: number;
+  productsCount?: number;
+}
+
+export type CertificationType = 'VIETGAP' | 'GLOBALGAP' | 'OCOP' | 'ORGANIC';
+export type CertStatus = 'PENDING' | 'APPROVED' | 'REJECTED';
+
+export interface VendorCertificationItem {
+  id: number;
+  vendorId: number;
+  vendorName: string;
+  certificationType: CertificationType;
+  certificateCode: string;
+  issuer: string;
+  issueDate: string;
+  expiryDate: string;
+  documentUrl: string;
+  status: CertStatus;
+  createdAt: string;
+  notes?: string;
+}
+
+export type ProductStatus = 'ACTIVE' | 'INACTIVE' | 'PENDING' | 'OUT_OF_STOCK';
+export type ProductUnit = 'kg' | 'gram' | 'bó' | 'hộp' | 'túi' | 'trái';
+
+export interface AdminProductItem {
+  id: number;
+  vendorId: number;
+  vendorName: string;
+  categoryId: number;
+  categoryName: string;
+  name: string;
+  slug: string;
+  description: string;
+  price: number;
+  status: ProductStatus;
+  unit: ProductUnit;
+  createdAt: string;
+  updatedAt?: string;
+  imageUrl: string;
+  certifications: string[];
+  stockQuantity: number;
+  soldQuantity: number;
+}
+
+export interface AdminCategoryItem {
+  id: number;
+  name: string;
+  description: string;
+  status: 'ACTIVE' | 'INACTIVE';
+  productsCount: number;
+}
+
+export type ActivityType = 'GIEO_HAT' | 'BON_PHAN' | 'TUOI_TIEU' | 'PHONG_TRU_SAU_BENH' | 'THU_HOACH' | 'DONG_GOI';
+
+export interface FarmingLogItem {
+  id: number;
+  batchId: number;
+  activityDate: string;
+  activityType: ActivityType;
+  description: string;
+  createdAt: string;
+  images?: string[];
+}
+
+export interface TraceabilityRecordItem {
+  id: number;
+  batchId: number;
+  qrCode: string;
+  description: string;
+  createdAt: string;
+  scansCount: number;
+}
+
+export interface AdminProductBatchItem {
+  id: number;
+  productId: number;
+  productName: string;
+  vendorId: number;
+  vendorName: string;
+  batchCode: string;
+  productionDate: string;
+  harvestDate: string;
+  expiryDate: string;
+  quantity: number;
+  remainingQuantity: number;
+  status: 'IN_PRODUCTION' | 'HARVESTED' | 'SELLING' | 'SOLD_OUT' | 'EXPIRED';
+  logs: FarmingLogItem[];
+  traceability?: TraceabilityRecordItem;
+}
+
+export type OrderStatus = 'PENDING' | 'CONFIRMED' | 'PROCESSING' | 'SHIPPING' | 'DELIVERED' | 'CANCELLED';
+export type PaymentMethod = 'COD' | 'VNPAY' | 'MOMO' | 'BANK_TRANSFER';
+export type PaymentStatus = 'PENDING' | 'PAID' | 'FAILED' | 'REFUNDED';
+
+export interface AdminOrderItemDetail {
+  id: number;
+  orderId: number;
+  productId: number;
+  productName: string;
+  productImage: string;
+  vendorName: string;
+  price: number;
+  quantity: number;
+  unit: string;
+}
+
+export interface AdminOrderItem {
+  id: number;
+  orderCode: string;
+  customerId: number;
+  customerName: string;
+  customerPhone: string;
+  date: string;
+  totalAmount: number;
+  shippingFee: number;
+  addressId: number;
+  receiverName: string;
+  receiverPhone: string;
+  detailAddress: string;
+  status: OrderStatus;
+  payment: {
+    transactionCode: string;
+    paymentMethod: PaymentMethod;
+    amount: number;
+    paidAt?: string;
+    status: PaymentStatus;
+  };
+  voucher?: {
+    code: string;
+    discountAmount: number;
+  };
+  items: AdminOrderItemDetail[];
+}
+
+export type DiscountType = 'PERCENT' | 'FIXED_AMOUNT';
+export type VoucherStatus = 'ACTIVE' | 'EXPIRED' | 'PAUSED';
+
+export interface AdminVoucherItem {
+  id: number;
+  code: string;
+  name: string;
+  discountType: DiscountType;
+  discountValue: number;
+  minOrderAmount: number;
+  maxDiscountAmount: number;
+  startAt: string;
+  endAt: string;
+  usageLimit: number;
+  usedCount: number;
+  status: VoucherStatus;
+}
+
+export type UserRole = 'ADMIN' | 'VENDOR' | 'CUSTOMER';
+export type UserStatus = 'ACTIVE' | 'INACTIVE' | 'BANNED';
+
+export interface AdminUserItem {
+  id: number;
+  authProvider: 'LOCAL' | 'GOOGLE' | 'FACEBOOK';
+  email: string;
+  phoneNumber: string;
+  name: string;
+  avatarUrl?: string;
+  createdAt: string;
+  updatedAt?: string;
+  status: UserStatus;
+  role: UserRole;
+  ordersCount?: number;
+  totalSpent?: number;
+}
+
+export interface AdminReviewItem {
+  id: number;
+  customerId: number;
+  customerName: string;
+  customerAvatar?: string;
+  orderItemId: number;
+  productName: string;
+  vendorName: string;
+  rating: number; // 1-5
+  comment: string;
+  createdAt: string;
+  updatedAt?: string;
+  status: 'VISIBLE' | 'HIDDEN';
+}
+
+export interface AdminDashboardMetrics {
+  totalRevenue: number;
+  revenueGrowthPercent: number;
+  totalOrders: number;
+  pendingOrdersCount: number;
+  pendingVendorsCount: number;
+  pendingCertificationsCount: number;
+  activeProductsCount: number;
+  activeBatchesCount: number;
+}

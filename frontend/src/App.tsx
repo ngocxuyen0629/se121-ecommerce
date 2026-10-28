@@ -9,13 +9,15 @@ import { CartPage } from './pages/CartPage';
 import { CheckoutPage } from './pages/CheckoutPage';
 import { TracePage } from './pages/TracePage';
 import { OrderSuccessPage } from './pages/OrderSuccessPage';
+import { AdminPage } from './pages/AdminPage';
 import { clearStoredCartItems } from './services/cartStorage';
 import { userService } from './services/userService';
 
 import type { AuthTab } from './types/auth';
+import type { AdminTabKey } from './components/admin/AdminSidebar';
 
 interface RouteInfo {
-  page: 'trace' | 'landing' | 'home' | 'auth' | 'profile' | 'cart' | 'checkout' | 'order-success' | 'products' | 'product-detail';
+  page: 'trace' | 'landing' | 'home' | 'auth' | 'profile' | 'cart' | 'checkout' | 'order-success' | 'products' | 'product-detail' | 'admin';
   productId?: number;
   traceCode?: string;
   orderId?: number;
@@ -23,12 +25,23 @@ interface RouteInfo {
   keyword?: string;
   authTab: AuthTab;
   profileTab: string;
+  adminTab?: AdminTabKey;
 }
 
 function parseInitialRoute(): RouteInfo {
   const path = window.location.pathname.toLowerCase().replace(/\/$/, '') || '/';
   const params = new URLSearchParams(window.location.search);
   const tabParam = params.get('tab');
+
+  if (path === '/admin' || path.startsWith('/admin/')) {
+    const tab = (tabParam as AdminTabKey) || 'overview';
+    return {
+      page: 'admin',
+      adminTab: tab,
+      authTab: 'login',
+      profileTab: 'personal_info',
+    };
+  }
 
   if (path === '/login' || path === '/auth') {
     return {
@@ -259,6 +272,15 @@ function App() {
     setRouteInfo({ page, authTab: 'login', profileTab: 'personal_info', orderId, categoryId });
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
+
+  if (routeInfo.page === 'admin') {
+    return (
+      <AdminPage
+        onNavigateHome={handleNavigateHome}
+        initialTab={routeInfo.adminTab || 'overview'}
+      />
+    );
+  }
 
   if (routeInfo.page === 'landing') {
     return (

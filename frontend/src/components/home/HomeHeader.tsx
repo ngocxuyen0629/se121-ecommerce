@@ -15,6 +15,7 @@ import {
   LogIn,
   Pencil,
   X,
+  ShieldCheck,
 } from 'lucide-react';
 import { Logo } from '../common/Logo';
 import { scrollToSection, setPendingSection } from '../../utils/scrollToSection';
@@ -697,6 +698,18 @@ export const HomeHeader: FC<HomeHeaderProps> = ({
                           <Package size={16} />
                           <span>Đơn mua của tôi</span>
                         </button>
+                        <button
+                          type="button"
+                          className="home-header__dropdown-item"
+                          onClick={() => {
+                            setShowUserDropdown(false);
+                            window.history.pushState({ page: 'admin' }, '', '/admin');
+                            window.dispatchEvent(new PopStateEvent('popstate'));
+                          }}
+                        >
+                          <ShieldCheck size={16} className="text-leaf" />
+                          <span>Trang Quản Trị (Admin)</span>
+                        </button>
                         <div className="home-header__dropdown-divider" />
                         <button
                           type="button"
@@ -846,6 +859,30 @@ export const HomeHeader: FC<HomeHeaderProps> = ({
               <Phone size={14} />
               <span>Hotline: <strong>1900 6868</strong> (8:00 - 21:00)</span>
             </a>
+            <button
+              type="button"
+              onClick={() => {
+                window.history.pushState({ page: 'admin' }, '', '/admin');
+                window.dispatchEvent(new PopStateEvent('popstate'));
+              }}
+              className="home-header__subnav-hotline"
+              style={{
+                background: '#f0fdf4',
+                color: '#274017',
+                border: '1px solid #bbf7d0',
+                borderRadius: '6px',
+                padding: '0.2rem 0.65rem',
+                cursor: 'pointer',
+                fontWeight: 600,
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '0.35rem',
+              }}
+              title="Vào giao diện quản trị viên Admin"
+            >
+              <ShieldCheck size={14} className="text-leaf" />
+              <span>Cổng Admin</span>
+            </button>
           </div>
         </div>
       </nav>
