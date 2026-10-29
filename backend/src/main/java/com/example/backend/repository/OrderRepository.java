@@ -13,6 +13,8 @@ public interface OrderRepository extends JpaRepository<Order, Long> {
 
     Optional<Order> findByIdAndCustomerId(Long id, Long customerId);
 
+    Optional<Order> findByCustomerIdAndIdempotencyKey(Long customerId, String idempotencyKey);
+
     boolean existsByOrderCode(String orderCode);
 
     // Đơn DELIVERED gần nhất của khách có chứa sản phẩm (căn cứ cho phép đánh giá)

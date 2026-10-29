@@ -73,6 +73,12 @@ public class GlobalExceptionHandler {
         return ApiResponse.error(HttpStatus.TOO_MANY_REQUESTS, ex.getMessage(), "TOO_MANY_REQUESTS");
     }
 
+    // Xung đột trạng thái (vd Idempotency-Key đã dùng cho một yêu cầu khác)
+    @ExceptionHandler(ConflictException.class)
+    public ResponseEntity<ApiResponse<Object>> handleConflict(ConflictException ex) {
+        return ApiResponse.error(HttpStatus.CONFLICT, ex.getMessage(), "CONFLICT");
+    }
+
     // 7. Request sai định dạng: JSON hỏng, enum/kiểu dữ liệu sai, tham số thiếu hoặc sai kiểu (400). Không trả chi tiết nội bộ của parser.
     @ExceptionHandler(HttpMessageNotReadableException.class)
     public ResponseEntity<ApiResponse<Object>> handleUnreadable(HttpMessageNotReadableException ex) {

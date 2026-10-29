@@ -67,6 +67,8 @@ public class SecurityConfig {
                         // Cho phép gọi tự do không cần Token
                         .requestMatchers("/api/v1/auth/**").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/v1/products/**", "/api/v1/categories/**", "/api/v1/traceability/**").permitAll()
+                        // Webhook ngân hàng gọi từ server bên thứ ba (không có JWT); được bảo vệ bằng X-Webhook-Secret trong service
+                        .requestMatchers(HttpMethod.POST, "/api/v1/payments/bank-transfer/webhook").permitAll()
                         // Phân quyền theo role
                         .requestMatchers("/api/v1/admin/**").hasRole("ADMIN")
                         .requestMatchers(HttpMethod.POST, "/api/v1/categories/**").hasRole("ADMIN")
@@ -90,7 +92,8 @@ public class SecurityConfig {
         }
         configuration.setAllowedOrigins(origins);
         configuration.setAllowedMethods(List.of("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"));
-        configuration.setAllowedHeaders(List.of("Authorization", "Content-Type"));
+        configuration.setAllowedHeaders(List.of("Authorization", "Content-Type", "Idempotency-Key"));
+        configuration.setExposedHeaders(List.of("Idempotent-Replayed"));
 
         UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();
         source.registerCorsConfiguration("/**", configuration);
