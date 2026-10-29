@@ -1,91 +1,42 @@
-import { useEffect, useRef, useState, type FC } from 'react';
+import { useEffect, useRef, useSyncExternalStore, type FC } from 'react';
 import { Bot, Send, X } from 'lucide-react';
-import {
-  aiService,
-  type ChatProductCard,
-  type ChatTurn,
-} from '../../services/aiService';
 import { UNIT_LABELS, formatVnd } from '../../services/shoppingService';
+import { ChatText } from './ChatText';
+import { chatStore } from './chatStore';
 import './AiChatWidget.css';
-
-interface ChatMessage {
-  sender: 'ai' | 'user';
-  text: string;
-  products?: ChatProductCard[];
-}
 
 interface AiChatWidgetProps {
   // Bấm vào thẻ sản phẩm do trợ lý gợi ý
   onSelectProduct?: (productId: number) => void;
 }
 
-const GREETING: ChatMessage = {
-  sender: 'ai',
-  text: 'Chào bạn! Bạn muốn mua nông sản tươi nào hôm nay để mình gợi ý nhé? 🌱',
-};
+const QUICK_PROMPTS = [
+  'Hôm nay có rau gì tươi ngon nhất?',
+  'Gợi ý giỏ rau gia đình 4 người',
+  'Đơn hàng gần nhất của tôi đang ở đâu?',
+];
 
-// Trợ lý nông sản AI cố định ở góc dưới bên phải trang; có thể thu gọn thành nút tròn
+// Trợ lý nông sản AI cố định ở góc dưới bên phải trang; có thể thu gọn thành nút tròn.
+// Trạng thái hội thoại nằm trong chatStore nên không mất khi đổi trang/tab.
 export const AiChatWidget: FC<AiChatWidgetProps> = ({ onSelectProduct }) => {
-  const [showAiChat, setShowAiChat] = useState(true);
-  const [chatInput, setChatInput] = useState('');
-  const [sending, setSending] = useState(false);
-  const [messages, setMessages] = useState<ChatMessage[]>([GREETING]);
+  const { messages, open, sending, draft } = useSyncExternalStore(
+    chatStore.subscribe,
+    chatStore.getState,
+  );
   const endRef = useRef<HTMLDivElement>(null);
-
-  const quickPrompts = [
-    'Hôm nay có rau gì tươi ngon nhất?',
-    'Gợi ý giỏ rau gia đình 4 người',
-    'Đơn hàng gần nhất của tôi đang ở đâu?',
-  ];
 
   useEffect(() => {
     endRef.current?.scrollIntoView({ block: 'end' });
-  }, [messages, sending]);
+  }, [messages, sending, open]);
 
-  const handleSendMessage = async (textToSend?: string) => {
-    const text = (textToSend ?? chatInput).trim();
-    if (!text || sending) return;
-
-    // Lịch sử gửi lên không gồm câu chào ban đầu của widget
-    const history: ChatTurn[] = messages
-      .slice(1)
-      .map((m) => ({
-        role: m.sender === 'user' ? 'user' : 'assistant',
-        content: m.text,
-      }));
-
-    setMessages((prev) => [...prev, { sender: 'user', text }]);
-    setChatInput('');
-    setSending(true);
-    try {
-      const res = await aiService.chat(text, history);
-      setMessages((prev) => [
-        ...prev,
-        { sender: 'ai', text: res.reply, products: res.products },
-      ]);
-    } catch (err) {
-      setMessages((prev) => [
-        ...prev,
-        {
-          sender: 'ai',
-          text:
-            err instanceof Error
-              ? err.message
-              : 'Trợ lý đang gặp sự cố, bạn thử lại sau nhé!',
-        },
-      ]);
-    } finally {
-      setSending(false);
-    }
-  };
-
-  if (!showAiChat) {
+  if (!open) {
     return (
       <button
         type="button"
         className="ai-chat-launcher"
-        onClick={() => setShowAiChat(true)}
+        onClick={() => chatStore.setOpen(true)}
         aria-label="Mở trợ lý nông sản AI"
+        title="Hỏi trợ lý nông sản AI"
       >
         <Bot size={26} />
       </button>
@@ -109,8 +60,9 @@ export const AiChatWidget: FC<AiChatWidgetProps> = ({ onSelectProduct }) => {
         <button
           type="button"
           className="ai-chat-widget__close"
-          onClick={() => setShowAiChat(false)}
-          aria-label="Đóng trợ lý"
+          onClick={() => chatStore.setOpen(false)}
+          aria-label="Thu nhỏ trợ lý thành biểu tượng"
+          title="Thu nhỏ (lịch sử chat vẫn được giữ)"
         >
           <X size={15} />
         </button>
@@ -120,7 +72,7 @@ export const AiChatWidget: FC<AiChatWidgetProps> = ({ onSelectProduct }) => {
         {messages.map((m, idx) => (
           <div key={idx} className="ai-chat-msg">
             <div className={`ai-chat-bubble ai-chat-bubble--${m.sender}`}>
-              <span>{m.text}</span>
+              {m.sender === 'ai' ? <ChatText text={m.text} /> : <span>{m.text}</span>}
             </div>
             {m.products && m.products.length > 0 && (
               <div className="ai-chat-products">
@@ -154,12 +106,12 @@ export const AiChatWidget: FC<AiChatWidgetProps> = ({ onSelectProduct }) => {
       {/* Quick Prompt Pills */}
       {messages.length === 1 && (
         <div className="ai-chat-widget__prompts">
-          {quickPrompts.map((q) => (
+          {QUICK_PROMPTS.map((q) => (
             <button
               key={q}
               type="button"
               className="ai-chat-prompt-btn"
-              onClick={() => handleSendMessage(q)}
+              onClick={() => chatStore.send(q)}
             >
               {q}
             </button>
@@ -172,15 +124,15 @@ export const AiChatWidget: FC<AiChatWidgetProps> = ({ onSelectProduct }) => {
         <input
           type="text"
           placeholder="Hỏi trợ lý nông sản..."
-          value={chatInput}
+          value={draft}
           maxLength={1000}
           disabled={sending}
-          onChange={(e) => setChatInput(e.target.value)}
-          onKeyDown={(e) => e.key === 'Enter' && handleSendMessage()}
+          onChange={(e) => chatStore.setDraft(e.target.value)}
+          onKeyDown={(e) => e.key === 'Enter' && chatStore.send(draft)}
         />
         <button
           type="button"
-          onClick={() => handleSendMessage()}
+          onClick={() => chatStore.send(draft)}
           disabled={sending}
           aria-label="Gửi"
         >
