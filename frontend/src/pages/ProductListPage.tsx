@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState, type FC, type FormEvent, type MouseEvent 
 import { LayoutGrid, List, X, Check, Search } from 'lucide-react';
 import { HomeHeader } from '../components/home/HomeHeader';
 import { HomeFooter } from '../components/home/HomeFooter';
-import { AiChatWidget } from '../components/home/AiChatWidget';
+import { AiChatWidget } from '../components/ai/AiChatWidget';
 import { ProductHero } from '../components/product/ProductHero';
 import { ProductSidebarFilter } from '../components/product/ProductSidebarFilter';
 import { ProductCard } from '../components/product/ProductCard';
@@ -692,7 +692,7 @@ export const ProductListPage: FC<ProductListPageProps> = ({
 
       {/* Footer & AI Chat Widget */}
       <HomeFooter />
-      <AiChatWidget />
+      <AiChatWidget onSelectProduct={onNavigateProductDetail} />
     </div>
   );
 };

@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState, type FC, type MouseEvent } from '
 import { Check } from 'lucide-react';
 import { HomeHeader } from '../components/home/HomeHeader';
 import { HomeFooter } from '../components/home/HomeFooter';
-import { AiChatWidget } from '../components/home/AiChatWidget';
+import { AiChatWidget } from '../components/ai/AiChatWidget';
 import {
   ProductBreadcrumb,
   ProductImageGallery,
@@ -13,15 +13,14 @@ import {
   ProductLightboxModal,
 } from '../components/product-detail';
 import type { DetailedProduct, ProductSku } from '../types/productDetail';
-import {
-  getDetailedProduct,
-  getSimilarProducts,
-} from '../data/productDetailData';
+import { getDetailedProduct } from '../data/productDetailData';
 import {
   shoppingService,
   isLoggedIn,
   CERT_LABELS,
+  type ProductSummary,
 } from '../services/shoppingService';
+import { aiService } from '../services/aiService';
 import {
   getStoredCartCount,
   subscribeCartCount,
@@ -137,6 +136,8 @@ export const ProductDetailPage: FC<ProductDetailPageProps> = ({
     reviews: [],
   });
 
+  // Chưa có dữ liệu thật thì không hiển thị sản phẩm mẫu (id lạ bị rơi về sản phẩm mẫu đầu tiên => hiện nhầm trang)
+  const [loadState, setLoadState] = useState<'loading' | 'ready' | 'error'>('loading');
   const [baseProduct, setProduct] = useState<DetailedProduct>(() =>
     withoutMockMeta(getDetailedProduct(productId)),
   );
@@ -166,6 +167,7 @@ export const ProductDetailPage: FC<ProductDetailPageProps> = ({
       .getProductById(productId)
       .then((apiProduct) => {
         if (!isMounted) return;
+        setLoadState('ready');
         const mockDetail = getDetailedProduct(productId);
         const images =
           apiProduct.imageUrls && apiProduct.imageUrls.length > 0
@@ -204,7 +206,13 @@ export const ProductDetailPage: FC<ProductDetailPageProps> = ({
       })
       .catch(() => {
         if (!isMounted) return;
-        setProduct(withoutMockMeta(getDetailedProduct(productId)));
+        // Chỉ dùng dữ liệu mẫu khi thật sự có mẫu cho id này, còn lại báo lỗi thay vì hiện sản phẩm khác
+        if (getDetailedProduct(productId).id === productId) {
+          setProduct(withoutMockMeta(getDetailedProduct(productId)));
+          setLoadState('ready');
+        } else {
+          setLoadState('error');
+        }
       });
 
     return () => {
@@ -334,9 +342,23 @@ export const ProductDetailPage: FC<ProductDetailPageProps> = ({
   const [lightboxImage, setLightboxImage] = useState<string | null>(null);
 
   // 8. Similar Products
-  const similarProducts = useMemo(() => {
-    return getSimilarProducts(product.categoryId, product.id);
-  }, [product.categoryId, product.id]);
+  // Gợi ý content-based từ backend (cùng danh mục / vùng miền / mùa vụ)
+  const [similar, setSimilar] = useState<{
+    productId: number;
+    list: ProductSummary[];
+  }>({ productId: 0, list: [] });
+  useEffect(() => {
+    let isMounted = true;
+    aiService
+      .relatedProducts(productId, 4)
+      .then((list) => isMounted && setSimilar({ productId, list }))
+      .catch(() => isMounted && setSimilar({ productId, list: [] }));
+    return () => {
+      isMounted = false;
+    };
+  }, [productId]);
+  // Đổi sản phẩm thì danh sách cũ tự bị bỏ qua
+  const similarProducts = similar.productId === productId ? similar.list : [];
 
   // 9. Add To Cart & Buy Now Handlers
   const [isAddingCart, setIsAddingCart] = useState<boolean>(false);
@@ -403,6 +425,40 @@ export const ProductDetailPage: FC<ProductDetailPageProps> = ({
     navigator.clipboard.writeText(window.location.href);
     showToast('Đã sao chép liên kết sản phẩm vào bộ nhớ tạm!');
   };
+
+  if (loadState !== 'ready') {
+    return (
+      <div className="pdetail-page">
+        <HomeHeader
+          onNavigateAuth={onNavigateAuth}
+          onNavigateHome={onNavigateHome}
+          onNavigateProfile={onNavigateProfile}
+          currentUser={currentUser}
+          onLogout={handleLogout}
+          cartCount={cartCount}
+          onNavigateCart={onNavigateCart}
+          onNavigateProducts={onNavigateProducts}
+          activeNavId=""
+        />
+        <main className="pdetail-container pdetail-status" role="status" aria-live="polite">
+          {loadState === 'loading' ? (
+            <>
+              <div className="pdetail-status__spinner" aria-hidden="true" />
+              <p>Đang tải sản phẩm...</p>
+            </>
+          ) : (
+            <>
+              <p>Không tải được sản phẩm này. Sản phẩm có thể đã ngừng bán.</p>
+              <button type="button" className="pdetail-status__btn" onClick={() => onNavigateProducts?.()}>
+                Xem các sản phẩm khác
+              </button>
+            </>
+          )}
+        </main>
+        <AiChatWidget onSelectProduct={onNavigateProductDetail} />
+      </div>
+    );
+  }
 
   return (
     <div className="pdetail-page">
@@ -541,7 +597,7 @@ export const ProductDetailPage: FC<ProductDetailPageProps> = ({
       )}
 
       {/* Global AI Chat Assistant */}
-      <AiChatWidget />
+      <AiChatWidget onSelectProduct={onNavigateProductDetail} />
 
       {/* Global Footer */}
       <HomeFooter />

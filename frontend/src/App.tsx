@@ -310,6 +310,7 @@ function App() {
   if (routeInfo.page === 'product-detail') {
     return (
       <ProductDetailPage
+        key={routeInfo.productId}
         productId={routeInfo.productId || 101}
         onNavigateHome={handleNavigateHome}
         onNavigateCart={() => go('cart', '/cart')}

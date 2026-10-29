@@ -141,4 +141,26 @@ Chỉ dùng cho demo, đổi mật khẩu khi triển khai thật.
 
 File [db/seed/seed-details.sql](db/seed/seed-details.sql) (chạy sau `seed.sql`, cùng lệnh nạp) bổ sung chi tiết hồ sơ, thêm `customer2..5@agrimarket.vn` (mật khẩu `Customer@123`), 12 sản phẩm nữa, nhật ký canh tác, mã QR truy xuất và lịch sử điểm thưởng.
 
+File [db/seed/seed-reviews.sql](db/seed/seed-reviews.sql) (Sprint 5, chạy sau `seed-details.sql` và sau khi backend đã tạo bảng `reviews`) thêm 4 đơn `DELIVERED` demo và vài đánh giá mẫu; `customer@agrimarket.vn` đã nhận hàng sản phẩm id 4, 5, 8 nhưng chưa đánh giá để thử viết đánh giá. File [db/seed/seed-product-images.sql](db/seed/seed-product-images.sql) đổi ảnh sản phẩm sang các file trong `frontend/public/products/` (nguồn ảnh ở `CREDITS.md`).
+
+### Truy xuất nguồn gốc & QR (Sprint 5)
+
+- Công khai: `GET /api/v1/traceability/{mã}` (mã QR `TRACE-...` hoặc mã lô), `GET /api/v1/traceability/products/{productId}`, `GET /api/v1/traceability/{mã}/qr.png?size=320`.
+- Đánh giá: `GET /api/v1/products/{id}/reviews`, `GET /api/v1/reviews/eligibility?productId=`, `POST /api/v1/reviews/products/{id}` (chỉ khách có đơn `DELIVERED`, mỗi sản phẩm một lần).
+- Admin (JWT ADMIN): `/api/v1/admin/batches`, `/admin/batches/{id}/farming-logs`, `/admin/farming-logs/{id}`, `/admin/vendors/{id}/certifications`, `/admin/certifications/{id}`, `PUT /admin/products/{id}/certifications`.
+- Mã QR trỏ tới `${FRONTEND_URL}/trace/<mã>`. Mặc định `http://localhost:5173`; muốn quét bằng điện thoại thì đặt `FRONTEND_URL` thành IP trong mạng LAN hoặc link đã deploy.
+
 > Nếu máy đã cài PostgreSQL riêng, cổng 5432 sẽ bị chiếm và backend nối nhầm vào DB đó. Đặt `DB_PORT=5433` trong `.env` để container dùng cổng 5433.
+
+### AI chatbot & gợi ý sản phẩm (Sprint 7)
+
+Phần AI nằm trong thư mục [ai/](ai/) (service Node.js riêng, port 8090), hướng dẫn chi tiết ở [ai/README.md](ai/README.md). Tóm tắt:
+
+```bash
+cd ai && npm install && npm start     # cần backend đang chạy; điền OPENAI_API_KEY trong .env
+```
+
+- Chatbot dùng LLM với tool-calling, chỉ gọi API backend bằng JWT của khách, không truy cập DB trực tiếp.
+- Gợi ý sản phẩm content-based theo danh mục, vùng miền, mùa vụ: `GET /products/{id}/recommendations`, `GET /recommendations` (qua AI service).
+- Bộ lọc `region` của `GET /api/v1/products` tự hiểu địa danh (vd `Đà Lạt` → `Lâm Đồng`) nhờ `RegionResolver`.
+- Frontend: widget chat ở `frontend/src/components/ai/`, trỏ tới AI service bằng `VITE_AI_BASE_URL` (mặc định `http://localhost:8090`).
