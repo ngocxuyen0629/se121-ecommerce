@@ -10,6 +10,7 @@ import lombok.*;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
+import java.util.List;
 
 public final class PaymentDtos {
 
@@ -46,6 +47,8 @@ public final class PaymentDtos {
         // Chuỗi VietQR và ảnh PNG dạng data URI của chính chuỗi đó
         private String qrPayload;
         private String qrImage;
+        // Các khoản hoàn tiền của đơn (chỉ có ở chi tiết đơn)
+        private List<RefundDtos.RefundSummary> refunds;
     }
 
     // Dữ liệu ngân hàng/cổng thanh toán gọi về khi có tiền vào tài khoản
@@ -66,6 +69,11 @@ public final class PaymentDtos {
         // Tài khoản nhận (nếu cổng thanh toán gửi kèm) để loại giao dịch vào nhầm tài khoản khác
         @Size(max = 30)
         private String accountNumber;
+        // Người chuyển (nếu cổng thanh toán gửi kèm): lưu vào yêu cầu hoàn tiền để admin biết chuyển trả vào đâu
+        @Size(max = 255)
+        private String senderName;
+        @Size(max = 50)
+        private String senderAccount;
     }
 
     @Getter
@@ -78,6 +86,8 @@ public final class PaymentDtos {
         private String result;
         private String message;
         private String orderCode;
+        // Có khi khoản tiền này tạo ra yêu cầu hoàn tiền (chuyển trùng/thừa/thiếu, đơn đã hủy)
+        private Long refundId;
     }
 
     @Getter

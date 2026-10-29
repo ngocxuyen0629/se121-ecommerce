@@ -9,7 +9,9 @@ import com.example.backend.entity.Payment;
 import com.example.backend.enums.OrderStatus;
 import com.example.backend.enums.PaymentMethod;
 import com.example.backend.enums.PaymentStatus;
+import com.example.backend.enums.RefundReason;
 import com.example.backend.repository.PaymentRepository;
+import com.example.backend.repository.RefundRepository;
 import com.example.backend.util.VietQrPayload;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -23,6 +25,7 @@ import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -35,6 +38,10 @@ class PaymentServiceTest {
 
     @Mock
     private PaymentRepository paymentRepository;
+    @Mock
+    private RefundService refundService;
+    @Mock
+    private RefundRepository refundRepository;
 
     private PaymentService service;
     private Order order;
@@ -43,7 +50,7 @@ class PaymentServiceTest {
     @BeforeEach
     void setUp() {
         BankProperties bank = new BankProperties("970436", "0123456789", "CUA HANG NONG SAN", "Vietcombank", SECRET);
-        service = new PaymentService(paymentRepository, bank);
+        service = new PaymentService(paymentRepository, bank, refundService, refundRepository);
         order = Order.builder().id(1L).orderCode("ORD26102900123").status(OrderStatus.PENDING)
                 .paymentMethod(PaymentMethod.BANK_TRANSFER).totalAmount(new BigDecimal("245000.00")).build();
         payment = Payment.builder().id(1L).order(order).paymentMethod(PaymentMethod.BANK_TRANSFER)
@@ -51,7 +58,7 @@ class PaymentServiceTest {
     }
 
     private static WebhookRequest hook(String txn, String amount, String content) {
-        return new WebhookRequest(txn, new BigDecimal(amount), content, null);
+        return new WebhookRequest(txn, new BigDecimal(amount), content, null, null, null);
     }
 
     private WebhookResult call(WebhookRequest r) {
@@ -86,7 +93,7 @@ class PaymentServiceTest {
 
     @Test
     void webhookIsDisabledWhenNoSecretConfigured() {
-        PaymentService noSecret = new PaymentService(paymentRepository, new BankProperties("970436", "0123", "A", "B", ""));
+        PaymentService noSecret = new PaymentService(paymentRepository, new BankProperties("970436", "0123", "A", "B", ""), refundService, refundRepository);
         assertThrows(AccessDeniedException.class, () -> noSecret.handleWebhook("", hook("T1", "245000", MEMO)));
     }
 
@@ -104,9 +111,17 @@ class PaymentServiceTest {
     }
 
     @Test
-    void overpaymentIsAccepted() {
+    void overpaymentIsAcceptedAndExcessIsQueuedForRefund() {
         paymentExists();
         assertEquals("PAID", call(hook("T2", "300000", MEMO)).getResult());
+        verify(refundService).record(eq(payment), eq(RefundReason.OVERPAYMENT), eq(new BigDecimal("55000.00")), eq("T2"), any(), any());
+    }
+
+    @Test
+    void exactPaymentCreatesNoRefund() {
+        paymentExists();
+        call(hook("T2", "245000", MEMO));
+        verify(refundService, never()).record(any(), any(), any(), any(), any(), any());
     }
 
     @Test
@@ -131,6 +146,7 @@ class PaymentServiceTest {
 
         assertEquals("ALREADY_PAID", extra.getResult());
         assertEquals("BANK-TXN-1", payment.getTransactionCode(), "giao dịch đầu không bị ghi đè");
+        verify(refundService).record(eq(payment), eq(RefundReason.DUPLICATE_PAYMENT), eq(new BigDecimal("245000")), eq("BANK-TXN-2"), any(), any());
     }
 
     @Test
@@ -141,6 +157,7 @@ class PaymentServiceTest {
         assertEquals(PaymentStatus.PENDING, payment.getStatus());
         assertNull(payment.getTransactionCode());
         assertEquals(OrderStatus.PENDING, order.getStatus());
+        verify(refundService).record(eq(payment), eq(RefundReason.UNDERPAYMENT), eq(new BigDecimal("100000")), eq("T3"), any(), any());
     }
 
     @Test
@@ -150,6 +167,15 @@ class PaymentServiceTest {
         WebhookResult r = call(hook("T4", "245000", MEMO));
         assertEquals("ORDER_CANCELLED", r.getResult());
         assertEquals(PaymentStatus.PENDING, payment.getStatus());
+        verify(refundService).record(eq(payment), eq(RefundReason.LATE_PAYMENT), eq(new BigDecimal("245000")), eq("T4"), any(), any());
+    }
+
+    @Test
+    void transactionThatAlreadyBecameARefundIsDuplicate() {
+        paymentExists();
+        when(refundRepository.existsBySourceTransactionCode("RT")).thenReturn(true);
+        assertEquals("DUPLICATE", call(hook("RT", "245000", MEMO)).getResult());
+        verify(refundService, never()).record(any(), any(), any(), any(), any(), any());
     }
 
     @Test
@@ -165,7 +191,7 @@ class PaymentServiceTest {
         when(paymentRepository.findByTransferContentForUpdate(MEMO)).thenReturn(Optional.empty());
         assertEquals("UNKNOWN_ORDER", call(hook("T5", "1000", MEMO)).getResult());
         assertEquals("IGNORED", call(hook("T6", "1000", "chuyen tien")).getResult());
-        WebhookResult wrong = call(new WebhookRequest("T7", new BigDecimal("1000"), MEMO, "999999"));
+        WebhookResult wrong = call(new WebhookRequest("T7", new BigDecimal("1000"), MEMO, "999999", null, null));
         assertEquals("WRONG_ACCOUNT", wrong.getResult());
     }
 
@@ -219,7 +245,7 @@ class PaymentServiceTest {
 
     @Test
     void bankTransferUnavailableWithoutAccountConfig() {
-        PaymentService unconfigured = new PaymentService(paymentRepository, new BankProperties("", "", "", "", SECRET));
+        PaymentService unconfigured = new PaymentService(paymentRepository, new BankProperties("", "", "", "", SECRET), refundService, refundRepository);
         assertFalse(unconfigured.isBankTransferAvailable());
         assertThrows(IllegalArgumentException.class, () -> unconfigured.prepareBankTransfer(order, payment));
     }

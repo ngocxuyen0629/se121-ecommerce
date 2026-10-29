@@ -11,7 +11,11 @@ import com.example.backend.enums.OrderStatus;
 import com.example.backend.enums.PaymentMethod;
 import com.example.backend.enums.PaymentStatus;
 import com.example.backend.exception.ResourceNotFoundException;
+import com.example.backend.dto.payment.RefundDtos.RefundSummary;
+import com.example.backend.entity.Refund;
+import com.example.backend.enums.RefundReason;
 import com.example.backend.repository.PaymentRepository;
+import com.example.backend.repository.RefundRepository;
 import com.example.backend.util.QrCodeUtil;
 import com.example.backend.util.VietQrPayload;
 import lombok.RequiredArgsConstructor;
@@ -23,6 +27,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
+import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
 import java.util.Locale;
@@ -41,6 +46,8 @@ public class PaymentService {
 
     private final PaymentRepository paymentRepository;
     private final BankProperties bank;
+    private final RefundService refundService;
+    private final RefundRepository refundRepository;
 
     public boolean isBankTransferAvailable() {
         return bank.isConfigured();
@@ -76,6 +83,12 @@ public class PaymentService {
                 b.qrPayload(payload).qrImage(QrCodeUtil.toDataUri(payload, 320));
             }
         }
+        if (includeQr && payment.getId() != null) {
+            b.refunds(refundRepository.findByPaymentIdOrderByCreatedAtAsc(payment.getId()).stream()
+                    .map(r -> RefundSummary.builder().amount(r.getAmount()).reason(r.getReason()).status(r.getStatus())
+                            .createdAt(r.getCreatedAt()).completedAt(r.getCompletedAt()).build())
+                    .toList());
+        }
         return b.build();
     }
 
@@ -105,27 +118,43 @@ public class PaymentService {
         Order order = payment.getOrder();
         String txn = req.getTransactionId().trim();
 
-        if (txn.equals(payment.getTransactionCode())) {
+        // Giao dịch đã xử lý trước đó (đã ghi nhận thanh toán hoặc đã tạo yêu cầu hoàn tiền): trả nguyên trạng, không làm gì thêm
+        if (txn.equals(payment.getTransactionCode()) || refundRepository.existsBySourceTransactionCode(txn)) {
             return result("DUPLICATE", "Giao dịch đã được ghi nhận trước đó", order.getOrderCode());
         }
-        if (payment.getStatus() == PaymentStatus.SUCCESS) {
-            // Đơn đã thanh toán bằng giao dịch khác: không ghi đè, cần hoàn tiền thủ công
+        if (payment.getStatus() == PaymentStatus.SUCCESS || payment.getStatus() == PaymentStatus.REFUNDED) {
+            // Đơn đã thanh toán bằng giao dịch khác: không ghi đè, khoản chuyển thêm được ghi nhận để hoàn lại
             log.warn("Đơn {} đã thanh toán nhưng nhận thêm giao dịch {} ({} VND)", order.getOrderCode(), txn, req.getAmount());
-            return result("ALREADY_PAID", "Đơn hàng đã được thanh toán bằng giao dịch khác", order.getOrderCode());
+            return withRefund(result("ALREADY_PAID", "Đơn hàng đã được thanh toán bằng giao dịch khác, đã tạo yêu cầu hoàn tiền", order.getOrderCode()),
+                    refundService.record(payment, RefundReason.DUPLICATE_PAYMENT, req.getAmount(), txn, req.getSenderName(), req.getSenderAccount()));
         }
         if (order.getStatus() == OrderStatus.CANCELLED) {
-            log.warn("Nhận tiền cho đơn đã hủy {}: giao dịch {} ({} VND), cần hoàn tiền", order.getOrderCode(), txn, req.getAmount());
-            return result("ORDER_CANCELLED", "Đơn hàng đã hủy, cần hoàn tiền", order.getOrderCode());
+            log.warn("Nhận tiền cho đơn đã hủy {}: giao dịch {} ({} VND)", order.getOrderCode(), txn, req.getAmount());
+            return withRefund(result("ORDER_CANCELLED", "Đơn hàng đã hủy, đã tạo yêu cầu hoàn tiền", order.getOrderCode()),
+                    refundService.record(payment, RefundReason.LATE_PAYMENT, req.getAmount(), txn, req.getSenderName(), req.getSenderAccount()));
         }
         if (req.getAmount().compareTo(payment.getAmount()) < 0) {
             log.warn("Đơn {} chuyển thiếu: nhận {} / cần {}", order.getOrderCode(), req.getAmount(), payment.getAmount());
-            return result("AMOUNT_MISMATCH", "Số tiền chuyển chưa đủ", order.getOrderCode());
+            return withRefund(result("AMOUNT_MISMATCH", "Số tiền chuyển chưa đủ, đã tạo yêu cầu hoàn tiền", order.getOrderCode()),
+                    refundService.record(payment, RefundReason.UNDERPAYMENT, req.getAmount(), txn, req.getSenderName(), req.getSenderAccount()));
         }
         if (paymentRepository.existsByTransactionCode(txn)) {
             return result("DUPLICATE", "Mã giao dịch đã được dùng cho đơn khác", order.getOrderCode());
         }
         markPaid(payment, txn);
-        return result("PAID", "Đã ghi nhận thanh toán", order.getOrderCode());
+        WebhookResult paid = result("PAID", "Đã ghi nhận thanh toán", order.getOrderCode());
+        // Chuyển dư so với số tiền đơn: phần dư được ghi nhận để hoàn lại
+        BigDecimal excess = req.getAmount().subtract(payment.getAmount());
+        if (excess.signum() > 0) {
+            paid.setMessage("Đã ghi nhận thanh toán, phần chuyển dư đã tạo yêu cầu hoàn tiền");
+            return withRefund(paid, refundService.record(payment, RefundReason.OVERPAYMENT, excess, txn, req.getSenderName(), req.getSenderAccount()));
+        }
+        return paid;
+    }
+
+    private static WebhookResult withRefund(WebhookResult r, Refund refund) {
+        r.setRefundId(refund != null ? refund.getId() : null);
+        return r;
     }
 
     // Admin xác nhận đã nhận tiền thủ công (khi chưa nối webhook). Idempotent: đã thanh toán thì trả nguyên trạng.

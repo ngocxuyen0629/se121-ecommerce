@@ -36,6 +36,7 @@ public class OrderService {
     private final VoucherService voucherService;
     private final PaymentRepository paymentRepository;
     private final PaymentService paymentService;
+    private final RefundService refundService;
 
     @Transactional
     public PreviewResponse preview(Long customerId, String voucherCode) {
@@ -242,6 +243,10 @@ public class OrderService {
             throw new IllegalArgumentException("Đơn chuyển khoản chưa được thanh toán nên chưa thể xử lý tiếp");
         }
         order.setStatus(newStatus);
+        // Hủy đơn đã thanh toán: ghi nhận ngay yêu cầu hoàn tiền (idempotent) để admin chuyển trả khách
+        if (newStatus == OrderStatus.CANCELLED) {
+            refundService.requestForCancelledOrder(order.getPayment());
+        }
         if (newStatus == OrderStatus.DELIVERED && order.getPayment() != null) {
             order.getPayment().setStatus(PaymentStatus.SUCCESS);
             if (order.getPayment().getPaidAt() == null) {
