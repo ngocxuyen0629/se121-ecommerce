@@ -2,6 +2,7 @@ import { useState, useEffect, type FC } from 'react';
 import { HomeHeader } from '../components/home/HomeHeader';
 import { HeroSection } from '../components/home/HeroSection';
 import { AiChatWidget } from '../components/ai/AiChatWidget';
+import { RecommendedProducts } from '../components/ai/RecommendedProducts';
 import { CategoryList } from '../components/home/CategoryList';
 import { SeasonalProducts } from '../components/home/SeasonalProducts';
 import { TraceabilitySection } from '../components/home/TraceabilitySection';
@@ -195,6 +196,10 @@ export const HomePage: FC<HomePageProps> = ({
         <HeroSection />
         <CategoryList onExplore={onExploreCategory} />
         <SeasonalProducts
+          onAddToCart={handleAddToCart}
+          onSelectProduct={onNavigateProductDetail}
+        />
+        <RecommendedProducts
           onAddToCart={handleAddToCart}
           onSelectProduct={onNavigateProductDetail}
         />

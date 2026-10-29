@@ -151,3 +151,16 @@ File [db/seed/seed-reviews.sql](db/seed/seed-reviews.sql) (Sprint 5, chạy sau 
 - Mã QR trỏ tới `${FRONTEND_URL}/trace/<mã>`. Mặc định `http://localhost:5173`; muốn quét bằng điện thoại thì đặt `FRONTEND_URL` thành IP trong mạng LAN hoặc link đã deploy.
 
 > Nếu máy đã cài PostgreSQL riêng, cổng 5432 sẽ bị chiếm và backend nối nhầm vào DB đó. Đặt `DB_PORT=5433` trong `.env` để container dùng cổng 5433.
+
+### AI chatbot & gợi ý sản phẩm (Sprint 7)
+
+Phần AI nằm trong thư mục [ai/](ai/) (service Node.js riêng, port 8090), hướng dẫn chi tiết ở [ai/README.md](ai/README.md). Tóm tắt:
+
+```bash
+cd ai && npm install && npm start     # cần backend đang chạy; điền OPENAI_API_KEY trong .env
+```
+
+- Chatbot dùng LLM với tool-calling, chỉ gọi API backend bằng JWT của khách, không truy cập DB trực tiếp.
+- Gợi ý sản phẩm content-based theo danh mục, vùng miền, mùa vụ: `GET /products/{id}/recommendations`, `GET /recommendations` (qua AI service).
+- Bộ lọc `region` của `GET /api/v1/products` tự hiểu địa danh (vd `Đà Lạt` → `Lâm Đồng`) nhờ `RegionResolver`.
+- Frontend: widget chat ở `frontend/src/components/ai/`, trỏ tới AI service bằng `VITE_AI_BASE_URL` (mặc định `http://localhost:8090`).
