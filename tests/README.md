@@ -7,9 +7,11 @@ Bộ test tích hợp chạy trên **DB Postgres cục bộ tách biệt** (Dock
 | `e2e/customer.test.js` | Luồng khách: đăng ký → đăng nhập → profile/địa chỉ → tìm kiếm/lọc → chi tiết → QR → giỏ hàng → voucher → checkout → đơn → admin giao hàng → đánh giá | `npm run test:e2e` |
 | `e2e/admin.test.js` | Luồng admin: danh mục, sản phẩm, voucher (hết hạn/hết lượt), vòng đời đơn, lô/nhật ký/chứng nhận truy xuất. Dashboard, tồn kho, quản lý user là `todo` (chưa có API) | `npm run test:e2e` |
 | `e2e/ai.test.js` | AI service thật + backend thật + LLM giả: chatbot, tra đơn theo JWT, recommendation, LLM sập, AI sập mà core flow vẫn chạy | `npm run test:e2e` |
+| `e2e/payment.test.js` | Chuyển khoản: QR mỗi đơn (CRC/số tiền/nội dung), webhook (khóa bí mật, thiếu/lệch tiền, đơn hủy), idempotency (webhook trùng và đồng thời, `Idempotency-Key`), xác nhận thủ công. Backend test cần `BANK_*` và `PAYMENT_WEBHOOK_SECRET=test-webhook-secret` | `npm run test:e2e` |
 | `security/security.test.js` | JWT (giả mạo, alg=none, hết hạn), phân quyền, leo thang đặc quyền, IDOR, validate đầu vào, SQLi/XSS, BCrypt, rò rỉ thông tin, CORS, chống dò mật khẩu, race condition | `npm run test:security` |
 | `perf/load.js` | 50 và 100 người dùng đồng thời: độ trễ trung bình/p95/p99, req/s, tỉ lệ lỗi | `npm run test:perf` |
 | `perf/latency-proxy.js` | Proxy TCP thêm độ trễ giữa backend và DB để mô phỏng DB ở xa | xem bên dưới |
+| `ui/payment-ui.mjs` | Trang đặt hàng thành công hiện QR chuyển khoản và tự cập nhật "Đã nhận thanh toán" khi webhook báo tiền về | `node ui/payment-ui.mjs` |
 | `ui/smoke.mjs` | Edge/Chrome headless (DevTools Protocol): trang hiển thị dữ liệu thật, không lỗi console/API, thời gian hiển thị < 3s | `node ui/smoke.mjs` |
 
 ## Chạy
