@@ -1,5 +1,8 @@
 package com.example.backend.service;
 
+import com.example.backend.config.CacheConfig;
+import com.example.backend.config.EvictPublicCaches;
+import org.springframework.cache.annotation.Cacheable;
 import com.example.backend.dto.traceability.TraceabilityDtos.*;
 import com.example.backend.entity.*;
 import com.example.backend.enums.BatchStatus;
@@ -49,6 +52,7 @@ public class TraceabilityService {
     private String frontendUrl;
 
     @Transactional(readOnly = true)
+    @Cacheable(cacheNames = CacheConfig.TRACE, key = "'code:' + #code", sync = true)
     public TraceResponse trace(String code) {
         TraceabilityRecord record = recordRepository.findByQrCode(code).orElse(null);
         ProductBatch batch;
@@ -68,6 +72,7 @@ public class TraceabilityService {
     }
 
     @Transactional(readOnly = true)
+    @Cacheable(cacheNames = CacheConfig.TRACE, key = "'product:' + #productId", sync = true)
     public List<BatchSummary> batchesOfProduct(Long productId) {
         return batchRepository.findByProductId(productId).stream()
                 .sorted(Comparator.comparing(ProductBatch::getHarvestDate,
@@ -106,6 +111,7 @@ public class TraceabilityService {
     }
 
     @Transactional
+    @EvictPublicCaches
     public BatchSummary createBatch(BatchRequest req) {
         Product product = productRepository.findByIdAndDeletedFalse(req.getProductId()).orElseThrow(
                 () -> new ResourceNotFoundException("Không tìm thấy sản phẩm với id: " + req.getProductId()));
@@ -128,6 +134,7 @@ public class TraceabilityService {
     }
 
     @Transactional
+    @EvictPublicCaches
     public BatchSummary updateBatch(Long id, BatchRequest req) {
         ProductBatch batch = findBatch(id);
         String code = req.getBatchCode().trim().toUpperCase();
@@ -153,6 +160,7 @@ public class TraceabilityService {
     }
 
     @Transactional
+    @EvictPublicCaches
     public LogInfo addLog(Long batchId, FarmingLogRequest req) {
         ProductBatch batch = findBatch(batchId);
         return toLog(farmingLogRepository.save(FarmingLog.builder().batch(batch)
@@ -161,6 +169,7 @@ public class TraceabilityService {
     }
 
     @Transactional
+    @EvictPublicCaches
     public LogInfo updateLog(Long logId, FarmingLogRequest req) {
         FarmingLog log = farmingLogRepository.findById(logId)
                 .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy nhật ký canh tác với id: " + logId));
@@ -171,6 +180,7 @@ public class TraceabilityService {
     }
 
     @Transactional
+    @EvictPublicCaches
     public void deleteLog(Long logId) {
         if (!farmingLogRepository.existsById(logId)) {
             throw new ResourceNotFoundException("Không tìm thấy nhật ký canh tác với id: " + logId);
@@ -186,6 +196,7 @@ public class TraceabilityService {
     }
 
     @Transactional
+    @EvictPublicCaches
     public CertInfo addCertification(Long vendorId, CertificationRequest req) {
         Vendor vendor = vendorRepository.findById(vendorId)
                 .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy nhà vườn với id: " + vendorId));
@@ -197,6 +208,7 @@ public class TraceabilityService {
     }
 
     @Transactional
+    @EvictPublicCaches
     public CertInfo updateCertification(Long id, CertificationRequest req) {
         VendorCertification cert = vendorCertificationRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy chứng nhận với id: " + id));
@@ -212,6 +224,7 @@ public class TraceabilityService {
 
     // Gán danh sách chứng nhận (của nhà vườn sở hữu sản phẩm) cho sản phẩm
     @Transactional
+    @EvictPublicCaches
     public List<CertInfo> linkProductCertifications(Long productId, List<Long> certIds) {
         Product product = productRepository.findByIdAndDeletedFalse(productId)
                 .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy sản phẩm với id: " + productId));

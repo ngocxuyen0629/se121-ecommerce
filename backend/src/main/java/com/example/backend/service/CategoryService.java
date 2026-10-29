@@ -1,5 +1,8 @@
 package com.example.backend.service;
 
+import com.example.backend.config.CacheConfig;
+import com.example.backend.config.EvictPublicCaches;
+import org.springframework.cache.annotation.Cacheable;
 import com.example.backend.dto.category.CategoryRequest;
 import com.example.backend.dto.category.CategoryResponse;
 import com.example.backend.entity.Category;
@@ -23,6 +26,7 @@ public class CategoryService {
     private final CategoryMapper categoryMapper;
 
     @Transactional(readOnly = true)
+    @Cacheable(cacheNames = CacheConfig.CATEGORIES, key = "'all'", sync = true)
     public List<CategoryResponse> getAll() {
         java.util.Map<Long, Long> counts = new java.util.HashMap<>();
         for (Object[] row : productRepository.countVisibleByCategory()) {
@@ -40,6 +44,7 @@ public class CategoryService {
     }
 
     @Transactional
+    @EvictPublicCaches
     public CategoryResponse create(CategoryRequest request) {
         String name = request.getName().trim();
         if (categoryRepository.existsByNameIgnoreCase(name)) {
@@ -56,6 +61,7 @@ public class CategoryService {
     }
 
     @Transactional
+    @EvictPublicCaches
     public CategoryResponse update(Long id, CategoryRequest request) {
         Category category = findOrThrow(id);
         String name = request.getName().trim();
@@ -73,10 +79,15 @@ public class CategoryService {
     }
 
     @Transactional
+    @EvictPublicCaches
     public void delete(Long id) {
         Category category = findOrThrow(id);
         if (productRepository.existsByCategoryIdAndDeletedFalse(id)) {
             throw new IllegalStateException("Không thể xóa danh mục đang có sản phẩm");
+        }
+        // Sản phẩm xóa mềm vẫn tham chiếu danh mục (khóa ngoại), xóa cứng sẽ vi phạm ràng buộc
+        if (productRepository.existsByCategoryId(id)) {
+            throw new IllegalStateException("Không thể xóa danh mục vì còn sản phẩm đã xóa tham chiếu tới nó (dữ liệu lịch sử đơn hàng)");
         }
         categoryRepository.delete(category);
     }
