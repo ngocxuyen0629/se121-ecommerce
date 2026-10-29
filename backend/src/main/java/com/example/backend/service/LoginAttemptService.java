@@ -26,7 +26,7 @@ public class LoginAttemptService {
     private final ConcurrentHashMap<String, Deque<Instant>> failures = new ConcurrentHashMap<>();
 
     @Autowired
-    public LoginAttemptService(@Value("${security.login.max-failures:10}") int maxFailures,
+    public LoginAttemptService(@Value("${security.login.max-failures:5}") int maxFailures,
             @Value("${security.login.window-minutes:15}") long windowMinutes) {
         this(maxFailures, Duration.ofMinutes(windowMinutes), Clock.systemUTC());
     }
