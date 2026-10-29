@@ -1,20 +1,31 @@
 package com.example.backend.exception;
 
 import com.example.backend.dto.ApiResponse;
+import jakarta.validation.ConstraintViolationException;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.validation.FieldError;
+import org.springframework.web.HttpRequestMethodNotSupportedException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
+import org.springframework.web.bind.MissingServletRequestParameterException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
+import org.springframework.web.servlet.resource.NoResourceFoundException;
 
 import java.util.HashMap;
 import java.util.Map;
 
 @RestControllerAdvice
 public class GlobalExceptionHandler {
+
+    private static final Logger log = LoggerFactory.getLogger(GlobalExceptionHandler.class);
 
     // 1. Bắt lỗi không tìm thấy tài nguyên (404 Not Found)
     @ExceptionHandler(ResourceNotFoundException.class)
@@ -56,11 +67,49 @@ public class GlobalExceptionHandler {
         return ApiResponse.error(HttpStatus.BAD_REQUEST, ex.getMessage(), "BAD_REQUEST");
     }
 
-    // 6. Bắt tất cả các lỗi ngoại lệ chưa lường trước (500 Internal Server Error)
+    // 6. Chống dò mật khẩu / lạm dụng (429)
+    @ExceptionHandler(TooManyRequestsException.class)
+    public ResponseEntity<ApiResponse<Object>> handleTooManyRequests(TooManyRequestsException ex) {
+        return ApiResponse.error(HttpStatus.TOO_MANY_REQUESTS, ex.getMessage(), "TOO_MANY_REQUESTS");
+    }
+
+    // 7. Request sai định dạng: JSON hỏng, enum/kiểu dữ liệu sai, tham số thiếu hoặc sai kiểu (400). Không trả chi tiết nội bộ của parser.
+    @ExceptionHandler(HttpMessageNotReadableException.class)
+    public ResponseEntity<ApiResponse<Object>> handleUnreadable(HttpMessageNotReadableException ex) {
+        return ApiResponse.error(HttpStatus.BAD_REQUEST,
+                "Dữ liệu gửi lên không đúng định dạng hoặc có giá trị không hợp lệ", "BAD_REQUEST");
+    }
+
+    @ExceptionHandler({ MethodArgumentTypeMismatchException.class, MissingServletRequestParameterException.class,
+            ConstraintViolationException.class })
+    public ResponseEntity<ApiResponse<Object>> handleBadParameter(Exception ex) {
+        return ApiResponse.error(HttpStatus.BAD_REQUEST, "Tham số yêu cầu không hợp lệ", "BAD_REQUEST");
+    }
+
+    // 8. Vi phạm ràng buộc dữ liệu (quá dài, trùng, khóa ngoại...) là lỗi do dữ liệu đầu vào, không phải lỗi hệ thống
+    @ExceptionHandler(DataIntegrityViolationException.class)
+    public ResponseEntity<ApiResponse<Object>> handleDataIntegrity(DataIntegrityViolationException ex) {
+        log.warn("Vi phạm ràng buộc dữ liệu: {}", ex.getMostSpecificCause().getMessage());
+        return ApiResponse.error(HttpStatus.BAD_REQUEST,
+                "Dữ liệu không hợp lệ hoặc xung đột với dữ liệu hiện có", "DATA_INTEGRITY_VIOLATION");
+    }
+
+    // 9. Route/method không tồn tại
+    @ExceptionHandler(NoResourceFoundException.class)
+    public ResponseEntity<ApiResponse<Object>> handleNoResource(NoResourceFoundException ex) {
+        return ApiResponse.error(HttpStatus.NOT_FOUND, "Không tìm thấy đường dẫn yêu cầu", "NOT_FOUND");
+    }
+
+    @ExceptionHandler(HttpRequestMethodNotSupportedException.class)
+    public ResponseEntity<ApiResponse<Object>> handleMethodNotSupported(HttpRequestMethodNotSupportedException ex) {
+        return ApiResponse.error(HttpStatus.METHOD_NOT_ALLOWED, "Phương thức không được hỗ trợ", "METHOD_NOT_ALLOWED");
+    }
+
+    // 10. Mọi lỗi chưa lường trước (500): chỉ ghi log phía server, không trả chi tiết (stack trace, SQL, tên lớp...) cho client
     @ExceptionHandler(Exception.class)
     public ResponseEntity<ApiResponse<Object>> handleGeneralException(Exception ex) {
-        ex.printStackTrace(); // In ra console để debug
-        return ApiResponse.error(HttpStatus.INTERNAL_SERVER_ERROR, "Đã xảy ra lỗi hệ thống: " + ex.getMessage(),
-                "INTERNAL_SERVER_ERROR");
+        log.error("Lỗi hệ thống chưa xử lý", ex);
+        return ApiResponse.error(HttpStatus.INTERNAL_SERVER_ERROR,
+                "Đã xảy ra lỗi hệ thống. Vui lòng thử lại sau.", "INTERNAL_SERVER_ERROR");
     }
 }

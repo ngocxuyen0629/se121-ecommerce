@@ -175,6 +175,7 @@ public class OrderService {
     public OrderResponse updateOrderStatusForAdmin(Long orderId, OrderStatus newStatus) {
         Order order = orderRepository.findById(orderId)
                 .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy đơn hàng với mã ID: " + orderId));
+        validateTransition(order.getStatus(), newStatus);
         order.setStatus(newStatus);
         if (newStatus == OrderStatus.DELIVERED && order.getPayment() != null) {
             order.getPayment().setStatus(PaymentStatus.SUCCESS);
@@ -184,6 +185,21 @@ public class OrderService {
         }
         Order saved = orderRepository.save(order);
         return toResponse(saved);
+    }
+
+    // Vòng đời đơn: PENDING → CONFIRMED → PROCESSING → SHIPPING → DELIVERED; được hủy trước khi giao đi; DELIVERED/CANCELLED là trạng thái cuối
+    static final java.util.Map<OrderStatus, java.util.Set<OrderStatus>> ALLOWED_TRANSITIONS = java.util.Map.of(
+            OrderStatus.PENDING, java.util.Set.of(OrderStatus.CONFIRMED, OrderStatus.CANCELLED),
+            OrderStatus.CONFIRMED, java.util.Set.of(OrderStatus.PROCESSING, OrderStatus.CANCELLED),
+            OrderStatus.PROCESSING, java.util.Set.of(OrderStatus.SHIPPING, OrderStatus.CANCELLED),
+            OrderStatus.SHIPPING, java.util.Set.of(OrderStatus.DELIVERED),
+            OrderStatus.DELIVERED, java.util.Set.of(),
+            OrderStatus.CANCELLED, java.util.Set.of());
+
+    static void validateTransition(OrderStatus from, OrderStatus to) {
+        if (!ALLOWED_TRANSITIONS.getOrDefault(from, java.util.Set.of()).contains(to)) {
+            throw new IllegalArgumentException("Không thể chuyển đơn hàng từ trạng thái " + from + " sang " + to);
+        }
     }
 
     private OrderResponse toResponse(Order o) {

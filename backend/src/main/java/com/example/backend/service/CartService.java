@@ -21,6 +21,8 @@ import java.util.List;
 @RequiredArgsConstructor
 public class CartService {
 
+    static final BigDecimal MAX_QUANTITY = BigDecimal.valueOf(1000);
+
     private final CartRepository cartRepository;
     private final CustomerRepository customerRepository;
     private final ProductRepository productRepository;
@@ -45,7 +47,11 @@ public class CartService {
         if (item == null) {
             cart.getItems().add(CartItem.builder().cart(cart).product(product).quantity(request.getQuantity()).build());
         } else {
-            item.setQuantity(item.getQuantity().add(request.getQuantity()));
+            BigDecimal merged = item.getQuantity().add(request.getQuantity());
+            if (merged.compareTo(MAX_QUANTITY) > 0) {
+                throw new IllegalArgumentException("Số lượng tối đa mỗi sản phẩm là " + MAX_QUANTITY.toPlainString());
+            }
+            item.setQuantity(merged);
         }
         return toResponse(cartRepository.save(cart));
     }

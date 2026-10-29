@@ -30,6 +30,16 @@ export interface BackendAuthResponse {
 }
 
 export const authService = {
+  // Thu hồi refresh token ở backend (không chặn đăng xuất nếu mạng lỗi)
+  logout: async (refreshToken: string | null): Promise<void> => {
+    if (!refreshToken) return;
+    try {
+      await request<unknown>('/auth/logout', { method: 'POST', body: JSON.stringify({ refreshToken }) });
+    } catch {
+      // vẫn đăng xuất phía client
+    }
+  },
+
   login: async (payload: LoginPayload): Promise<BackendAuthResponse> => {
     return request<BackendAuthResponse>('/auth/login', {
       method: 'POST',

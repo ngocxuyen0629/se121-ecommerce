@@ -64,6 +64,9 @@ export const chatStore = {
 
   setDraft: (draft: string) => setState({ draft }),
 
+  // Đăng xuất: xóa hội thoại để người dùng sau trên cùng trình duyệt không thấy nội dung của người trước
+  reset: () => setState({ messages: [GREETING], draft: '', sending: false }),
+
   // Chạy ngoài vòng đời component nên câu trả lời vẫn được ghi lại kể cả khi khách đã chuyển sang trang khác
   async send(text: string) {
     const content = text.trim();
