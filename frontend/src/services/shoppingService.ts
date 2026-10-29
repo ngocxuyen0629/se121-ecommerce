@@ -29,6 +29,26 @@ export interface CheckoutPreview {
 
 export type PaymentMethod = 'COD' | 'MOCK_ONLINE' | 'VNPAY' | 'MOMO' | 'BANK_TRANSFER' | 'CARD';
 
+export interface BankInfo {
+  bankName: string;
+  bin: string;
+  accountNumber: string;
+  accountName: string;
+}
+
+// Thông tin thanh toán của đơn; chuyển khoản chưa thanh toán thì có mã QR (data URI) và nội dung chuyển khoản
+export interface PaymentInfo {
+  method: PaymentMethod;
+  status: 'PENDING' | 'SUCCESS' | 'FAILED' | 'CANCELLED' | 'REFUNDED';
+  amount: number;
+  paidAt: string | null;
+  transactionCode: string | null;
+  bank?: BankInfo | null;
+  transferContent?: string | null;
+  qrPayload?: string | null;
+  qrImage?: string | null;
+}
+
 export interface CreateOrderPayload {
   addressId: number;
   paymentMethod: PaymentMethod;
@@ -62,6 +82,8 @@ export interface Order {
   totalAmount: number;
   items: OrderItem[];
   createdAt: string;
+  paymentStatus?: string;
+  payment?: PaymentInfo | null;
 }
 
 export interface ProductSummary {
@@ -211,11 +233,13 @@ export const shoppingService = {
       })
     ).data,
 
-  createOrder: async (payload: CreateOrderPayload): Promise<Order> =>
+  // idempotencyKey: gửi lại cùng khóa (timeout, bấm đúp) thì backend trả về đúng đơn đã tạo thay vì tạo thêm
+  createOrder: async (payload: CreateOrderPayload, idempotencyKey?: string): Promise<Order> =>
     (
       await request<ApiResponse<Order>>('/orders', {
         method: 'POST',
         body: JSON.stringify(payload),
+        headers: idempotencyKey ? { 'Idempotency-Key': idempotencyKey } : {},
       })
     ).data,
 

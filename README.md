@@ -164,3 +164,30 @@ cd ai && npm install && npm start     # cần backend đang chạy; điền OPEN
 - Gợi ý sản phẩm content-based theo danh mục, vùng miền, mùa vụ: `GET /products/{id}/recommendations`, `GET /recommendations` (qua AI service).
 - Bộ lọc `region` của `GET /api/v1/products` tự hiểu địa danh (vd `Đà Lạt` → `Lâm Đồng`) nhờ `RegionResolver`.
 - Frontend: widget chat ở `frontend/src/components/ai/`, trỏ tới AI service bằng `VITE_AI_BASE_URL` (mặc định `http://localhost:8090`).
+
+### Kiểm thử & bảo mật (Sprint 8)
+
+Bộ test E2E (khách, admin, AI), bảo mật, hiệu năng và UI nằm trong [tests/](tests/), chạy trên DB Postgres cục bộ tách biệt: xem [tests/README.md](tests/README.md). Kết quả, danh sách lỗi đã sửa và khoảng trống còn lại: [docs/SPRINT8_TEST_REPORT.md](docs/SPRINT8_TEST_REPORT.md).
+
+Biến môi trường mới của backend (đều có mặc định, xem [.env.example](.env.example)):
+
+- `JWT_SECRET` phải là chuỗi **Base64** (≥ 32 byte).
+- `CORS_ALLOWED_ORIGINS` (và `FRONTEND_URL`): chỉ các origin này được gọi API; production phải đặt domain frontend thật.
+- `LOGIN_MAX_FAILURES` (mặc định 5), `LOGIN_WINDOW_MINUTES` (mặc định 15): sai mật khẩu quá số lần này trong khoảng đó thì chặn đăng nhập email đó (429).
+- `CACHE_TTL_SECONDS`, `CACHE_WARMUP`, `DB_POOL_SIZE`: cache API đọc công khai và pool kết nối DB.
+- API mới: `POST /api/v1/auth/logout` (thu hồi refresh token). Đăng ký công khai không còn nhận vai trò `ADMIN`; trạng thái đơn chỉ chuyển theo vòng đời PENDING → CONFIRMED → PROCESSING → SHIPPING → DELIVERED (hủy được trước khi giao).
+
+### Thanh toán chuyển khoản (VietQR)
+
+Đơn chọn `BANK_TRANSFER` tự có **nội dung chuyển khoản duy nhất** (`NSV` + mã đơn) và **mã VietQR** (chuẩn NAPAS 247, số tiền và nội dung điền sẵn) trong `payment` của kết quả tạo đơn và chi tiết đơn. Tiền về được xác nhận bằng webhook, hoặc admin xác nhận thủ công.
+
+| API | Mô tả |
+|---|---|
+| `POST /api/v1/orders` | Header `Idempotency-Key` (tùy chọn, 8-64 ký tự): gửi lại cùng khóa trả về đúng đơn đã tạo (200, `Idempotent-Replayed: true`); cùng khóa nhưng nội dung khác trả 409 |
+| `GET /api/v1/orders/{id}/payment` | Tài khoản nhận, nội dung chuyển khoản, QR (chủ đơn) |
+| `POST /api/v1/payments/bank-transfer/webhook` | Ngân hàng/cổng thanh toán báo tiền về. Header `X-Webhook-Secret`; body `{ transactionId, amount, content, accountNumber? }`. Idempotent theo `transactionId`; luôn trả 200 kèm `result` (`PAID`, `DUPLICATE`, `ALREADY_PAID`, `AMOUNT_MISMATCH`, `ORDER_CANCELLED`, `UNKNOWN_ORDER`, `IGNORED`, `WRONG_ACCOUNT`) |
+| `PUT /api/v1/admin/orders/{id}/payment/confirm` | Admin xác nhận thủ công (idempotent) |
+
+Biến môi trường: `BANK_BIN` (mã BIN 6 số của ngân hàng theo NAPAS), `BANK_ACCOUNT_NUMBER`, `BANK_ACCOUNT_NAME`, `BANK_NAME`, `PAYMENT_WEBHOOK_SECRET`. Để trống thì chuyển khoản tạm ngưng và webhook bị từ chối. Cần đăng ký dịch vụ webhook (SePay, Casso, payOS...) trỏ về endpoint trên với đúng khóa bí mật.
+
+Đảm bảo idempotency: mã giao dịch ngân hàng là `unique` trong DB, dòng thanh toán bị khóa khi xác nhận nên các webhook trùng/đồng thời chỉ ghi nhận một lần; đơn chuyển khoản chưa thanh toán không chuyển sang xử lý/giao được.

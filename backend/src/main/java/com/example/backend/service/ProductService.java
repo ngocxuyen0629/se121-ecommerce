@@ -1,5 +1,8 @@
 package com.example.backend.service;
 
+import com.example.backend.config.CacheConfig;
+import com.example.backend.config.EvictPublicCaches;
+import org.springframework.cache.annotation.Cacheable;
 import com.example.backend.dto.PageResponse;
 import com.example.backend.dto.product.ProductFilter;
 import com.example.backend.dto.product.ProductRequest;
@@ -38,14 +41,23 @@ public class ProductService {
     private final VendorRepository vendorRepository;
     private final ProductMapper productMapper;
 
+    // Khóa cache cho kết quả tìm kiếm công khai (ProductFilter không có equals/hashCode nên tự ghép từ các trường)
+    public static String searchKey(ProductFilter f, String sort, int page, int size) {
+        return String.join("|", String.valueOf(f.getKeyword()), String.valueOf(f.getCategoryId()), String.valueOf(f.getRegion()),
+                String.valueOf(f.getSeason()), String.valueOf(f.getCertification()), String.valueOf(f.getMinPrice()),
+                String.valueOf(f.getMaxPrice()), String.valueOf(sort), String.valueOf(page), String.valueOf(size));
+    }
+
     // ===== Public / Client =====
 
     @Transactional(readOnly = true)
+    @Cacheable(cacheNames = CacheConfig.REGIONS, sync = true)
     public java.util.List<String> getRegions() {
         return productRepository.findDistinctRegions();
     }
 
     @Transactional(readOnly = true)
+    @Cacheable(cacheNames = CacheConfig.PRODUCTS, key = "T(com.example.backend.service.ProductService).searchKey(#filter, #sort, #page, #size)", sync = true)
     public PageResponse<ProductResponse> search(ProductFilter filter, String sort, int page, int size) {
         // Khách hàng không thấy sản phẩm đã ẩn
         Specification<Product> spec = buildSpec(filter).and((root, query, cb) -> cb.notEqual(root.get("status"), ProductStatus.HIDDEN));
@@ -53,6 +65,7 @@ public class ProductService {
     }
 
     @Transactional(readOnly = true)
+    @Cacheable(cacheNames = CacheConfig.PRODUCT, key = "#id", sync = true)
     public ProductResponse getPublicById(Long id) {
         Product product = findOrThrow(id);
         if (product.getStatus() == ProductStatus.HIDDEN) {
@@ -75,6 +88,7 @@ public class ProductService {
     }
 
     @Transactional
+    @EvictPublicCaches
     public ProductResponse create(ProductRequest request) {
         Product product = Product.builder()
                 .name(request.getName().trim())
@@ -85,6 +99,7 @@ public class ProductService {
     }
 
     @Transactional
+    @EvictPublicCaches
     public ProductResponse update(Long id, ProductRequest request) {
         Product product = findOrThrow(id);
         String name = request.getName().trim();
@@ -97,6 +112,7 @@ public class ProductService {
     }
 
     @Transactional
+    @EvictPublicCaches
     public void delete(Long id) {
         Product product = findOrThrow(id);
         product.setDeleted(true);

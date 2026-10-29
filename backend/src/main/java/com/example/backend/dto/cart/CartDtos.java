@@ -1,6 +1,8 @@
 package com.example.backend.dto.cart;
 
+import jakarta.validation.constraints.DecimalMax;
 import jakarta.validation.constraints.DecimalMin;
+import jakarta.validation.constraints.Digits;
 import jakarta.validation.constraints.NotNull;
 import lombok.*;
 
@@ -22,6 +24,8 @@ public final class CartDtos {
 
         @NotNull(message = "Số lượng không được để trống")
         @DecimalMin(value = "0.01", message = "Số lượng phải lớn hơn 0")
+        @DecimalMax(value = "1000", message = "Số lượng tối đa mỗi sản phẩm là 1000")
+        @Digits(integer = 4, fraction = 2, message = "Số lượng không hợp lệ")
         private BigDecimal quantity;
     }
 
@@ -32,6 +36,8 @@ public final class CartDtos {
     public static class UpdateItemRequest {
         @NotNull(message = "Số lượng không được để trống")
         @DecimalMin(value = "0.01", message = "Số lượng phải lớn hơn 0")
+        @DecimalMax(value = "1000", message = "Số lượng tối đa mỗi sản phẩm là 1000")
+        @Digits(integer = 4, fraction = 2, message = "Số lượng không hợp lệ")
         private BigDecimal quantity;
     }
 

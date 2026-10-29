@@ -84,6 +84,15 @@
 			<groupId>org.springframework.boot</groupId>
 			<artifactId>spring-boot-starter-security</artifactId>
 		</dependency>
+		<!-- Cache các API đọc công khai (sản phẩm, danh mục, truy xuất, đánh giá) để chịu tải khi DB ở xa -->
+		<dependency>
+			<groupId>org.springframework.boot</groupId>
+			<artifactId>spring-boot-starter-cache</artifactId>
+		</dependency>
+		<dependency>
+			<groupId>com.github.ben-manes.caffeine</groupId>
+			<artifactId>caffeine</artifactId>
+		</dependency>
 		<!-- Trọn bộ 3 thư viện JJWT (bản mới nhất 0.12.6) -->
 		<dependency>
 			<groupId>io.jsonwebtoken</groupId>

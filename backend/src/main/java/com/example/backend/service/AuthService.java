@@ -16,6 +16,7 @@ import com.example.backend.security.JwtUtils;
 import com.example.backend.service.AuthService;
 import lombok.RequiredArgsConstructor;
 
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -29,6 +30,7 @@ public class AuthService {
     private final PasswordEncoder passwordEncoder;
     private final JwtUtils jwtUtils;
     private final RefreshTokenService refreshTokenService;
+    private final LoginAttemptService loginAttemptService;
 
     @Transactional
     public AuthResponse register(UserRegisterRequest request) {
@@ -36,7 +38,11 @@ public class AuthService {
             throw new IllegalArgumentException("Email này đã được sử dụng!");
         }
 
+        // Đăng ký công khai chỉ được tạo khách hàng hoặc nhà vườn; ADMIN chỉ do hệ thống/seed tạo (chống tự leo thang đặc quyền)
         Role role = request.getRole() != null ? request.getRole() : Role.CUSTOMER;
+        if (role != Role.CUSTOMER && role != Role.VENDOR) {
+            throw new AccessDeniedException("Không được phép đăng ký tài khoản với vai trò này");
+        }
 
         // 1. Tạo User với mật khẩu đã mã hóa BCrypt
         User user = User.builder()
@@ -79,13 +85,16 @@ public class AuthService {
     }
 
     public AuthResponse login(LoginRequest request) {
-        User user = userRepository.findByEmail(request.getEmail())
-                .orElseThrow(() -> new BadCredentialsException("Tài khoản hoặc mật khẩu không chính xác"));
+        // Chặn trước khi đụng tới DB/băm mật khẩu nếu email này đã sai quá nhiều lần
+        loginAttemptService.checkAllowed(request.getEmail());
 
-        // Kiểm tra mật khẩu mã hóa
-        if (!passwordEncoder.matches(request.getPassword(), user.getPassword())) {
-            throw new IllegalArgumentException("Tài khoản hoặc mật khẩu không chính xác");
+        User user = userRepository.findByEmail(request.getEmail()).orElse(null);
+        // Email không tồn tại và sai mật khẩu cùng một lỗi (401) + cùng thông điệp để không lộ email nào đã đăng ký
+        if (user == null || !passwordEncoder.matches(request.getPassword(), user.getPassword())) {
+            loginAttemptService.recordFailure(request.getEmail());
+            throw new BadCredentialsException("Tài khoản hoặc mật khẩu không chính xác");
         }
+        loginAttemptService.recordSuccess(request.getEmail());
 
         if (user.getStatus() != UserStatus.ACTIVE) {
             throw new IllegalStateException("Tài khoản của bạn đã bị khóa hoặc chưa được kích hoạt");
@@ -127,4 +136,10 @@ public class AuthService {
                 .orElseThrow(() -> new IllegalArgumentException("Refresh token không tồn tại trong hệ thống!"));
     }
 
+    // Đăng xuất: thu hồi refresh token để không thể dùng nó cấp access token mới nữa
+    @Transactional
+    public void logout(RefreshTokenRequest request) {
+        refreshTokenService.findByToken(request.getRefreshToken())
+                .ifPresent(t -> refreshTokenService.deleteByUserId(t.getUser().getId()));
+    }
 }

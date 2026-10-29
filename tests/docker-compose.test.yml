@@ -1,0 +1,18 @@
+# Postgres cục bộ, tách biệt hoàn toàn với DB dùng chung: dùng cho E2E / security / performance (Sprint 8)
+services:
+  postgres-test:
+    image: postgres:16
+    container_name: agri-postgres-test
+    environment:
+      POSTGRES_DB: agri_test
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: test
+    ports:
+      - "5544:5432"
+    tmpfs:
+      - /var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d agri_test"]
+      interval: 3s
+      timeout: 3s
+      retries: 20

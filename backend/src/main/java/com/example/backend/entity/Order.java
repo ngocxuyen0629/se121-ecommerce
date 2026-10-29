@@ -13,7 +13,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 @Entity
-@Table(name = "orders")
+@Table(name = "orders", uniqueConstraints = @UniqueConstraint(name = "uk_orders_customer_idempotency", columnNames = { "customer_id", "idempotency_key" }))
 @Getter
 @Setter
 @NoArgsConstructor
@@ -24,6 +24,13 @@ public class Order {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
+
+    // Idempotency-Key của request tạo đơn (gửi lại cùng khóa trả về đúng đơn đã tạo) và dấu vân tay nội dung request để phát hiện dùng sai khóa
+    @Column(name = "idempotency_key", length = 64)
+    private String idempotencyKey;
+
+    @Column(name = "idempotency_hash", length = 64)
+    private String idempotencyHash;
 
     @Column(name = "order_code", nullable = false, unique = true)
     private String orderCode;

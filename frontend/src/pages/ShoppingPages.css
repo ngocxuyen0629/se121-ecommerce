@@ -57,3 +57,16 @@
 .plist__pager button:disabled { opacity: .5; cursor: default; }
 .plist__pager .plist__chip--active { background: #4a6a2d; color: #fff; }
 .plist__toast { position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%); background: #385723; color: #fff; padding: 10px 18px; border-radius: 10px; z-index: 50; }
+
+/* Thanh toán chuyển khoản: mã QR + thông tin tài khoản */
+.bank-box { margin: 16px 0; padding: 16px; border: 1px solid #DDE9CF; border-radius: 12px; background: #F8FBF4; text-align: center; }
+.bank-box h3 { margin: 0 0 10px; font-size: 16px; }
+.bank-box__qr { width: 240px; max-width: 100%; height: auto; border-radius: 8px; background: #fff; padding: 6px; border: 1px solid #E9E3D3; }
+.bank-box__info { margin: 12px 0 4px; text-align: left; display: grid; gap: 6px; }
+.bank-box__info > div { display: flex; justify-content: space-between; gap: 12px; font-size: 14px; }
+.bank-box__info dt { color: #5d6b5c; }
+.bank-box__info dd { margin: 0; font-weight: 600; text-align: right; word-break: break-all; }
+.bank-box__hint { margin: 8px 0 0; font-size: 12px; color: #5d6b5c; }
+.bank-box--paid { display: flex; align-items: center; justify-content: center; gap: 8px; color: #2f6b1f; background: #EAF5DF; font-weight: 600; }
+.bank-copy { margin-left: 6px; border: none; background: transparent; color: #385723; cursor: pointer; padding: 2px; vertical-align: middle; }
+.bank-copy:hover { color: #1f3a10; }

@@ -27,8 +27,13 @@ public class Payment {
     @JoinColumn(name = "order_id", nullable = false, unique = true)
     private Order order;
 
-    @Column(name = "transaction_code", length = 255)
+    // Mã giao dịch của ngân hàng/cổng thanh toán. Unique: một giao dịch tiền vào chỉ gắn được với một đơn (chống ghi nhận trùng)
+    @Column(name = "transaction_code", length = 255, unique = true)
     private String transactionCode;
+
+    // Nội dung chuyển khoản định danh đơn (chỉ dùng cho BANK_TRANSFER), vd NSVORD26102900123
+    @Column(name = "transfer_content", length = 64, unique = true)
+    private String transferContent;
 
     @Enumerated(EnumType.STRING)
     @Column(name = "payment_method", nullable = false)

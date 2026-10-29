@@ -12,6 +12,8 @@ import { OrderSuccessPage } from './pages/OrderSuccessPage';
 import { AdminPage } from './pages/AdminPage';
 import { clearStoredCartItems } from './services/cartStorage';
 import { userService } from './services/userService';
+import { authService } from './services/authService';
+import { chatStore } from './components/ai/chatStore';
 
 import type { AuthTab } from './types/auth';
 import type { AdminTabKey } from './components/admin/AdminSidebar';
@@ -147,6 +149,10 @@ function App() {
   });
 
   const handleLogout = () => {
+    // Thu hồi refresh token ở server trước khi xóa khỏi trình duyệt, và xóa lịch sử chat của người dùng này
+    const refreshToken = localStorage.getItem('refreshToken') || sessionStorage.getItem('refreshToken');
+    void authService.logout(refreshToken);
+    chatStore.reset();
     localStorage.removeItem('accessToken');
     localStorage.removeItem('refreshToken');
     localStorage.removeItem('user');
