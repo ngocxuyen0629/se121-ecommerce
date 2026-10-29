@@ -136,6 +136,8 @@ export const ProductDetailPage: FC<ProductDetailPageProps> = ({
     reviews: [],
   });
 
+  // Chưa có dữ liệu thật thì không hiển thị sản phẩm mẫu (id lạ bị rơi về sản phẩm mẫu đầu tiên => hiện nhầm trang)
+  const [loadState, setLoadState] = useState<'loading' | 'ready' | 'error'>('loading');
   const [baseProduct, setProduct] = useState<DetailedProduct>(() =>
     withoutMockMeta(getDetailedProduct(productId)),
   );
@@ -165,6 +167,7 @@ export const ProductDetailPage: FC<ProductDetailPageProps> = ({
       .getProductById(productId)
       .then((apiProduct) => {
         if (!isMounted) return;
+        setLoadState('ready');
         const mockDetail = getDetailedProduct(productId);
         const images =
           apiProduct.imageUrls && apiProduct.imageUrls.length > 0
@@ -203,7 +206,13 @@ export const ProductDetailPage: FC<ProductDetailPageProps> = ({
       })
       .catch(() => {
         if (!isMounted) return;
-        setProduct(withoutMockMeta(getDetailedProduct(productId)));
+        // Chỉ dùng dữ liệu mẫu khi thật sự có mẫu cho id này, còn lại báo lỗi thay vì hiện sản phẩm khác
+        if (getDetailedProduct(productId).id === productId) {
+          setProduct(withoutMockMeta(getDetailedProduct(productId)));
+          setLoadState('ready');
+        } else {
+          setLoadState('error');
+        }
       });
 
     return () => {
@@ -416,6 +425,40 @@ export const ProductDetailPage: FC<ProductDetailPageProps> = ({
     navigator.clipboard.writeText(window.location.href);
     showToast('Đã sao chép liên kết sản phẩm vào bộ nhớ tạm!');
   };
+
+  if (loadState !== 'ready') {
+    return (
+      <div className="pdetail-page">
+        <HomeHeader
+          onNavigateAuth={onNavigateAuth}
+          onNavigateHome={onNavigateHome}
+          onNavigateProfile={onNavigateProfile}
+          currentUser={currentUser}
+          onLogout={handleLogout}
+          cartCount={cartCount}
+          onNavigateCart={onNavigateCart}
+          onNavigateProducts={onNavigateProducts}
+          activeNavId=""
+        />
+        <main className="pdetail-container pdetail-status" role="status" aria-live="polite">
+          {loadState === 'loading' ? (
+            <>
+              <div className="pdetail-status__spinner" aria-hidden="true" />
+              <p>Đang tải sản phẩm...</p>
+            </>
+          ) : (
+            <>
+              <p>Không tải được sản phẩm này. Sản phẩm có thể đã ngừng bán.</p>
+              <button type="button" className="pdetail-status__btn" onClick={() => onNavigateProducts?.()}>
+                Xem các sản phẩm khác
+              </button>
+            </>
+          )}
+        </main>
+        <AiChatWidget onSelectProduct={onNavigateProductDetail} />
+      </div>
+    );
+  }
 
   return (
     <div className="pdetail-page">
