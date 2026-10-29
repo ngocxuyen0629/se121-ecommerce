@@ -402,10 +402,7 @@ export const AdminCategorySection: React.FC<AdminCategorySectionProps> = ({
                           <div className="admin-live-category-desc">
                             {catDesc || 'Mô tả tóm tắt nông sản sạch chuẩn VietGAP & OCOP...'}
                           </div>
-                          <div className="mt-3 flex items-center justify-between">
-                            <span className="text-xs font-semibold text-leaf bg-emerald-50 px-2 py-0.5 rounded-full border border-emerald-200">
-                              {catStatus === 'ACTIVE' ? '● Đang mở' : '○ Tạm ẩn'}
-                            </span>
+                          <div className="mt-2.5 flex items-center">
                             <span className="text-xs text-muted font-medium">0 sản phẩm</span>
                           </div>
                         </div>

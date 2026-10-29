@@ -67,6 +67,15 @@ public final class OrderDtos {
     @Setter
     @NoArgsConstructor
     @AllArgsConstructor
+    public static class UpdateStatusRequest {
+        @NotNull(message = "Trạng thái đơn hàng không được để trống")
+        private OrderStatus status;
+    }
+
+    @Getter
+    @Setter
+    @NoArgsConstructor
+    @AllArgsConstructor
     @Builder
     public static class OrderResponse {
         private Long id;
@@ -82,6 +91,11 @@ public final class OrderDtos {
         private BigDecimal discountAmount;
         private BigDecimal shippingFee;
         private BigDecimal totalAmount;
+        private Long customerId;
+        private String customerName;
+        private String customerPhone;
+        private String paymentStatus;
+        private String transactionCode;
         private List<ItemResponse> items;
         private LocalDateTime createdAt;
     }

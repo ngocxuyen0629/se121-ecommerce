@@ -27,34 +27,35 @@ export const AdminVoucherSection: React.FC<AdminVoucherSectionProps> = ({
   onToggleVoucherStatus,
 }) => {
   const [showCreateModal, setShowCreateModal] = useState(false);
-  const [code, setCode] = useState('AGRI2026');
-  const [name, setName] = useState('Ưu Đãi Nông Sản Sạch Mùa Vụ Mới');
+  const [code, setCode] = useState('');
+  const [name, setName] = useState('');
   const [discountType, setDiscountType] = useState<DiscountType>('PERCENT');
-  const [discountValue, setDiscountValue] = useState<number>(20);
-  const [minOrderAmount, setMinOrderAmount] = useState<number>(250000);
-  const [maxDiscountAmount, setMaxDiscountAmount] = useState<number>(60000);
-  const [startAt, setStartAt] = useState('2026-10-28T00:00');
-  const [endAt, setEndAt] = useState('2026-11-20T23:59');
-  const [usageLimit, setUsageLimit] = useState<number>(500);
+  const [discountValue, setDiscountValue] = useState<number | ''>('');
+  const [minOrderAmount, setMinOrderAmount] = useState<number | ''>('');
+  const [maxDiscountAmount, setMaxDiscountAmount] = useState<number | ''>('');
+  const [startAt, setStartAt] = useState('');
+  const [endAt, setEndAt] = useState('');
+  const [usageLimit, setUsageLimit] = useState<number | ''>('');
   const [voucherStatus, setVoucherStatus] = useState<'ACTIVE' | 'PAUSED'>('ACTIVE');
 
-  const formatCurrency = (val: number) => {
+  const formatCurrency = (val: number | '' | undefined | null) => {
+    if (!val || isNaN(Number(val))) return '0 ₫';
     return new Intl.NumberFormat('vi-VN', {
       style: 'currency',
       currency: 'VND',
-    }).format(val);
+    }).format(Number(val));
   };
 
   const handleOpenModal = () => {
-    setCode('AGRI' + Math.floor(100 + Math.random() * 900));
-    setName('Khuyến Mãi Tri Ân Người Tiêu Dùng');
+    setCode('');
+    setName('');
     setDiscountType('PERCENT');
-    setDiscountValue(15);
-    setMinOrderAmount(200000);
-    setMaxDiscountAmount(50000);
-    setStartAt('2026-10-28T00:00');
-    setEndAt('2026-11-30T23:59');
-    setUsageLimit(500);
+    setDiscountValue('');
+    setMinOrderAmount('');
+    setMaxDiscountAmount('');
+    setStartAt('');
+    setEndAt('');
+    setUsageLimit('');
     setVoucherStatus('ACTIVE');
     setShowCreateModal(true);
   };
@@ -65,16 +66,28 @@ export const AdminVoucherSection: React.FC<AdminVoucherSectionProps> = ({
       alert('Vui lòng nhập đầy đủ mã và tên voucher!');
       return;
     }
+    if (discountValue === '' || Number(discountValue) <= 0) {
+      alert('Vui lòng nhập giá trị giảm giá hợp lệ!');
+      return;
+    }
+    if (!startAt || !endAt) {
+      alert('Vui lòng chọn thời gian bắt đầu và kết thúc!');
+      return;
+    }
+    if (new Date(endAt) <= new Date(startAt)) {
+      alert('Ngày hết hạn phải sau ngày bắt đầu!');
+      return;
+    }
     onCreateVoucher({
       code: code.trim().toUpperCase(),
       name: name.trim(),
       discountType,
       discountValue: Number(discountValue),
-      minOrderAmount: Number(minOrderAmount),
-      maxDiscountAmount: Number(maxDiscountAmount),
+      minOrderAmount: Number(minOrderAmount) || 0,
+      maxDiscountAmount: Number(maxDiscountAmount) || 0,
       startAt: new Date(startAt).toISOString(),
       endAt: new Date(endAt).toISOString(),
-      usageLimit: Number(usageLimit),
+      usageLimit: Number(usageLimit) || 0,
       status: voucherStatus,
     });
     setShowCreateModal(false);
@@ -281,9 +294,11 @@ export const AdminVoucherSection: React.FC<AdminVoucherSectionProps> = ({
                           <input
                             type="number"
                             className="admin-form-input font-bold"
+                            placeholder={discountType === 'PERCENT' ? 'VD: 15' : 'VD: 50000'}
                             value={discountValue}
-                            onChange={(e) => setDiscountValue(Number(e.target.value))}
+                            onChange={(e) => setDiscountValue(e.target.value === '' ? '' : Number(e.target.value))}
                             min={1}
+                            max={discountType === 'PERCENT' ? 100 : undefined}
                             required
                           />
                         </div>
@@ -298,10 +313,11 @@ export const AdminVoucherSection: React.FC<AdminVoucherSectionProps> = ({
                           <input
                             type="number"
                             className="admin-form-input"
+                            placeholder="VD: 50000"
                             value={maxDiscountAmount}
-                            onChange={(e) => setMaxDiscountAmount(Number(e.target.value))}
+                            onChange={(e) => setMaxDiscountAmount(e.target.value === '' ? '' : Number(e.target.value))}
                             step={1000}
-                            required
+                            min={0}
                           />
                         </div>
                       </div>
@@ -318,10 +334,11 @@ export const AdminVoucherSection: React.FC<AdminVoucherSectionProps> = ({
                           <input
                             type="number"
                             className="admin-form-input"
+                            placeholder="VD: 200000"
                             value={minOrderAmount}
-                            onChange={(e) => setMinOrderAmount(Number(e.target.value))}
+                            onChange={(e) => setMinOrderAmount(e.target.value === '' ? '' : Number(e.target.value))}
                             step={10000}
-                            required
+                            min={0}
                           />
                         </div>
                       </div>
@@ -329,14 +346,16 @@ export const AdminVoucherSection: React.FC<AdminVoucherSectionProps> = ({
                       <div className="admin-form-group">
                         <label className="admin-form-label">
                           <span>SỐ LƯỢT DÙNG TỐI ĐA</span>
+                          <span className="admin-form-label-required">*</span>
                         </label>
                         <div className="admin-input-group">
                           <Users size={16} className="admin-input-icon" />
                           <input
                             type="number"
                             className="admin-form-input"
+                            placeholder="VD: 500"
                             value={usageLimit}
-                            onChange={(e) => setUsageLimit(Number(e.target.value))}
+                            onChange={(e) => setUsageLimit(e.target.value === '' ? '' : Number(e.target.value))}
                             min={1}
                             required
                           />
@@ -427,8 +446,8 @@ export const AdminVoucherSection: React.FC<AdminVoucherSectionProps> = ({
 
                         <div className="admin-live-ticket-discount">
                           {discountType === 'PERCENT'
-                            ? `GIẢM ${discountValue}%`
-                            : `GIẢM ${formatCurrency(discountValue)}`}
+                            ? `GIẢM ${discountValue ? `${discountValue}%` : '--%'}`
+                            : `GIẢM ${discountValue ? formatCurrency(discountValue) : '-- ₫'}`}
                         </div>
 
                         <div className="text-sm font-semibold text-ink line-clamp-1">
@@ -438,23 +457,23 @@ export const AdminVoucherSection: React.FC<AdminVoucherSectionProps> = ({
                         <div className="admin-live-ticket-meta">
                           <div>
                             • Đơn tối thiểu:{' '}
-                            <strong className="text-ink">{formatCurrency(minOrderAmount)}</strong>
+                            <strong className="text-ink">{minOrderAmount ? formatCurrency(minOrderAmount) : '0 ₫'}</strong>
                           </div>
                           {discountType === 'PERCENT' && (
                             <div>
                               • Giảm tối đa:{' '}
-                              <strong className="text-leaf">{formatCurrency(maxDiscountAmount)}</strong>
+                              <strong className="text-leaf">{maxDiscountAmount ? formatCurrency(maxDiscountAmount) : 'Không giới hạn'}</strong>
                             </div>
                           )}
                           <div>
                             • Hiệu lực:{' '}
                             <span className="font-mono text-xs">
-                              {new Date(startAt).toLocaleDateString('vi-VN')} -{' '}
-                              {new Date(endAt).toLocaleDateString('vi-VN')}
+                              {startAt ? new Date(startAt).toLocaleDateString('vi-VN') : '--/--/----'} -{' '}
+                              {endAt ? new Date(endAt).toLocaleDateString('vi-VN') : '--/--/----'}
                             </span>
                           </div>
                           <div>
-                            • Ngân sách giới hạn: <strong>{usageLimit} lượt sử dụng</strong>
+                            • Ngân sách giới hạn: <strong>{usageLimit ? `${usageLimit} lượt sử dụng` : 'Chưa thiết lập'}</strong>
                           </div>
                         </div>
                       </div>
@@ -465,18 +484,20 @@ export const AdminVoucherSection: React.FC<AdminVoucherSectionProps> = ({
                           <Sparkles size={12} className="text-leaf" /> Ví dụ áp dụng:
                         </div>
                         <div>
-                          Nếu khách mua đơn hàng <strong>{formatCurrency(minOrderAmount + 100000)}</strong>:
+                          Nếu khách mua đơn hàng <strong>{formatCurrency((Number(minOrderAmount) || 0) + 100000)}</strong>:
                         </div>
                         <div className="text-leaf font-semibold">
                           Khách được giảm:{' '}
                           {discountType === 'PERCENT'
                             ? formatCurrency(
-                                Math.min(
-                                  maxDiscountAmount,
-                                  ((minOrderAmount + 100000) * discountValue) / 100
-                                )
+                                maxDiscountAmount
+                                  ? Math.min(
+                                      Number(maxDiscountAmount),
+                                      (((Number(minOrderAmount) || 0) + 100000) * (Number(discountValue) || 0)) / 100
+                                    )
+                                  : (((Number(minOrderAmount) || 0) + 100000) * (Number(discountValue) || 0)) / 100
                               )
-                            : formatCurrency(discountValue)}
+                            : formatCurrency(Number(discountValue) || 0)}
                         </div>
                       </div>
                     </div>
