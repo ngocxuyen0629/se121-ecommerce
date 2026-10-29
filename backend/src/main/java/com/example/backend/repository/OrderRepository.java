@@ -9,6 +9,8 @@ import java.util.Optional;
 public interface OrderRepository extends JpaRepository<Order, Long> {
     List<Order> findByCustomerIdOrderByCreatedAtDesc(Long customerId);
 
+    List<Order> findAllByOrderByCreatedAtDesc();
+
     Optional<Order> findByIdAndCustomerId(Long id, Long customerId);
 
     boolean existsByOrderCode(String orderCode);

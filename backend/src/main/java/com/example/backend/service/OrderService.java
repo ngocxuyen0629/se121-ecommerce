@@ -164,7 +164,49 @@ public class OrderService {
         return code;
     }
 
+    @Transactional(readOnly = true)
+    public List<OrderResponse> getAllOrdersForAdmin() {
+        return orderRepository.findAllByOrderByCreatedAtDesc().stream()
+                .map(this::toResponse)
+                .toList();
+    }
+
+    @Transactional
+    public OrderResponse updateOrderStatusForAdmin(Long orderId, OrderStatus newStatus) {
+        Order order = orderRepository.findById(orderId)
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy đơn hàng với mã ID: " + orderId));
+        order.setStatus(newStatus);
+        if (newStatus == OrderStatus.DELIVERED && order.getPayment() != null) {
+            order.getPayment().setStatus(PaymentStatus.SUCCESS);
+            if (order.getPayment().getPaidAt() == null) {
+                order.getPayment().setPaidAt(LocalDateTime.now());
+            }
+        }
+        Order saved = orderRepository.save(order);
+        return toResponse(saved);
+    }
+
     private OrderResponse toResponse(Order o) {
+        String cName = o.getReceiverName();
+        String cPhone = o.getReceiverPhone();
+        Long cId = null;
+        if (o.getCustomer() != null) {
+            cId = o.getCustomer().getId();
+            if (o.getCustomer().getName() != null && !o.getCustomer().getName().isBlank()) {
+                cName = o.getCustomer().getName();
+            }
+            if (o.getCustomer().getUser() != null && o.getCustomer().getUser().getPhoneNumber() != null) {
+                cPhone = o.getCustomer().getUser().getPhoneNumber();
+            }
+        }
+
+        String pStatus = (o.getPayment() != null && o.getPayment().getStatus() != null)
+                ? o.getPayment().getStatus().name()
+                : "PENDING";
+        String tCode = o.getPayment() != null && o.getPayment().getTransactionCode() != null
+                ? o.getPayment().getTransactionCode()
+                : ("TXN-" + o.getOrderCode());
+
         return OrderResponse.builder()
                 .id(o.getId()).orderCode(o.getOrderCode()).status(o.getStatus())
                 .paymentMethod(o.getPaymentMethod())
@@ -174,6 +216,11 @@ public class OrderService {
                 .subtotal(o.getSubtotal()).discountAmount(o.getDiscountAmount())
                 .shippingFee(o.getShippingFee()).totalAmount(o.getTotalAmount())
                 .createdAt(o.getCreatedAt())
+                .customerId(cId)
+                .customerName(cName)
+                .customerPhone(cPhone)
+                .paymentStatus(pStatus)
+                .transactionCode(tCode)
                 .items(o.getItems().stream().map(i -> ItemResponse.builder()
                         .productId(i.getProduct().getId()).productName(i.getProductName())
                         .imageUrl(i.getImageUrl()).unit(i.getUnit())

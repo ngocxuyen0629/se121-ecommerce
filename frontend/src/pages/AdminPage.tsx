@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import './AdminPage.css';
 import { AdminHeader } from '../components/admin/AdminHeader';
 import { AdminSidebar, type AdminTabKey } from '../components/admin/AdminSidebar';
@@ -11,13 +11,12 @@ import { AdminTraceabilitySection } from '../components/admin/AdminTraceabilityS
 import { AdminOrderSection } from '../components/admin/AdminOrderSection';
 import { AdminVoucherSection } from '../components/admin/AdminVoucherSection';
 import { AdminUserReviewSection } from '../components/admin/AdminUserReviewSection';
+import { adminService } from '../services/adminService';
 
 import {
   mockDashboardMetrics,
   mockVendors,
   mockCertifications,
-  mockCategories,
-  mockProducts,
   mockBatches,
   mockOrders,
   mockVouchers,
@@ -36,6 +35,7 @@ import type {
   AdminVoucherItem,
   AdminUserItem,
   AdminReviewItem,
+  AdminProductBatchItem,
 } from '../types/admin';
 
 interface AdminPageProps {
@@ -53,12 +53,14 @@ export const AdminPage: React.FC<AdminPageProps> = ({
   // States
   const [vendors, setVendors] = useState<VendorItem[]>(mockVendors);
   const [certifications, setCertifications] = useState<VendorCertificationItem[]>(mockCertifications);
-  const [categories, setCategories] = useState<AdminCategoryItem[]>(mockCategories);
-  const [products, setProducts] = useState<AdminProductItem[]>(mockProducts);
+  const [categories, setCategories] = useState<AdminCategoryItem[]>([]);
+  const [products, setProducts] = useState<AdminProductItem[]>([]);
+  const [batches, setBatches] = useState<AdminProductBatchItem[]>(mockBatches);
   const [orders, setOrders] = useState<AdminOrderItem[]>(mockOrders);
   const [vouchers, setVouchers] = useState<AdminVoucherItem[]>(mockVouchers);
   const [users, setUsers] = useState<AdminUserItem[]>(mockUsers);
   const [reviews, setReviews] = useState<AdminReviewItem[]>(mockReviews);
+  const [, setLoadingProducts] = useState<boolean>(false);
 
   // Selected modals
   const [selectedVendor, setSelectedVendor] = useState<VendorItem | null>(null);
@@ -68,6 +70,81 @@ export const AdminPage: React.FC<AdminPageProps> = ({
   const pendingVendorsCount = vendors.filter((v) => v.status === 'PENDING_APPROVAL').length;
   const pendingCertsCount = certifications.filter((c) => c.status === 'PENDING').length;
   const pendingOrdersCount = orders.filter((o) => o.status === 'PENDING' || o.status === 'PROCESSING').length;
+
+  useEffect(() => {
+    const fetchInitialData = async () => {
+      setLoadingProducts(true);
+
+      // 1. Tải danh mục (Public API)
+      try {
+        const fetchedCategories = await adminService.getCategories();
+        if (fetchedCategories.length > 0) {
+          setCategories(fetchedCategories);
+        }
+      } catch (catError) {
+        console.error('Lỗi khi tải danh mục:', catError);
+      }
+
+      // 2. Tải sản phẩm (Cần quyền Admin)
+      try {
+        const fetchedProducts = await adminService.getAdminProducts();
+        if (fetchedProducts.length > 0) {
+          setProducts(fetchedProducts);
+        }
+      } catch (prodError) {
+        console.error('Lỗi khi tải sản phẩm:', prodError);
+      } finally {
+        setLoadingProducts(false);
+      }
+
+      // 3. Tải mã giảm giá (Cần quyền Admin)
+      try {
+        const fetchedVouchers = await adminService.getVouchers();
+        if (fetchedVouchers.length > 0) {
+          setVouchers(fetchedVouchers);
+        }
+      } catch (voucherError) {
+        console.error('Lỗi khi tải vouchers:', voucherError);
+      }
+
+      // 4. Tải lô hàng (Cần quyền Admin)
+      try {
+        const fetchedBatches = await adminService.getBatches();
+        if (fetchedBatches.length > 0) {
+          const mappedBatches: AdminProductBatchItem[] = fetchedBatches.map((b) => ({
+            id: b.id,
+            productId: 1,
+            productName: `Lô ${b.batchCode}`,
+            vendorId: 1,
+            vendorName: 'Nông Hộ Liên Kết',
+            batchCode: b.batchCode,
+            productionDate: '2026-03-01',
+            harvestDate: b.harvestDate || '2026-03-15',
+            expiryDate: b.expiryDate || '2026-04-15',
+            quantity: 500,
+            remainingQuantity: 320,
+            status: 'SELLING',
+            logs: [],
+          }));
+          setBatches(mappedBatches);
+        }
+      } catch (batchError) {
+        console.error('Lỗi khi tải lô hàng:', batchError);
+      }
+
+      // 5. Tải đơn hàng (Cần quyền Admin)
+      try {
+        const fetchedOrders = await adminService.getOrders();
+        if (fetchedOrders.length > 0) {
+          setOrders(fetchedOrders);
+        }
+      } catch (orderError) {
+        console.error('Lỗi khi tải đơn hàng:', orderError);
+      }
+    };
+
+    fetchInitialData();
+  }, []); // 👉 Bắt buộc có dấu [], để chỉ chạy 1 lần khi mở trang
 
   // Handlers for Vendor approval
   const handleUpdateVendorStatus = (
@@ -97,34 +174,54 @@ export const AdminPage: React.FC<AdminPageProps> = ({
   };
 
   // Handlers for Product visibility toggle
-  const handleToggleProductStatus = (productId: number) => {
-    setProducts((prev) =>
-      prev.map((p) =>
-        p.id === productId
-          ? {
-              ...p,
-              status: p.status === 'ACTIVE' ? 'INACTIVE' : 'ACTIVE',
-              updatedAt: new Date().toISOString(),
-            }
-          : p
-      )
-    );
+  const handleToggleProductStatus = async (productId: number) => {
+    const current = products.find((p) => p.id === productId);
+    if (!current) return;
+    try {
+      await adminService.toggleProductStatus(productId, current);
+      setProducts((prev) =>
+        prev.map((p) =>
+          p.id === productId
+            ? {
+                ...p,
+                status: p.status === 'ACTIVE' ? 'INACTIVE' : 'ACTIVE',
+                updatedAt: new Date().toISOString(),
+              }
+            : p
+        )
+      );
+    } catch (e: any) {
+      console.error('Lỗi khi đổi trạng thái sản phẩm:', e);
+      alert(e.message || 'Không thể đổi trạng thái sản phẩm!');
+    }
   };
 
   // Handlers for Category
-  const handleCreateCategory = (newCat: Omit<AdminCategoryItem, 'id' | 'productsCount'>) => {
-    const cat: AdminCategoryItem = {
-      ...newCat,
-      id: Date.now(),
-      productsCount: 0,
-    };
-    setCategories((prev) => [...prev, cat]);
+  const handleCreateCategory = async (newCat: Omit<AdminCategoryItem, 'id' | 'productsCount'>) => {
+    try {
+      const createdCat = await adminService.createCategory({
+        name: newCat.name,
+        description: newCat.description,
+      });
+      setCategories((prev) => [...prev, createdCat]);
+      alert('Thêm danh mục thành công!');
+    } catch (error: any) {
+      console.error('Lỗi khi tạo danh mục:', error);
+      alert(error.message || 'Không thể tạo danh mục. Vui lòng thử lại!');
+    }
   };
 
-  const handleUpdateCategory = (id: number, updated: Partial<AdminCategoryItem>) => {
-    setCategories((prev) =>
-      prev.map((c) => (c.id === id ? { ...c, ...updated } : c))
-    );
+  const handleUpdateCategory = async (id: number, updated: Partial<AdminCategoryItem>) => {
+    try {
+      const updatedCat = await adminService.updateCategory(id, updated);
+      setCategories((prev) =>
+        prev.map((c) => (c.id === id ? { ...c, ...updatedCat } : c))
+      );
+      alert('Cập nhật danh mục thành công!');
+    } catch (error: any) {
+      console.error('Lỗi khi cập nhật danh mục:', error);
+      alert(error.message || 'Không thể cập nhật danh mục!');
+    }
   };
 
   const handleToggleCategoryStatus = (categoryId: number) => {
@@ -138,33 +235,51 @@ export const AdminPage: React.FC<AdminPageProps> = ({
   };
 
   // Handlers for Order status update
-  const handleUpdateOrderStatus = (orderId: number, newStatus: OrderStatus) => {
-    setOrders((prev) =>
-      prev.map((o) => (o.id === orderId ? { ...o, status: newStatus } : o))
-    );
-    if (selectedOrder && selectedOrder.id === orderId) {
-      setSelectedOrder((prev) => (prev ? { ...prev, status: newStatus } : null));
+  const handleUpdateOrderStatus = async (orderId: number, newStatus: OrderStatus) => {
+    try {
+      const updated = await adminService.updateOrderStatus(orderId, newStatus);
+      setOrders((prev) =>
+        prev.map((o) => (o.id === orderId ? updated : o))
+      );
+      if (selectedOrder && selectedOrder.id === orderId) {
+        setSelectedOrder(updated);
+      }
+    } catch (e: any) {
+      console.warn('Lỗi khi cập nhật trạng thái đơn hàng trên backend (dùng local fallback):', e);
+      setOrders((prev) =>
+        prev.map((o) => (o.id === orderId ? { ...o, status: newStatus } : o))
+      );
+      if (selectedOrder && selectedOrder.id === orderId) {
+        setSelectedOrder((prev) => (prev ? { ...prev, status: newStatus } : null));
+      }
     }
   };
 
   // Handlers for Vouchers
-  const handleCreateVoucher = (newVoucherData: Omit<AdminVoucherItem, 'id' | 'usedCount'>) => {
-    const newV: AdminVoucherItem = {
-      ...newVoucherData,
-      id: Date.now(),
-      usedCount: 0,
-    };
-    setVouchers((prev) => [newV, ...prev]);
+  const handleCreateVoucher = async (newVoucherData: Omit<AdminVoucherItem, 'id' | 'usedCount'>) => {
+    try {
+      const created = await adminService.createVoucher(newVoucherData);
+      setVouchers((prev) => [created, ...prev]);
+      alert('Tạo voucher thành công!');
+    } catch (error: any) {
+      console.error('Lỗi khi tạo voucher:', error);
+      alert(error.message || 'Không thể tạo voucher. Vui lòng thử lại!');
+    }
   };
 
-  const handleToggleVoucherStatus = (voucherId: number) => {
-    setVouchers((prev) =>
-      prev.map((v) =>
-        v.id === voucherId
-          ? { ...v, status: v.status === 'ACTIVE' ? 'PAUSED' : 'ACTIVE' }
-          : v
-      )
-    );
+  const handleToggleVoucherStatus = async (voucherId: number) => {
+    const v = vouchers.find((x) => x.id === voucherId);
+    if (!v) return;
+    const nextStatus = v.status === 'ACTIVE' ? 'PAUSED' : 'ACTIVE';
+    try {
+      const updated = await adminService.updateVoucher(voucherId, { status: nextStatus }, v);
+      setVouchers((prev) =>
+        prev.map((item) => (item.id === voucherId ? updated : item))
+      );
+    } catch (error: any) {
+      console.error('Lỗi khi cập nhật voucher:', error);
+      alert(error.message || 'Không thể đổi trạng thái voucher!');
+    }
   };
 
   // Handlers for Users & Reviews
@@ -263,7 +378,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({
           )}
 
           {activeTab === 'traceability' && (
-            <AdminTraceabilitySection batches={mockBatches} />
+            <AdminTraceabilitySection batches={batches} />
           )}
 
           {activeTab === 'orders' && (

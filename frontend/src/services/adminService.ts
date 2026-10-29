@@ -1,0 +1,336 @@
+import { request } from './apiClient';
+import type { ApiResponse } from './addressService';
+import type {
+  AdminProductItem,
+  AdminCategoryItem,
+  AdminVoucherItem,
+  AdminOrderItem,
+  OrderStatus,
+  PaymentMethod,
+  PaymentStatus,
+  DiscountType,
+  ProductUnit,
+} from '../types/admin';
+
+export interface BackendOrderResponse {
+  id: number;
+  orderCode: string;
+  status: OrderStatus;
+  paymentMethod: PaymentMethod;
+  receiverName: string;
+  receiverPhone: string;
+  shippingAddress: string;
+  note?: string;
+  voucherCode?: string;
+  subtotal: number;
+  discountAmount: number;
+  shippingFee: number;
+  totalAmount: number;
+  customerId?: number;
+  customerName?: string;
+  customerPhone?: string;
+  paymentStatus?: string;
+  transactionCode?: string;
+  createdAt: string;
+  items: Array<{
+    productId: number;
+    productName: string;
+    imageUrl?: string;
+    unit?: string;
+    unitPrice: number;
+    quantity: number;
+    lineTotal: number;
+  }>;
+}
+
+export interface BackendProductResponse {
+  id: number;
+  name: string;
+  slug: string;
+  description: string;
+  categoryId: number;
+  categoryName: string;
+  vendorId: number;
+  vendorName: string;
+  price: number;
+  unit: string;
+  region: string;
+  season: string;
+  certifications?: string[];
+  imageUrls?: string[];
+  status: 'AVAILABLE' | 'OUT_OF_STOCK' | 'SEASONAL' | 'HIDDEN';
+  createdAt: string;
+}
+
+export interface BackendCategoryResponse {
+  id: number;
+  name: string;
+  slug: string;
+  description: string;
+  imageUrl?: string;
+  productCount?: number;
+}
+
+export interface BackendVoucherResponse {
+  id: number;
+  code: string;
+  description: string;
+  discountType: DiscountType;
+  discountValue: number;
+  minOrderAmount?: number;
+  maxDiscountAmount?: number;
+  startDate?: string;
+  expiryDate?: string;
+  usageLimit?: number;
+  usedCount?: number;
+  active: boolean;
+}
+
+export interface BackendBatchSummary {
+  id: number;
+  batchCode: string;
+  qrCode: string;
+  harvestDate?: string;
+  expiryDate?: string;
+  status: string;
+}
+
+export const mapBackendProductToAdminItem = (p: BackendProductResponse): AdminProductItem => {
+  const unitMap: Record<string, ProductUnit> = {
+    KG: 'kg',
+    GRAM: 'gram',
+    BUNDLE: 'bó',
+    BOX: 'hộp',
+    TRAY: 'hộp',
+    BAG: 'túi',
+    PIECE: 'trái',
+  };
+  return {
+    id: p.id,
+    vendorId: p.vendorId || 0,
+    vendorName: p.vendorName || 'Nông Hộ Liên Kết',
+    categoryId: p.categoryId,
+    categoryName: p.categoryName || 'Nông sản',
+    name: p.name,
+    slug: p.slug,
+    description: p.description || '',
+    price: p.price,
+    status: p.status === 'AVAILABLE' ? 'ACTIVE' : p.status === 'HIDDEN' ? 'INACTIVE' : 'OUT_OF_STOCK',
+    unit: unitMap[p.unit] || 'kg',
+    createdAt: p.createdAt || new Date().toISOString(),
+    imageUrl: p.imageUrls?.[0] || 'https://images.unsplash.com/photo-1540420773420-3366772f4999?auto=format&fit=crop&w=400&q=80',
+    certifications: p.certifications || [],
+    stockQuantity: 100,
+    soldQuantity: 0,
+  };
+};
+
+export const mapBackendVoucherToAdminItem = (v: BackendVoucherResponse): AdminVoucherItem => ({
+  id: v.id,
+  code: v.code,
+  name: v.description || v.code,
+  discountType: v.discountType || 'PERCENT',
+  discountValue: Number(v.discountValue) || 0,
+  minOrderAmount: Number(v.minOrderAmount) || 0,
+  maxDiscountAmount: Number(v.maxDiscountAmount) || 0,
+  startAt: v.startDate || new Date().toISOString(),
+  endAt: v.expiryDate || new Date().toISOString(),
+  usageLimit: v.usageLimit || 100,
+  usedCount: v.usedCount || 0,
+  status: v.active ? 'ACTIVE' : 'PAUSED',
+});
+
+export const mapBackendOrderToAdminItem = (o: BackendOrderResponse): AdminOrderItem => ({
+  id: o.id,
+  orderCode: o.orderCode,
+  customerId: o.customerId || 0,
+  customerName: o.customerName || o.receiverName,
+  customerPhone: o.customerPhone || o.receiverPhone,
+  date: o.createdAt || new Date().toISOString(),
+  totalAmount: Number(o.totalAmount) || 0,
+  shippingFee: Number(o.shippingFee) || 0,
+  addressId: 0,
+  receiverName: o.receiverName,
+  receiverPhone: o.receiverPhone,
+  detailAddress: o.shippingAddress,
+  status: o.status,
+  payment: {
+    transactionCode: o.transactionCode || `TXN-${o.orderCode}`,
+    paymentMethod: o.paymentMethod || 'COD',
+    amount: Number(o.totalAmount) || 0,
+    status: (o.paymentStatus === 'SUCCESS' ? 'PAID' : (o.paymentStatus as PaymentStatus) || 'PENDING'),
+  },
+  voucher: o.voucherCode
+    ? {
+        code: o.voucherCode,
+        discountAmount: Number(o.discountAmount) || 0,
+      }
+    : undefined,
+  items: (o.items || []).map((i, idx) => ({
+    id: idx + 1,
+    orderId: o.id,
+    productId: i.productId,
+    productName: i.productName,
+    productImage: i.imageUrl || 'https://images.unsplash.com/photo-1540420773420-3366772f4999?auto=format&fit=crop&w=400&q=80',
+    vendorName: 'Nông Hộ Liên Kết',
+    price: Number(i.unitPrice) || 0,
+    quantity: Number(i.quantity) || 1,
+    unit: i.unit || 'kg',
+  })),
+});
+
+export const adminService = {
+  // ===== 1. DANH MỤC (CATEGORIES) =====
+  getCategories: async (): Promise<AdminCategoryItem[]> => {
+    const res = await request<ApiResponse<BackendCategoryResponse[]>>('/categories');
+    return (res.data || []).map((c) => ({
+      id: c.id,
+      name: c.name,
+      description: c.description || '',
+      status: 'ACTIVE',
+      productsCount: c.productCount || 0,
+    }));
+  },
+
+  createCategory: async (data: { name: string; description?: string }): Promise<AdminCategoryItem> => {
+    const res = await request<ApiResponse<BackendCategoryResponse>>('/categories', {
+      method: 'POST',
+      body: JSON.stringify({
+        name: data.name,
+        description: data.description,
+      }),
+    });
+    const c = res.data;
+    return {
+      id: c.id,
+      name: c.name,
+      description: c.description || '',
+      status: 'ACTIVE',
+      productsCount: 0,
+    };
+  },
+
+  updateCategory: async (id: number, data: Partial<AdminCategoryItem>): Promise<AdminCategoryItem> => {
+    const res = await request<ApiResponse<BackendCategoryResponse>>(`/categories/${id}`, {
+      method: 'PUT',
+      body: JSON.stringify({
+        name: data.name,
+        description: data.description,
+      }),
+    });
+    const c = res.data;
+    return {
+      id: c.id,
+      name: c.name,
+      description: c.description || '',
+      status: 'ACTIVE',
+      productsCount: c.productCount || 0,
+    };
+  },
+
+  deleteCategory: async (id: number): Promise<void> => {
+    await request<ApiResponse<void>>(`/categories/${id}`, { method: 'DELETE' });
+  },
+
+  // ===== 2. SẢN PHẨM (PRODUCTS) =====
+  getAdminProducts: async (categoryId?: number, keyword?: string): Promise<AdminProductItem[]> => {
+    const params = new URLSearchParams();
+    if (categoryId && categoryId > 0) params.set('categoryId', String(categoryId));
+    if (keyword) params.set('keyword', keyword);
+    params.set('size', '50');
+
+    const res = await request<ApiResponse<{ content: BackendProductResponse[] }>>(
+      `/admin/products?${params.toString()}`
+    );
+    return (res.data?.content || []).map(mapBackendProductToAdminItem);
+  },
+
+  toggleProductStatus: async (id: number, currentProduct: AdminProductItem): Promise<void> => {
+    const nextStatus = currentProduct.status === 'ACTIVE' ? 'HIDDEN' : 'AVAILABLE';
+    await request<ApiResponse<BackendProductResponse>>(`/admin/products/${id}`, {
+      method: 'PUT',
+      body: JSON.stringify({
+        name: currentProduct.name,
+        description: currentProduct.description,
+        categoryId: currentProduct.categoryId,
+        price: currentProduct.price,
+        unit: 'KG',
+        status: nextStatus,
+      }),
+    });
+  },
+
+  deleteProduct: async (id: number): Promise<void> => {
+    await request<ApiResponse<void>>(`/admin/products/${id}`, { method: 'DELETE' });
+  },
+
+  // ===== 3. MÃ GIẢM GIÁ (VOUCHERS) =====
+  getVouchers: async (): Promise<AdminVoucherItem[]> => {
+    const res = await request<ApiResponse<BackendVoucherResponse[]>>('/admin/vouchers');
+    return (res.data || []).map(mapBackendVoucherToAdminItem);
+  },
+
+  createVoucher: async (data: Omit<AdminVoucherItem, 'id' | 'usedCount'>): Promise<AdminVoucherItem> => {
+    const res = await request<ApiResponse<BackendVoucherResponse>>('/admin/vouchers', {
+      method: 'POST',
+      body: JSON.stringify({
+        code: data.code,
+        description: data.name,
+        discountType: data.discountType,
+        discountValue: data.discountValue,
+        minOrderAmount: data.minOrderAmount,
+        maxDiscountAmount: data.maxDiscountAmount,
+        startDate: data.startAt,
+        expiryDate: data.endAt,
+        usageLimit: data.usageLimit,
+        active: data.status === 'ACTIVE',
+      }),
+    });
+    return mapBackendVoucherToAdminItem(res.data);
+  },
+
+  updateVoucher: async (id: number, data: Partial<AdminVoucherItem>, fullItem: AdminVoucherItem): Promise<AdminVoucherItem> => {
+    const nextStatus = data.status !== undefined ? data.status : fullItem.status;
+    const res = await request<ApiResponse<BackendVoucherResponse>>(`/admin/vouchers/${id}`, {
+      method: 'PUT',
+      body: JSON.stringify({
+        code: fullItem.code,
+        description: data.name || fullItem.name,
+        discountType: data.discountType || fullItem.discountType,
+        discountValue: data.discountValue !== undefined ? data.discountValue : fullItem.discountValue,
+        minOrderAmount: data.minOrderAmount !== undefined ? data.minOrderAmount : fullItem.minOrderAmount,
+        maxDiscountAmount: data.maxDiscountAmount !== undefined ? data.maxDiscountAmount : fullItem.maxDiscountAmount,
+        startDate: data.startAt || fullItem.startAt,
+        expiryDate: data.endAt || fullItem.endAt,
+        usageLimit: data.usageLimit !== undefined ? data.usageLimit : fullItem.usageLimit,
+        active: nextStatus === 'ACTIVE',
+      }),
+    });
+    return mapBackendVoucherToAdminItem(res.data);
+  },
+
+  deleteVoucher: async (id: number): Promise<void> => {
+    await request<ApiResponse<void>>(`/admin/vouchers/${id}`, { method: 'DELETE' });
+  },
+
+  // ===== 4. LÔ HÀNG & TRUY XUẤT (BATCHES) =====
+  getBatches: async (productId?: number): Promise<BackendBatchSummary[]> => {
+    const query = productId ? `?productId=${productId}` : '';
+    const res = await request<ApiResponse<BackendBatchSummary[]>>(`/admin/batches${query}`);
+    return res.data || [];
+  },
+
+  // ===== 5. ĐƠN HÀNG (ORDERS) =====
+  getOrders: async (): Promise<AdminOrderItem[]> => {
+    const res = await request<ApiResponse<BackendOrderResponse[]>>('/admin/orders');
+    return (res.data || []).map(mapBackendOrderToAdminItem);
+  },
+
+  updateOrderStatus: async (orderId: number, status: OrderStatus): Promise<AdminOrderItem> => {
+    const res = await request<ApiResponse<BackendOrderResponse>>(`/admin/orders/${orderId}/status`, {
+      method: 'PUT',
+      body: JSON.stringify({ status }),
+    });
+    return mapBackendOrderToAdminItem(res.data);
+  },
+};
