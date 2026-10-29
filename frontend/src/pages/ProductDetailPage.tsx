@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState, type FC, type MouseEvent } from '
 import { Check } from 'lucide-react';
 import { HomeHeader } from '../components/home/HomeHeader';
 import { HomeFooter } from '../components/home/HomeFooter';
-import { AiChatWidget } from '../components/home/AiChatWidget';
+import { AiChatWidget } from '../components/ai/AiChatWidget';
 import {
   ProductBreadcrumb,
   ProductImageGallery,
@@ -13,15 +13,14 @@ import {
   ProductLightboxModal,
 } from '../components/product-detail';
 import type { DetailedProduct, ProductSku } from '../types/productDetail';
-import {
-  getDetailedProduct,
-  getSimilarProducts,
-} from '../data/productDetailData';
+import { getDetailedProduct } from '../data/productDetailData';
 import {
   shoppingService,
   isLoggedIn,
   CERT_LABELS,
+  type ProductSummary,
 } from '../services/shoppingService';
+import { aiService } from '../services/aiService';
 import {
   getStoredCartCount,
   subscribeCartCount,
@@ -334,9 +333,23 @@ export const ProductDetailPage: FC<ProductDetailPageProps> = ({
   const [lightboxImage, setLightboxImage] = useState<string | null>(null);
 
   // 8. Similar Products
-  const similarProducts = useMemo(() => {
-    return getSimilarProducts(product.categoryId, product.id);
-  }, [product.categoryId, product.id]);
+  // Gợi ý content-based từ backend (cùng danh mục / vùng miền / mùa vụ)
+  const [similar, setSimilar] = useState<{
+    productId: number;
+    list: ProductSummary[];
+  }>({ productId: 0, list: [] });
+  useEffect(() => {
+    let isMounted = true;
+    aiService
+      .relatedProducts(productId, 4)
+      .then((list) => isMounted && setSimilar({ productId, list }))
+      .catch(() => isMounted && setSimilar({ productId, list: [] }));
+    return () => {
+      isMounted = false;
+    };
+  }, [productId]);
+  // Đổi sản phẩm thì danh sách cũ tự bị bỏ qua
+  const similarProducts = similar.productId === productId ? similar.list : [];
 
   // 9. Add To Cart & Buy Now Handlers
   const [isAddingCart, setIsAddingCart] = useState<boolean>(false);
@@ -541,7 +554,7 @@ export const ProductDetailPage: FC<ProductDetailPageProps> = ({
       )}
 
       {/* Global AI Chat Assistant */}
-      <AiChatWidget />
+      <AiChatWidget onSelectProduct={onNavigateProductDetail} />
 
       {/* Global Footer */}
       <HomeFooter />

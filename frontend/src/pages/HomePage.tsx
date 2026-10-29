@@ -1,7 +1,7 @@
 import { useState, useEffect, type FC } from 'react';
 import { HomeHeader } from '../components/home/HomeHeader';
 import { HeroSection } from '../components/home/HeroSection';
-import { AiChatWidget } from '../components/home/AiChatWidget';
+import { AiChatWidget } from '../components/ai/AiChatWidget';
 import { CategoryList } from '../components/home/CategoryList';
 import { SeasonalProducts } from '../components/home/SeasonalProducts';
 import { TraceabilitySection } from '../components/home/TraceabilitySection';
@@ -207,7 +207,7 @@ export const HomePage: FC<HomePageProps> = ({
       <HomeFooter />
 
       {/* Trợ lý AI cố định góc dưới bên phải */}
-      <AiChatWidget />
+      <AiChatWidget onSelectProduct={onNavigateProductDetail} />
     </div>
   );
 };

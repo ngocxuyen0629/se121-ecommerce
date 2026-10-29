@@ -13,6 +13,7 @@ import com.example.backend.mapper.ProductMapper;
 import com.example.backend.repository.CategoryRepository;
 import com.example.backend.repository.ProductRepository;
 import com.example.backend.repository.VendorRepository;
+import com.example.backend.util.RegionResolver;
 import com.example.backend.util.SlugUtils;
 import jakarta.persistence.criteria.Predicate;
 import lombok.RequiredArgsConstructor;
@@ -202,6 +203,11 @@ public class ProductService {
     }
 
     private Specification<Product> buildSpec(ProductFilter f) {
+        // Người dùng/AI có thể nhập địa danh ("Đà Lạt") thay vì tên tỉnh lưu trong DB ("Lâm Đồng"): ánh xạ về giá trị vùng thật
+        boolean hasRegion = f.getRegion() != null && !f.getRegion().isBlank();
+        List<String> regions = hasRegion
+                ? RegionResolver.resolve(f.getRegion(), productRepository.findDistinctRegions())
+                : List.of();
         return (root, query, cb) -> {
             List<Predicate> p = new ArrayList<>();
             p.add(cb.isFalse(root.get("deleted")));
@@ -215,8 +221,12 @@ public class ProductService {
             if (f.getCategoryId() != null) {
                 p.add(cb.equal(root.get("category").get("id"), f.getCategoryId()));
             }
-            if (f.getRegion() != null && !f.getRegion().isBlank()) {
-                p.add(cb.equal(cb.lower(root.get("region")), f.getRegion().trim().toLowerCase(Locale.ROOT)));
+            if (hasRegion) {
+                if (regions.isEmpty()) {
+                    p.add(cb.equal(cb.lower(root.get("region")), f.getRegion().trim().toLowerCase(Locale.ROOT)));
+                } else {
+                    p.add(root.get("region").in(regions));
+                }
             }
             if (f.getSeason() != null) {
                 p.add(cb.equal(root.get("season"), f.getSeason()));
