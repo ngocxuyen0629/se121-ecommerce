@@ -164,3 +164,15 @@ cd ai && npm install && npm start     # cần backend đang chạy; điền OPEN
 - Gợi ý sản phẩm content-based theo danh mục, vùng miền, mùa vụ: `GET /products/{id}/recommendations`, `GET /recommendations` (qua AI service).
 - Bộ lọc `region` của `GET /api/v1/products` tự hiểu địa danh (vd `Đà Lạt` → `Lâm Đồng`) nhờ `RegionResolver`.
 - Frontend: widget chat ở `frontend/src/components/ai/`, trỏ tới AI service bằng `VITE_AI_BASE_URL` (mặc định `http://localhost:8090`).
+
+### Kiểm thử & bảo mật (Sprint 8)
+
+Bộ test E2E (khách, admin, AI), bảo mật, hiệu năng và UI nằm trong [tests/](tests/), chạy trên DB Postgres cục bộ tách biệt: xem [tests/README.md](tests/README.md). Kết quả, danh sách lỗi đã sửa và khoảng trống còn lại: [docs/SPRINT8_TEST_REPORT.md](docs/SPRINT8_TEST_REPORT.md).
+
+Biến môi trường mới của backend (đều có mặc định, xem [.env.example](.env.example)):
+
+- `JWT_SECRET` phải là chuỗi **Base64** (≥ 32 byte).
+- `CORS_ALLOWED_ORIGINS` (và `FRONTEND_URL`): chỉ các origin này được gọi API; production phải đặt domain frontend thật.
+- `LOGIN_MAX_FAILURES`, `LOGIN_WINDOW_MINUTES`: chặn dò mật khẩu (429).
+- `CACHE_TTL_SECONDS`, `CACHE_WARMUP`, `DB_POOL_SIZE`: cache API đọc công khai và pool kết nối DB.
+- API mới: `POST /api/v1/auth/logout` (thu hồi refresh token). Đăng ký công khai không còn nhận vai trò `ADMIN`; trạng thái đơn chỉ chuyển theo vòng đời PENDING → CONFIRMED → PROCESSING → SHIPPING → DELIVERED (hủy được trước khi giao).
