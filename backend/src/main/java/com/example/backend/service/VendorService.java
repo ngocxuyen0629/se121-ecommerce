@@ -3,10 +3,13 @@ package com.example.backend.service;
 import com.example.backend.dto.vendor.VendorRegisterRequest;
 import com.example.backend.dto.vendor.VendorResponse;
 import com.example.backend.dto.vendor.VendorUpdateRequest;
+import com.example.backend.entity.User;
 import com.example.backend.entity.Vendor;
+import com.example.backend.enums.Role;
 import com.example.backend.enums.VendorStatus;
 import com.example.backend.exception.ResourceNotFoundException;
 import com.example.backend.mapper.VendorMapper;
+import com.example.backend.repository.UserRepository;
 import com.example.backend.repository.VendorRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -19,6 +22,7 @@ import java.util.List;
 public class VendorService {
 
     private final VendorRepository vendorRepository;
+    private final UserRepository userRepository;
     private final VendorMapper vendorMapper;
 
     // ===== Dùng chung =====
@@ -37,11 +41,14 @@ public class VendorService {
         return vendor;
     }
 
-    // ===== Vendor tự quản lý hồ sơ =====
+    // ===== Hồ sơ của tôi (customer chưa có gian hàng cũng gọi được) =====
 
+    // Trả về null nếu tài khoản chưa từng nộp hồ sơ
     @Transactional(readOnly = true)
-    public VendorResponse getMyProfile(Long vendorId) {
-        return vendorMapper.toResponse(getVendor(vendorId));
+    public VendorResponse getMyProfile(Long userId) {
+        return vendorRepository.findById(userId)
+                .map(vendorMapper::toResponse)
+                .orElse(null);
     }
 
     @Transactional
@@ -56,15 +63,18 @@ public class VendorService {
         return vendorMapper.toResponse(vendorRepository.save(vendor));
     }
 
-    // Nộp (hoặc nộp lại sau khi bị từ chối) hồ sơ mở gian hàng
+    // Nộp lần đầu / nộp lại hồ sơ mở gian hàng
     @Transactional
-    public VendorResponse submitApplication(Long vendorId, VendorRegisterRequest request) {
-        Vendor vendor = getVendor(vendorId);
+    public VendorResponse submitApplication(Long userId, VendorRegisterRequest request) {
+        User user = userRepository.findById(userId)
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy tài khoản"));
 
-        if (vendor.getStatus() == VendorStatus.APPROVED) {
+        Vendor vendor = vendorRepository.findById(userId).orElse(null);
+        if (vendor == null) {
+            vendor = Vendor.builder().user(user).build();
+        } else if (vendor.getStatus() == VendorStatus.APPROVED) {
             throw new IllegalStateException("Gian hàng đã được duyệt, không cần nộp lại hồ sơ");
-        }
-        if (vendor.getStatus() == VendorStatus.LOCKED) {
+        } else if (vendor.getStatus() == VendorStatus.LOCKED) {
             throw new IllegalStateException("Gian hàng đã bị khóa, vui lòng liên hệ quản trị viên");
         }
 
@@ -83,11 +93,12 @@ public class VendorService {
         vendor.setIdCardBackUrl(request.getIdCardBackUrl());
         vendor.setLandUseCertUrl(request.getLandUseCertUrl());
         vendor.setDescription(request.getDescription());
-        vendor.setAvatarUrl(request.getAvatarUrl());
+        if (request.getAvatarUrl() != null) {
+            vendor.setAvatarUrl(request.getAvatarUrl());
+        }
 
         vendor.setStatus(VendorStatus.PENDING_APPROVAL);
         vendor.setRejectionReason(null);
-
         return vendorMapper.toResponse(vendorRepository.save(vendor));
     }
 
@@ -114,6 +125,13 @@ public class VendorService {
         }
         vendor.setStatus(VendorStatus.APPROVED);
         vendor.setRejectionReason(null);
+
+        // Customer được duyệt mở gian hàng thì chuyển sang role VENDOR
+        // (hồ sơ Customer vẫn giữ nguyên nên vẫn mua hàng bình thường)
+        User user = vendor.getUser();
+        if (user.getRole() == Role.CUSTOMER) {
+            user.setRole(Role.VENDOR);
+        }
         return vendorMapper.toResponse(vendorRepository.save(vendor));
     }
 

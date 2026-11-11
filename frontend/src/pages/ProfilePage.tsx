@@ -24,6 +24,7 @@ interface ProfilePageProps {
   onNavigateProducts?: (categoryId?: number, keyword?: string) => void;
   currentUser?: { fullName?: string; email?: string } | null;
   onLogout?: () => void;
+  onNavigateVendorRegister?: () => void;
 }
 
 const getTabFromUrl = (fallback: string = 'personal_info'): string => {
@@ -48,6 +49,7 @@ export const ProfilePage: FC<ProfilePageProps> = ({
   onNavigateProducts,
   currentUser,
   onLogout,
+  onNavigateVendorRegister,
 }) => {
   // Profile trống dùng khi chưa đăng nhập hoặc chưa có dữ liệu
   const emptyProfile: UserProfile = {
@@ -334,6 +336,7 @@ export const ProfilePage: FC<ProfilePageProps> = ({
             activeNavId={activeNavId}
             onSelectNav={(id) => handleSelectTab(id)}
             onLogout={handleLogout}
+            onStartSelling={onNavigateVendorRegister}
           />
 
           {/* Right Section Content */}
