@@ -44,9 +44,3 @@ export interface VendorApplicationPayload {
   description?: string;
   avatarUrl?: string;
 }
-
-export interface UploadedFile {
-  url: string;
-  fileName: string;
-  size: number;
-}
