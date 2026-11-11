@@ -6,6 +6,7 @@ import com.example.backend.dto.vendor.VendorUpdateRequest;
 import com.example.backend.entity.User;
 import com.example.backend.entity.Vendor;
 import com.example.backend.enums.Role;
+import com.example.backend.enums.UploadType;
 import com.example.backend.enums.VendorStatus;
 import com.example.backend.exception.ResourceNotFoundException;
 import com.example.backend.mapper.VendorMapper;
@@ -24,6 +25,7 @@ public class VendorService {
     private final VendorRepository vendorRepository;
     private final UserRepository userRepository;
     private final VendorMapper vendorMapper;
+    private final CloudinaryService cloudinaryService;
 
     // ===== Dùng chung =====
 
@@ -77,6 +79,12 @@ public class VendorService {
         } else if (vendor.getStatus() == VendorStatus.LOCKED) {
             throw new IllegalStateException("Gian hàng đã bị khóa, vui lòng liên hệ quản trị viên");
         }
+
+        // Giấy tờ phải là file đã upload lên Cloudinary của hệ thống
+        validateDocumentUrl(request.getBusinessLicenseUrl());
+        validateDocumentUrl(request.getIdCardFrontUrl());
+        validateDocumentUrl(request.getIdCardBackUrl());
+        validateDocumentUrl(request.getLandUseCertUrl());
 
         vendor.setRepresentativeName(request.getRepresentativeName());
         vendor.setPhoneNumber(request.getPhoneNumber());
@@ -164,5 +172,11 @@ public class VendorService {
         }
         vendor.setStatus(VendorStatus.APPROVED);
         return vendorMapper.toResponse(vendorRepository.save(vendor));
+    }
+
+    private void validateDocumentUrl(String url) {
+        if (url != null && !url.isBlank() && !cloudinaryService.isValidUrl(url, UploadType.VENDOR_DOCUMENT)) {
+            throw new IllegalArgumentException("Đường dẫn tài liệu không hợp lệ");
+        }
     }
 }

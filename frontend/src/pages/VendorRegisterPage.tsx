@@ -30,6 +30,7 @@ import { ProfileBreadcrumb } from '../components/profile/ProfileBreadcrumb';
 import { ProfileFooter } from '../components/profile/ProfileFooter';
 import { FileUploadSlot, type DocValue } from '../components/vendor-register/FileUploadSlot';
 import { vendorService } from '../services/vendorService';
+import { uploadService } from '../services/uploadService';
 import { getStoredCartCount, subscribeCartCount } from '../services/cartStorage';
 import type { BusinessType, VendorApplicationPayload, VendorProfile } from '../types/vendor';
 import farmBanner from '../assets/farm-banner.jpg';
@@ -253,7 +254,7 @@ export const VendorRegisterPage: FC<VendorRegisterPageProps> = ({
     }
     setUploading(slotKey);
     try {
-      const res = await vendorService.uploadFile(file);
+      const res = await uploadService.upload(file, 'VENDOR_DOCUMENT');
       return { url: res.url, fileName: res.fileName || file.name, size: res.size || file.size };
     } catch (err) {
       showToast((err as Error).message || 'Tải tệp lên thất bại', 'error');

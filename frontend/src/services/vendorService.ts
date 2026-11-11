@@ -1,5 +1,5 @@
 import { request } from './apiClient';
-import type { UploadedFile, VendorApplicationPayload, VendorProfile } from '../types/vendor';
+import type { VendorApplicationPayload, VendorProfile } from '../types/vendor';
 
 interface ApiResponse<T> {
   status: string;
@@ -25,20 +25,6 @@ export const vendorService = {
     const res = await request<ApiResponse<VendorProfile>>('/vendor/me/application', {
       method: 'POST',
       body: JSON.stringify(payload),
-    });
-    return res.data;
-  },
-
-  /**
-   * Upload 1 file giấy tờ (JPG, PNG, WEBP, PDF, tối đa 10MB)
-   * POST /api/v1/files/upload
-   */
-  uploadFile: async (file: File): Promise<UploadedFile> => {
-    const formData = new FormData();
-    formData.append('file', file);
-    const res = await request<ApiResponse<UploadedFile>>('/files/upload', {
-      method: 'POST',
-      body: formData,
     });
     return res.data;
   },
