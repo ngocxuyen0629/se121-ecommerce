@@ -59,6 +59,7 @@ public class AuthService {
             Vendor vendor = Vendor.builder()
                     .user(user)
                     .name(request.getFullName())
+                    .phoneNumber(request.getPhoneNumber())
                     .build();
             user.setVendor(vendor);
         }
