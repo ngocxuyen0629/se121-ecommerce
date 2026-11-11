@@ -1,0 +1,16 @@
+{
+  "name": "nong-san-system-tests",
+  "version": "1.0.0",
+  "private": true,
+  "description": "E2E, bảo mật và hiệu năng (Sprint 8). Chạy trên DB cục bộ tách biệt, không đụng DB dùng chung.",
+  "type": "module",
+  "scripts": {
+    "test:e2e": "node --test --test-concurrency=1 \"e2e/*.test.js\"",
+    "test:security": "node --test --test-concurrency=1 \"security/*.test.js\"",
+    "test:perf": "node perf/load.js",
+    "test": "node --test --test-concurrency=1 \"e2e/*.test.js\" \"security/*.test.js\""
+  },
+  "engines": {
+    "node": ">=20.12"
+  }
+}

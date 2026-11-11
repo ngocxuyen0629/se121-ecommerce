@@ -337,31 +337,10 @@ export const DETAILED_PRODUCTS_DATABASE: Record<number, DetailedProduct> = {
     images: [
       {
         id: 1,
-        imageUrl: 'https://images.unsplash.com/photo-1587132137056-bfbf0166836e?w=800&q=85',
+        imageUrl: '/products/p8.jpg',
         isPrimary: true,
         order: 1,
-        altText: 'Múi sầu riêng Ri6 cơm vàng óng béo ngậy',
-      },
-      {
-        id: 2,
-        imageUrl: 'https://images.unsplash.com/photo-1543339308-43e59d6b73a6?w=800&q=85',
-        isPrimary: false,
-        order: 2,
-        altText: 'Trái sầu riêng Ri6 nguyên gai đẹp mắt',
-      },
-      {
-        id: 3,
-        imageUrl: 'https://images.unsplash.com/photo-1528825871115-3581a5387919?w=800&q=85',
-        isPrimary: false,
-        order: 3,
-        altText: 'Cơm sầu riêng tách múi béo ngậy',
-      },
-      {
-        id: 4,
-        imageUrl: 'https://images.unsplash.com/photo-1619566636858-adf3ef46400b?w=800&q=85',
-        isPrimary: false,
-        order: 4,
-        altText: 'Trái cây nhiệt đới tuyển chọn',
+        altText: 'Ảnh sản phẩm',
       },
     ],
     attributes: [
@@ -540,17 +519,10 @@ export const DETAILED_PRODUCTS_DATABASE: Record<number, DetailedProduct> = {
     images: [
       {
         id: 1,
-        imageUrl: 'https://images.unsplash.com/photo-1577234286642-fc512a5f8f11?w=800&q=85',
+        imageUrl: '/products/p7.jpg',
         isPrimary: true,
         order: 1,
-        altText: 'Bưởi da xanh ruột hồng tép mọng nước',
-      },
-      {
-        id: 2,
-        imageUrl: 'https://images.unsplash.com/photo-1619566636858-adf3ef46400b?w=800&q=85',
-        isPrimary: false,
-        order: 2,
-        altText: 'Trái bưởi da xanh vỏ mỏng tròn đều',
+        altText: 'Ảnh sản phẩm',
       },
     ],
     attributes: [
@@ -687,17 +659,10 @@ export const DETAILED_PRODUCTS_DATABASE: Record<number, DetailedProduct> = {
     images: [
       {
         id: 1,
-        imageUrl: 'https://images.unsplash.com/photo-1576045057995-568f588f82fb?w=800&q=85',
+        imageUrl: '/products/p104.jpg',
         isPrimary: true,
         order: 1,
-        altText: 'Cải bó xôi baby xanh mướt tươi giòn',
-      },
-      {
-        id: 2,
-        imageUrl: 'https://images.unsplash.com/photo-1540420773420-3366772f4999?w=800&q=85',
-        isPrimary: false,
-        order: 2,
-        altText: 'Rau xanh thu hái tại nông trại',
+        altText: 'Ảnh sản phẩm',
       },
     ],
     attributes: [

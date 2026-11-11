@@ -1762,3 +1762,101 @@
   font-size: 13px;
   color: #5d6b5c;
 }
+
+/* ===== Đánh giá sản phẩm (thiết kế lại) ===== */
+.rv-top {
+  display: grid;
+  grid-template-columns: 200px 1fr 220px;
+  gap: 32px;
+  align-items: center;
+  padding: 28px 32px;
+  border-radius: 24px;
+  background: radial-gradient(420px 200px at 0% 0%, rgba(249, 237, 178, 0.55), transparent 70%), #f8fbf3;
+  border: 1px solid #c7d9b5;
+}
+.rv-score { text-align: center; }
+.rv-score__num { font: 600 56px/1 var(--font-display); color: #001910; }
+.rv-score__num span { font-size: 18px; color: #5d6b5c; margin-left: 2px; }
+.rv-score__stars { display: flex; justify-content: center; gap: 2px; margin: 10px 0 8px; }
+.rv-score__total { font-size: 13px; color: #4a5a42; }
+
+.rv-bars { display: flex; flex-direction: column; gap: 6px; }
+.rv-bar {
+  display: grid;
+  grid-template-columns: 38px 1fr 28px;
+  align-items: center;
+  gap: 10px;
+  padding: 4px 8px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  font: 600 13px var(--font-body);
+  color: #2f3d31;
+  cursor: pointer;
+  transition: background-color 0.2s;
+}
+.rv-bar:hover { background: rgba(56, 87, 35, 0.08); }
+.rv-bar--active { background: rgba(56, 87, 35, 0.14); }
+.rv-bar__label { display: inline-flex; align-items: center; gap: 3px; }
+.rv-bar__track { height: 8px; border-radius: 8px; background: #e3edd6; overflow: hidden; }
+.rv-bar__fill { display: block; height: 100%; border-radius: 8px; background: linear-gradient(90deg, #94ab71, #385723); transition: width 0.5s cubic-bezier(0.16, 1, 0.3, 1); }
+.rv-bar__count { text-align: right; color: #5d6b5c; font-weight: 500; }
+.rv-clear { align-self: flex-start; margin: 4px 0 0 8px; background: none; border: 0; font: 600 12.5px var(--font-body); color: #385723; text-decoration: underline; cursor: pointer; }
+
+.rv-write { display: flex; justify-content: center; }
+.rv-write .pdetail-write-review-btn { width: 100%; justify-content: center; border-radius: 999px; min-height: 46px; }
+.rv-write .pdetail-review-hint { text-align: center; line-height: 1.5; justify-content: center; background: #fff; border: 1px dashed #c7d9b5; border-radius: 14px; padding: 12px 14px; }
+
+.rv-card {
+  padding: 20px 22px;
+  margin-top: 14px;
+  border-radius: 20px;
+  background: #fff;
+  border: 1px solid #ece6d6 !important;
+  box-shadow: var(--shadow-soft);
+  transition: transform 0.25s ease, box-shadow 0.25s ease;
+}
+.rv-card:hover { transform: translateY(-2px); box-shadow: var(--shadow-lift); }
+.rv-card .pdetail-review-avatar { width: 46px; height: 46px; border: 2px solid #c7d9b5; }
+.rv-card .pdetail-review-comment { margin-top: 12px; font-size: 15px; line-height: 1.7; color: #2f3d31; padding-left: 58px; }
+
+@media (max-width: 860px) {
+  .rv-top { grid-template-columns: 1fr; gap: 20px; padding: 22px; }
+  .rv-card .pdetail-review-comment { padding-left: 0; }
+}
+
+/* Trạng thái đang tải / lỗi khi chưa có dữ liệu sản phẩm thật */
+.pdetail-status {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  min-height: 55vh;
+  color: #5d6b5c;
+  text-align: center;
+}
+
+.pdetail-status__spinner {
+  width: 36px;
+  height: 36px;
+  border: 3px solid #dde9cf;
+  border-top-color: #385723;
+  border-radius: 50%;
+  animation: pdetail-spin 0.8s linear infinite;
+}
+
+.pdetail-status__btn {
+  padding: 8px 18px;
+  border: none;
+  border-radius: 999px;
+  background: #385723;
+  color: #fff;
+  cursor: pointer;
+}
+
+@keyframes pdetail-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}

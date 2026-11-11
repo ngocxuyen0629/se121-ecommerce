@@ -36,4 +36,10 @@ public class AuthController {
         return ApiResponse.success(response, "Cấp mới Access Token thành công");
     }
 
+    @PostMapping("/logout")
+    public ResponseEntity<ApiResponse<Void>> logout(@Valid @RequestBody RefreshTokenRequest request) {
+        authService.logout(request);
+        return ApiResponse.success(null, "Đăng xuất thành công");
+    }
+
 }

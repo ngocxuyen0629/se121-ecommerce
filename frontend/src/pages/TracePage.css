@@ -5,55 +5,40 @@
   font-family: var(--font-body);
 }
 
-.trace-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-  max-width: 1040px;
-  margin: 0 auto;
-  padding: 18px 20px;
-}
-.trace-header__logo {
-  background: none;
-  border: 0;
-  padding: 0;
-  cursor: pointer;
-}
-.trace-header__back {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  min-height: 44px;
-  padding: 0 16px;
-  border-radius: 999px;
-  border: 1px solid #c7d9b5;
-  background: #fff;
-  color: #385723;
-  font: 700 14px var(--font-body);
-  cursor: pointer;
-  transition: background-color 0.2s;
-}
-.trace-header__back:hover {
-  background: #f1f6ea;
-}
+
+.trace-page { display: flex; flex-direction: column; }
 
 .trace-main {
-  max-width: 1040px;
+  width: 100%;
+  max-width: 1360px;
   margin: 0 auto;
-  padding: 8px 20px 64px;
+  padding: 0 20px 72px;
   display: flex;
   flex-direction: column;
-  gap: 20px;
+  gap: 22px;
+  flex: 1;
 }
+
+.trace-breadcrumb {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 16px 0 0;
+  font-size: 13px;
+  color: #5d6b5c;
+}
+.trace-breadcrumb button { background: none; border: 0; padding: 0; font: inherit; color: inherit; cursor: pointer; }
+.trace-breadcrumb button:hover { color: #385723; }
+.trace-breadcrumb strong { color: #14231a; font-weight: 600; }
 
 /* Hero */
 .trace-hero {
   display: grid;
-  grid-template-columns: 200px 1fr 200px;
-  gap: 28px;
+  grid-template-columns: 260px 1fr 220px;
+  gap: 36px;
   align-items: center;
-  padding: 28px;
+  padding: 36px 40px;
   border-radius: 28px;
   color: #fff;
   background: radial-gradient(500px 220px at 90% 0%, rgba(249, 237, 178, 0.18), transparent 70%),
@@ -61,8 +46,8 @@
   box-shadow: 0 20px 48px rgba(0, 25, 16, 0.2);
 }
 .trace-hero__img {
-  width: 200px;
-  height: 200px;
+  width: 260px;
+  height: 260px;
   object-fit: cover;
   border-radius: 20px;
   box-shadow: 0 10px 28px rgba(0, 0, 0, 0.3);
@@ -142,11 +127,6 @@
 }
 
 /* Cards */
-.trace-grid {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 20px;
-}
 .trace-card {
   background: #fff;
   border: 1px solid #ece6d6;
@@ -372,7 +352,59 @@
   .trace-hero__meta {
     justify-content: center;
   }
-  .trace-grid {
-    grid-template-columns: 1fr;
   }
+
+.trace-hero__farm { margin-top: 12px; font-size: 15px; color: rgba(255, 255, 255, 0.85); }
+.trace-hero__farm strong { color: #f9edb2; }
+
+/* Dải số liệu nhanh */
+.trace-stats {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 16px;
+}
+.trace-stat {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 18px 20px;
+  border-radius: 20px;
+  background: #fff;
+  border: 1px solid #ece6d6;
+  box-shadow: var(--shadow-soft);
+}
+.trace-stat > svg {
+  flex: none;
+  width: 44px;
+  height: 44px;
+  padding: 11px;
+  border-radius: 14px;
+  background: #f1f6ea;
+  color: #385723;
+}
+.trace-stat span { display: block; font-size: 12.5px; color: #5d6b5c; }
+.trace-stat strong { font: 600 19px var(--font-display); color: #001910; }
+
+/* Bố cục 2 cột: hành trình bên trái, thông tin bên phải */
+.trace-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr);
+  gap: 22px;
+  align-items: start;
+}
+.trace-col { display: flex; flex-direction: column; gap: 22px; min-width: 0; }
+.trace-process { font-size: 15px; line-height: 1.7; color: #4a5a42; padding: 14px 16px; margin-bottom: 8px; border-radius: 14px; background: #f8fbf3; border-left: 4px solid #94ab71; }
+.trace-card--note p { font-size: 15px; line-height: 1.7; color: #385723; }
+.trace-card--note { background: linear-gradient(135deg, #f1f6ea, #fff9e0); border-color: #c7d9b5; }
+.trace-timeline li { padding-bottom: 2px; }
+.trace-timeline strong { font-size: 17px; }
+.trace-certs { grid-template-columns: 1fr; }
+
+@media (max-width: 1100px) {
+  .trace-stats { grid-template-columns: repeat(2, 1fr); }
+  .trace-layout { grid-template-columns: 1fr; }
+}
+@media (max-width: 640px) {
+  .trace-stats { grid-template-columns: 1fr; }
+  .trace-hero { padding: 24px 20px; }
 }

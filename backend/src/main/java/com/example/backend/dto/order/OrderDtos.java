@@ -98,5 +98,7 @@ public final class OrderDtos {
         private String transactionCode;
         private List<ItemResponse> items;
         private LocalDateTime createdAt;
+        // Chỉ có ở chi tiết đơn / kết quả tạo đơn (không có trong danh sách): thông tin thanh toán, với chuyển khoản gồm mã QR
+        private com.example.backend.dto.payment.PaymentDtos.PaymentInfo payment;
     }
 }

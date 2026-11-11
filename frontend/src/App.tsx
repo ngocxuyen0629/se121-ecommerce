@@ -13,6 +13,8 @@ import { AdminPage } from './pages/AdminPage';
 import { VendorRegisterPage } from './pages/VendorRegisterPage';
 import { clearStoredCartItems } from './services/cartStorage';
 import { userService } from './services/userService';
+import { authService } from './services/authService';
+import { chatStore } from './components/ai/chatStore';
 
 import type { AuthTab } from './types/auth';
 import type { AdminTabKey } from './components/admin/AdminSidebar';
@@ -152,6 +154,10 @@ function App() {
   });
 
   const handleLogout = () => {
+    // Thu hồi refresh token ở server trước khi xóa khỏi trình duyệt, và xóa lịch sử chat của người dùng này
+    const refreshToken = localStorage.getItem('refreshToken') || sessionStorage.getItem('refreshToken');
+    void authService.logout(refreshToken);
+    chatStore.reset();
     localStorage.removeItem('accessToken');
     localStorage.removeItem('refreshToken');
     localStorage.removeItem('user');
@@ -322,6 +328,12 @@ function App() {
         code={routeInfo.traceCode || ''}
         onNavigateHome={handleNavigateHome}
         onNavigateProductDetail={handleNavigateProductDetail}
+        onNavigateAuth={(tab) => handleNavigateAuth(tab || 'login')}
+        onNavigateProfile={(tab) => handleNavigateProfile(tab || 'personal_info')}
+        onNavigateCart={() => go('cart', '/cart')}
+        onNavigateProducts={handleNavigateProducts}
+        currentUser={currentUser}
+        onLogout={handleLogout}
       />
     );
   }
@@ -329,6 +341,7 @@ function App() {
   if (routeInfo.page === 'product-detail') {
     return (
       <ProductDetailPage
+        key={routeInfo.productId}
         productId={routeInfo.productId || 101}
         onNavigateHome={handleNavigateHome}
         onNavigateCart={() => go('cart', '/cart')}

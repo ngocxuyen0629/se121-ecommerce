@@ -1,4 +1,4 @@
-import { useEffect, useState, type FC } from 'react';
+import { useEffect, useRef, useState, type FC } from 'react';
 import {
   ShieldCheck,
   Truck,
@@ -72,7 +72,9 @@ export const CheckoutPage: FC<CheckoutPageProps> = ({
   });
   const [loadingItems, setLoadingItems] = useState(true);
   const [cartCount, setCartCount] = useState<number>(() => getStoredCartCount());
-  const [paymentMethod, setPaymentMethod] = useState<'VNPAY' | 'MOMO' | 'CARD' | 'COD'>('VNPAY');
+  const [paymentMethod, setPaymentMethod] = useState<'VNPAY' | 'MOMO' | 'CARD' | 'COD' | 'BANK_TRANSFER'>('VNPAY');
+  // Idempotency-Key của lần đặt hàng hiện tại: giữ nguyên khi thử lại cùng nội dung, đổi khi nội dung đặt hàng thay đổi
+  const idempotencyRef = useRef<{ signature: string; key: string } | null>(null);
 
   // Voucher
   const [voucherCode, setVoucherCode] = useState('');
@@ -412,12 +414,17 @@ export const CheckoutPage: FC<CheckoutPageProps> = ({
     setError(null);
 
     try {
-      const order = await shoppingService.createOrder({
+      const payload = {
         addressId: selectedAddressId,
-        paymentMethod: paymentMethod === 'COD' ? 'COD' : (paymentMethod as any),
+        paymentMethod,
         voucherCode: voucherApplied && appliedVoucherCode ? appliedVoucherCode : undefined,
         note: driverNote,
-      });
+      };
+      const signature = JSON.stringify(payload);
+      if (idempotencyRef.current?.signature !== signature) {
+        idempotencyRef.current = { signature, key: crypto.randomUUID() };
+      }
+      const order = await shoppingService.createOrder(payload, idempotencyRef.current.key);
       sessionStorage.removeItem('checkout_selected_items');
       onOrderCreated(order);
     } catch (e) {
@@ -671,6 +678,30 @@ export const CheckoutPage: FC<CheckoutPageProps> = ({
               </div>
 
               <div className="payment-methods-list">
+                {/* Chuyển khoản ngân hàng (VietQR) */}
+                <div
+                  className={`payment-card ${paymentMethod === 'BANK_TRANSFER' ? 'payment-card--active' : ''}`}
+                  onClick={() => setPaymentMethod('BANK_TRANSFER')}
+                >
+                  <div className="payment-card__left">
+                    <input
+                      type="radio"
+                      name="payment"
+                      checked={paymentMethod === 'BANK_TRANSFER'}
+                      onChange={() => setPaymentMethod('BANK_TRANSFER')}
+                      className="payment-card__radio"
+                    />
+                    <div className="payment-card__icon-box payment-card__icon-box--cod">🏦</div>
+                    <div>
+                      <div className="payment-card__title">Chuyển khoản ngân hàng (QR)</div>
+                      <div className="payment-card__desc">
+                        Quét mã VietQR bằng app ngân hàng, nội dung chuyển khoản điền sẵn
+                      </div>
+                    </div>
+                  </div>
+                  <span className="payment-card__badge payment-card__badge--green">Xác nhận tự động</span>
+                </div>
+
                 {/* VNPAY */}
                 <div
                   className={`payment-card ${paymentMethod === 'VNPAY' ? 'payment-card--active' : ''}`}

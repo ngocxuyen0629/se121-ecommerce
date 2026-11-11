@@ -1,7 +1,8 @@
 import { useState, useEffect, type FC } from 'react';
 import { HomeHeader } from '../components/home/HomeHeader';
 import { HeroSection } from '../components/home/HeroSection';
-import { AiChatWidget } from '../components/home/AiChatWidget';
+import { AiChatWidget } from '../components/ai/AiChatWidget';
+import { RecommendedProducts } from '../components/ai/RecommendedProducts';
 import { CategoryList } from '../components/home/CategoryList';
 import { SeasonalProducts } from '../components/home/SeasonalProducts';
 import { TraceabilitySection } from '../components/home/TraceabilitySection';
@@ -18,6 +19,7 @@ import {
   saveStoredCartItems,
   clearStoredCartItems,
 } from '../services/cartStorage';
+import { consumePendingSection } from '../utils/scrollToSection';
 import './HomePage.css';
 
 interface HomePageProps {
@@ -111,6 +113,9 @@ export const HomePage: FC<HomePageProps> = ({
     return unsubscribe;
   }, []);
 
+  // Đến từ tab điều hướng ở trang khác: cuộn tới section đã chọn
+  useEffect(() => consumePendingSection(), []);
+
   const showToast = (msg: string) => {
     setToastMessage(msg);
     setTimeout(() => {
@@ -194,6 +199,10 @@ export const HomePage: FC<HomePageProps> = ({
           onAddToCart={handleAddToCart}
           onSelectProduct={onNavigateProductDetail}
         />
+        <RecommendedProducts
+          onAddToCart={handleAddToCart}
+          onSelectProduct={onNavigateProductDetail}
+        />
         <TraceabilitySection onLookup={onNavigateTrace} />
         <FlashDeals onAddToCart={handleAddToCart} />
         <FarmerStories />
@@ -203,7 +212,7 @@ export const HomePage: FC<HomePageProps> = ({
       <HomeFooter />
 
       {/* Trợ lý AI cố định góc dưới bên phải */}
-      <AiChatWidget />
+      <AiChatWidget onSelectProduct={onNavigateProductDetail} />
     </div>
   );
 };

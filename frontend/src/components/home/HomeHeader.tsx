@@ -18,6 +18,7 @@ import {
   ShieldCheck,
 } from 'lucide-react';
 import { Logo } from '../common/Logo';
+import { scrollToSection, setPendingSection } from '../../utils/scrollToSection';
 import { addressService } from '../../services/addressService';
 import type { AddressItem } from '../../types/profile';
 import { APP_CATEGORIES } from '../../data/mockProductsData';
@@ -237,13 +238,11 @@ export const HomeHeader: FC<HomeHeaderProps> = ({
       return;
     }
     const targetId = id === 'danh-muc' ? 'san-pham' : id;
-    const el = document.getElementById(targetId);
-    if (!el) {
-      if ((id === 'danh-muc' || id === 'san-pham') && onNavigateProducts) onNavigateProducts(0);
-      return;
+    if (!scrollToSection(targetId)) {
+      // Đang ở trang khác (sản phẩm, giỏ hàng, truy xuất...): về trang chủ rồi cuộn tới section
+      setPendingSection(targetId);
+      onNavigateHome();
     }
-    const headerOffset = (document.querySelector('.home-header') as HTMLElement | null)?.offsetHeight ?? 0;
-    window.scrollTo({ top: el.getBoundingClientRect().top + window.scrollY - headerOffset, behavior: 'smooth' });
   };
 
   return (

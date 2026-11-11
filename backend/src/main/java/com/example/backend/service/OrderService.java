@@ -3,6 +3,7 @@ package com.example.backend.service;
 import com.example.backend.dto.order.OrderDtos.*;
 import com.example.backend.entity.*;
 import com.example.backend.enums.OrderStatus;
+import com.example.backend.enums.PaymentMethod;
 import com.example.backend.enums.PaymentStatus;
 import com.example.backend.exception.ResourceNotFoundException;
 import com.example.backend.repository.AddressRepository;
@@ -34,6 +35,8 @@ public class OrderService {
     private final CartService cartService;
     private final VoucherService voucherService;
     private final PaymentRepository paymentRepository;
+    private final PaymentService paymentService;
+    private final RefundService refundService;
 
     @Transactional
     public PreviewResponse preview(Long customerId, String voucherCode) {
@@ -55,7 +58,7 @@ public class OrderService {
     }
 
     @Transactional
-    public OrderResponse create(Long customerId, CreateRequest request) {
+    public OrderResponse create(Long customerId, CreateRequest request, String idempotencyKey) {
         Cart cart = cartService.getOrCreateCart(customerId);
 
         Address address = addressRepository.findById(request.getAddressId())
@@ -100,6 +103,8 @@ public class OrderService {
                 .discountAmount(discount)
                 .shippingFee(shipping)
                 .totalAmount(subtotal.subtract(discount).add(shipping))
+                .idempotencyKey(idempotencyKey)
+                .idempotencyHash(idempotencyKey == null ? null : fingerprint(request))
                 .build();
 
         for (CartItem i : cart.getItems()) {
@@ -122,11 +127,66 @@ public class OrderService {
                 .paymentMethod(saved.getPaymentMethod())
                 .status(PaymentStatus.PENDING)
                 .build();
+        if (saved.getPaymentMethod() == PaymentMethod.BANK_TRANSFER) {
+            paymentService.prepareBankTransfer(saved, payment);
+        }
         paymentRepository.save(payment);
         saved.setPayment(payment);
 
         cartService.clear(customerId);
-        return toResponse(saved);
+        return toResponse(saved, true);
+    }
+
+    // Idempotency-Key: gửi lại cùng khóa (vd do timeout/bấm đúp) trả về đúng đơn đã tạo thay vì tạo thêm hoặc báo giỏ trống.
+    // Cùng khóa nhưng nội dung khác là lỗi dùng sai khóa (409).
+    @Transactional(readOnly = true)
+    public java.util.Optional<OrderResponse> findReplay(Long customerId, String idempotencyKey, CreateRequest request) {
+        if (idempotencyKey == null) {
+            return java.util.Optional.empty();
+        }
+        return orderRepository.findByCustomerIdAndIdempotencyKey(customerId, idempotencyKey).map(o -> {
+            if (!fingerprint(request).equals(o.getIdempotencyHash())) {
+                throw new com.example.backend.exception.ConflictException(
+                        "Idempotency-Key này đã được dùng cho một yêu cầu đặt hàng khác");
+            }
+            return toResponse(o, true);
+        });
+    }
+
+    static final java.util.regex.Pattern IDEMPOTENCY_KEY = java.util.regex.Pattern.compile("[A-Za-z0-9_-]{8,64}");
+
+    public static String validateIdempotencyKey(String key) {
+        if (key == null || key.isBlank()) {
+            return null;
+        }
+        if (!IDEMPOTENCY_KEY.matcher(key.trim()).matches()) {
+            throw new IllegalArgumentException("Idempotency-Key phải gồm 8-64 ký tự chữ, số, '-' hoặc '_'");
+        }
+        return key.trim();
+    }
+
+    // Dấu vân tay nội dung đặt hàng (không gồm giỏ hàng, vì giỏ đã bị dọn sau lần đặt đầu)
+    static String fingerprint(CreateRequest r) {
+        String canonical = r.getAddressId() + "|" + r.getPaymentMethod() + "|"
+                + (r.getVoucherCode() == null ? "" : r.getVoucherCode().trim().toUpperCase()) + "|"
+                + (r.getNote() == null ? "" : r.getNote().trim());
+        try {
+            byte[] hash = java.security.MessageDigest.getInstance("SHA-256")
+                    .digest(canonical.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+            return java.util.HexFormat.of().formatHex(hash);
+        } catch (java.security.NoSuchAlgorithmException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    @Transactional(readOnly = true)
+    public com.example.backend.dto.payment.PaymentDtos.PaymentInfo getMyPayment(Long customerId, Long orderId) {
+        Order order = orderRepository.findByIdAndCustomerId(orderId, customerId)
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy đơn hàng"));
+        if (order.getPayment() == null) {
+            throw new ResourceNotFoundException("Đơn hàng chưa có thông tin thanh toán");
+        }
+        return paymentService.buildInfo(order.getPayment(), true);
     }
 
     @Transactional(readOnly = true)
@@ -138,7 +198,7 @@ public class OrderService {
     @Transactional(readOnly = true)
     public OrderResponse getMyOrder(Long customerId, Long orderId) {
         return orderRepository.findByIdAndCustomerId(orderId, customerId)
-                .map(this::toResponse)
+                .map(o -> toResponse(o, true))
                 .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy đơn hàng"));
     }
 
@@ -175,7 +235,18 @@ public class OrderService {
     public OrderResponse updateOrderStatusForAdmin(Long orderId, OrderStatus newStatus) {
         Order order = orderRepository.findById(orderId)
                 .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy đơn hàng với mã ID: " + orderId));
+        validateTransition(order.getStatus(), newStatus);
+        // Đơn chuyển khoản chỉ được chuẩn bị/giao khi tiền đã về
+        if (order.getPaymentMethod() == PaymentMethod.BANK_TRANSFER
+                && (newStatus == OrderStatus.PROCESSING || newStatus == OrderStatus.SHIPPING || newStatus == OrderStatus.DELIVERED)
+                && (order.getPayment() == null || order.getPayment().getStatus() != PaymentStatus.SUCCESS)) {
+            throw new IllegalArgumentException("Đơn chuyển khoản chưa được thanh toán nên chưa thể xử lý tiếp");
+        }
         order.setStatus(newStatus);
+        // Hủy đơn đã thanh toán: ghi nhận ngay yêu cầu hoàn tiền (idempotent) để admin chuyển trả khách
+        if (newStatus == OrderStatus.CANCELLED) {
+            refundService.requestForCancelledOrder(order.getPayment());
+        }
         if (newStatus == OrderStatus.DELIVERED && order.getPayment() != null) {
             order.getPayment().setStatus(PaymentStatus.SUCCESS);
             if (order.getPayment().getPaidAt() == null) {
@@ -186,7 +257,26 @@ public class OrderService {
         return toResponse(saved);
     }
 
+    // Vòng đời đơn: PENDING → CONFIRMED → PROCESSING → SHIPPING → DELIVERED; được hủy trước khi giao đi; DELIVERED/CANCELLED là trạng thái cuối
+    static final java.util.Map<OrderStatus, java.util.Set<OrderStatus>> ALLOWED_TRANSITIONS = java.util.Map.of(
+            OrderStatus.PENDING, java.util.Set.of(OrderStatus.CONFIRMED, OrderStatus.CANCELLED),
+            OrderStatus.CONFIRMED, java.util.Set.of(OrderStatus.PROCESSING, OrderStatus.CANCELLED),
+            OrderStatus.PROCESSING, java.util.Set.of(OrderStatus.SHIPPING, OrderStatus.CANCELLED),
+            OrderStatus.SHIPPING, java.util.Set.of(OrderStatus.DELIVERED),
+            OrderStatus.DELIVERED, java.util.Set.of(),
+            OrderStatus.CANCELLED, java.util.Set.of());
+
+    static void validateTransition(OrderStatus from, OrderStatus to) {
+        if (!ALLOWED_TRANSITIONS.getOrDefault(from, java.util.Set.of()).contains(to)) {
+            throw new IllegalArgumentException("Không thể chuyển đơn hàng từ trạng thái " + from + " sang " + to);
+        }
+    }
+
     private OrderResponse toResponse(Order o) {
+        return toResponse(o, false);
+    }
+
+    private OrderResponse toResponse(Order o, boolean withPayment) {
         String cName = o.getReceiverName();
         String cPhone = o.getReceiverPhone();
         Long cId = null;
@@ -221,6 +311,7 @@ public class OrderService {
                 .customerPhone(cPhone)
                 .paymentStatus(pStatus)
                 .transactionCode(tCode)
+                .payment(withPayment && o.getPayment() != null ? paymentService.buildInfo(o.getPayment(), true) : null)
                 .items(o.getItems().stream().map(i -> ItemResponse.builder()
                         .productId(i.getProduct().getId()).productName(i.getProductName())
                         .imageUrl(i.getImageUrl()).unit(i.getUnit())

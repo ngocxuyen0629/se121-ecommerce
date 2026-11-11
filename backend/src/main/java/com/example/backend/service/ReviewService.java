@@ -1,5 +1,8 @@
 package com.example.backend.service;
 
+import com.example.backend.config.CacheConfig;
+import com.example.backend.config.EvictPublicCaches;
+import org.springframework.cache.annotation.Cacheable;
 import com.example.backend.dto.PageResponse;
 import com.example.backend.dto.review.ReviewDtos.*;
 import com.example.backend.entity.*;
@@ -26,6 +29,7 @@ public class ReviewService {
     private final CustomerRepository customerRepository;
 
     @Transactional(readOnly = true)
+    @Cacheable(cacheNames = CacheConfig.REVIEWS, key = "#productId + ':' + #rating + ':' + #page + ':' + #size", sync = true)
     public ReviewPage list(Long productId, Integer rating, int page, int size) {
         ensureProductVisible(productId);
         PageRequest pr = PageRequest.of(Math.max(page, 0), Math.max(1, Math.min(size, 50)));
@@ -65,6 +69,7 @@ public class ReviewService {
 
     // Quy tắc: chỉ khách đã nhận hàng (đơn DELIVERED) mới được đánh giá, mỗi sản phẩm một lần
     @Transactional
+    @EvictPublicCaches
     public ReviewResponse create(Long customerId, Long productId, CreateRequest req) {
         Product product = ensureProductVisible(productId);
         if (reviewRepository.existsByCustomerIdAndProductId(customerId, productId)) {

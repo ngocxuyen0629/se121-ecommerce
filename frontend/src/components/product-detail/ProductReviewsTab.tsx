@@ -149,50 +149,57 @@ export const ProductReviewsTab: FC<ProductReviewsTabProps> = ({
 
   return (
     <div className="pdetail-tab-panel">
-      <div className="pdetail-reviews-topbox">
-        <div className="pdetail-review-scorecard">
-          <div className="pdetail-scorecard-score">
+      <div className="pdetail-reviews-topbox rv-top">
+        <div className="rv-score">
+          <div className="rv-score__num">
             {average.toFixed(1)}
             <span>/5</span>
           </div>
-          <div className="pdetail-scorecard-stars">
+          <div className="rv-score__stars" aria-label={`Điểm trung bình ${average.toFixed(1)} trên 5`}>
             {Array.from({ length: 5 }).map((_, i) => (
               <Star
                 key={i}
-                size={18}
+                size={20}
                 fill={i < Math.round(average) ? '#f59e0b' : 'none'}
                 color="#f59e0b"
               />
             ))}
           </div>
-          <div className="pdetail-scorecard-total">
-            Tổng: <strong>{total}</strong> đánh giá
+          <div className="rv-score__total">
+            <strong>{total}</strong> đánh giá từ khách đã mua
           </div>
         </div>
 
-        <div className="pdetail-review-filters">
-          <span className="pdetail-review-filters__title">Lọc theo:</span>
-          <div className="pdetail-review-filter-btns">
-            <button
-              type="button"
-              className={`pdetail-rfilter-btn ${filter === null ? 'pdetail-rfilter-btn--active' : ''}`}
-              onClick={() => changeFilter(null)}
-            >
-              Tất cả ({total})
-            </button>
-            {[5, 4, 3, 2, 1].map((star) => (
+        <div className="rv-bars" role="group" aria-label="Lọc đánh giá theo số sao">
+          {[5, 4, 3, 2, 1].map((star) => {
+            const count = summary?.distribution?.[String(star)] ?? 0;
+            const pct = total > 0 ? Math.round((count / total) * 100) : 0;
+            return (
               <button
                 key={star}
                 type="button"
-                className={`pdetail-rfilter-btn ${filter === star ? 'pdetail-rfilter-btn--active' : ''}`}
-                onClick={() => changeFilter(star)}
+                className={`rv-bar ${filter === star ? 'rv-bar--active' : ''}`}
+                onClick={() => changeFilter(filter === star ? null : star)}
+                aria-pressed={filter === star}
               >
-                {star} Sao ({summary?.distribution?.[String(star)] ?? 0})
+                <span className="rv-bar__label">
+                  {star} <Star size={12} fill="#f59e0b" color="#f59e0b" />
+                </span>
+                <span className="rv-bar__track">
+                  <span className="rv-bar__fill" style={{ width: `${pct}%` }} />
+                </span>
+                <span className="rv-bar__count">{count}</span>
               </button>
-            ))}
-          </div>
-          {writeArea()}
+            );
+          })}
+          {filter !== null && (
+            <button type="button" className="rv-clear" onClick={() => changeFilter(null)}>
+              Bỏ lọc, xem tất cả
+            </button>
+          )}
         </div>
+
+        <div className="rv-write">{writeArea()}</div>
       </div>
 
       {showForm && (
@@ -262,7 +269,7 @@ export const ProductReviewsTab: FC<ProductReviewsTabProps> = ({
           </div>
         ) : (
           reviews.map((rev) => (
-            <article key={rev.id} className="pdetail-review-item">
+            <article key={rev.id} className="pdetail-review-item rv-card">
               <div className="pdetail-review-item__user-bar">
                 <img
                   src={rev.userAvatar || `https://ui-avatars.com/api/?background=C7D9B5&color=385723&name=${encodeURIComponent(rev.userName)}`}
