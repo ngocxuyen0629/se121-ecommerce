@@ -45,20 +45,25 @@ public class SecurityConfig {
                         .authenticationEntryPoint((request, response, authException) -> {
                             response.setStatus(jakarta.servlet.http.HttpServletResponse.SC_UNAUTHORIZED);
                             response.setContentType("application/json;charset=UTF-8");
-                            response.getWriter().write("{\"status\":\"error\",\"message\":\"Phiên đăng nhập đã hết hạn hoặc không hợp lệ. Vui lòng đăng nhập lại!\",\"errorCode\":\"UNAUTHORIZED\"}");
+                            response.getWriter().write(
+                                    "{\"status\":\"error\",\"message\":\"Phiên đăng nhập đã hết hạn hoặc không hợp lệ. Vui lòng đăng nhập lại!\",\"errorCode\":\"UNAUTHORIZED\"}");
                         })
                         .accessDeniedHandler((request, response, accessDeniedException) -> {
                             response.setStatus(jakarta.servlet.http.HttpServletResponse.SC_FORBIDDEN);
                             response.setContentType("application/json;charset=UTF-8");
-                            response.getWriter().write("{\"status\":\"error\",\"message\":\"Bạn không có quyền truy cập chức năng này\",\"errorCode\":\"FORBIDDEN\"}");
-                        })
-                )
+                            response.getWriter().write(
+                                    "{\"status\":\"error\",\"message\":\"Bạn không có quyền truy cập chức năng này\",\"errorCode\":\"FORBIDDEN\"}");
+                        }))
                 .authorizeHttpRequests(auth -> auth
                         // Cho phép gọi tự do không cần Token
                         .requestMatchers("/api/v1/auth/**").permitAll()
-                        .requestMatchers(HttpMethod.GET, "/api/v1/products/**", "/api/v1/categories/**", "/api/v1/traceability/**").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/api/v1/products/**", "/api/v1/categories/**",
+                                "/api/v1/traceability/**")
+                        .permitAll()
                         // Phân quyền theo role
                         .requestMatchers("/api/v1/admin/**").hasRole("ADMIN")
+                        // Hồ sơ gian hàng: customer cũng được xem / nộp hồ sơ đăng ký bán hàng
+                        .requestMatchers("/api/v1/vendor/me", "/api/v1/vendor/me/**").authenticated()
                         .requestMatchers("/api/v1/vendor/**").hasRole("VENDOR")
                         .requestMatchers(HttpMethod.POST, "/api/v1/categories/**").hasRole("ADMIN")
                         .requestMatchers(HttpMethod.PUT, "/api/v1/categories/**").hasRole("ADMIN")

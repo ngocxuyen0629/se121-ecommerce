@@ -10,6 +10,7 @@ import { CheckoutPage } from './pages/CheckoutPage';
 import { TracePage } from './pages/TracePage';
 import { OrderSuccessPage } from './pages/OrderSuccessPage';
 import { AdminPage } from './pages/AdminPage';
+import { VendorRegisterPage } from './pages/VendorRegisterPage';
 import { clearStoredCartItems } from './services/cartStorage';
 import { userService } from './services/userService';
 
@@ -17,7 +18,7 @@ import type { AuthTab } from './types/auth';
 import type { AdminTabKey } from './components/admin/AdminSidebar';
 
 interface RouteInfo {
-  page: 'trace' | 'landing' | 'home' | 'auth' | 'profile' | 'cart' | 'checkout' | 'order-success' | 'products' | 'product-detail' | 'admin';
+  page: 'trace' | 'landing' | 'home' | 'auth' | 'profile' | 'cart' | 'checkout' | 'order-success' | 'products' | 'product-detail' | 'admin' | 'vendor-register';
   productId?: number;
   traceCode?: string;
   orderId?: number;
@@ -41,6 +42,10 @@ function parseInitialRoute(): RouteInfo {
       authTab: 'login',
       profileTab: 'personal_info',
     };
+  }
+
+  if (path === '/vendor/register') {
+    return { page: 'vendor-register', authTab: 'login', profileTab: 'personal_info' };
   }
 
   if (path === '/login' || path === '/auth') {
@@ -234,6 +239,12 @@ function App() {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
+  const handleNavigateVendorRegister = () => {
+    window.history.pushState({ page: 'vendor-register' }, '', '/vendor/register');
+    setRouteInfo({ page: 'vendor-register', authTab: 'login', profileTab: 'personal_info' });
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
   const handleNavigateProductDetail = (productId: number) => {
     window.history.pushState({ page: 'product-detail', productId }, '', `/product?id=${productId}`);
     setRouteInfo({ page: 'product-detail', productId, authTab: 'login', profileTab: 'personal_info' });
@@ -278,6 +289,20 @@ function App() {
       <AdminPage
         onNavigateHome={handleNavigateHome}
         initialTab={routeInfo.adminTab || 'overview'}
+      />
+    );
+  }
+
+  if (routeInfo.page === 'vendor-register') {
+    return (
+      <VendorRegisterPage
+        onNavigateHome={handleNavigateHome}
+        onNavigateAuth={(tab) => handleNavigateAuth(tab || 'login')}
+        onNavigateProfile={(tab) => handleNavigateProfile(tab || 'personal_info')}
+        onNavigateCart={() => go('cart', '/cart')}
+        onNavigateProducts={handleNavigateProducts}
+        currentUser={currentUser}
+        onLogout={handleLogout}
       />
     );
   }
@@ -394,6 +419,7 @@ function App() {
         onNavigateProducts={handleNavigateProducts}
         currentUser={currentUser}
         onLogout={handleLogout}
+        onNavigateVendorRegister={handleNavigateVendorRegister}
         onTabChange={(tab) => {
           setRouteInfo((prev) => ({ ...prev, profileTab: tab }));
         }}

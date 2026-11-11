@@ -13,6 +13,8 @@ import {
   PhoneCall,
   Camera,
   Award,
+  Store,
+  ArrowRight,
 } from 'lucide-react';
 import type { UserProfile, ProfileNavItem } from '../../types/profile';
 import './ProfileSidebar.css';
@@ -23,6 +25,7 @@ interface ProfileSidebarProps {
   activeNavId: string;
   onSelectNav: (id: string) => void;
   onLogout?: () => void;
+  onStartSelling?: () => void;
 }
 
 export const ProfileSidebar: FC<ProfileSidebarProps> = ({
@@ -31,6 +34,7 @@ export const ProfileSidebar: FC<ProfileSidebarProps> = ({
   activeNavId,
   onSelectNav,
   onLogout,
+  onStartSelling,
 }) => {
   // Calculate progress percentage for loyalty tier
   const totalTierRange = user.maxPointsForTier - user.minPointsForTier;
@@ -184,7 +188,32 @@ export const ProfileSidebar: FC<ProfileSidebarProps> = ({
         </ul>
       </nav>
 
-      {/* 3. Priority Support Box */}
+      {/* 3. Kênh người bán: mở trang đăng ký nhà cung cấp */}
+      {onStartSelling && (
+        <div className="profile-sidebar__seller-cta">
+          <div className="profile-sidebar__seller-head">
+            <span className="profile-sidebar__seller-icon">
+              <Store size={18} />
+            </span>
+            <div>
+              <h4 className="profile-sidebar__seller-title">
+                {user.role === 'VENDOR' ? 'Gian hàng của bạn' : 'Bán hàng cùng Nông Sản Việt'}
+              </h4>
+              <p className="profile-sidebar__seller-desc">
+                {user.role === 'VENDOR'
+                  ? 'Xem hồ sơ và trạng thái gian hàng nhà vườn.'
+                  : 'Đưa nông sản sạch của bạn đến tay người tiêu dùng.'}
+              </p>
+            </div>
+          </div>
+          <button type="button" className="profile-sidebar__seller-btn" onClick={onStartSelling}>
+            {user.role === 'VENDOR' ? 'Xem hồ sơ gian hàng' : 'Bắt đầu bán hàng'}
+            <ArrowRight size={15} />
+          </button>
+        </div>
+      )}
+
+      {/* 4. Priority Support Box */}
       <div className="profile-sidebar__support-box">
         <div className="profile-sidebar__support-header">
           <div className="profile-sidebar__support-icon-wrap">

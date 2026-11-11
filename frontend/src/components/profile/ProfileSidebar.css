@@ -374,3 +374,69 @@
   padding: 2px 7px;
   border-radius: 9999px;
 }
+
+/* Kênh người bán */
+.profile-sidebar__seller-cta {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px;
+  border-radius: 14px;
+  background:
+    radial-gradient(220px 120px at 100% 0%, rgba(249, 237, 178, 0.22), transparent 70%),
+    linear-gradient(135deg, #385723 0%, #1e3a14 100%);
+  color: #fff;
+  box-shadow: 0 8px 20px rgba(0, 25, 16, 0.16);
+}
+
+.profile-sidebar__seller-head {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+}
+
+.profile-sidebar__seller-icon {
+  flex: none;
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  display: grid;
+  place-items: center;
+  background: rgba(249, 237, 178, 0.18);
+  color: #f9edb2;
+}
+
+.profile-sidebar__seller-title {
+  font-family: var(--font-body);
+  font-size: 14px;
+  font-weight: 700;
+  margin: 0;
+}
+
+.profile-sidebar__seller-desc {
+  font-size: 12px;
+  line-height: 1.45;
+  margin: 2px 0 0;
+  color: rgba(255, 255, 255, 0.8);
+}
+
+.profile-sidebar__seller-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 10px 14px;
+  border: none;
+  border-radius: 10px;
+  background: #f9edb2;
+  color: #001910;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: transform 0.2s ease, background-color 0.2s ease;
+}
+
+.profile-sidebar__seller-btn:hover {
+  background: #fff3c4;
+  transform: translateY(-1px);
+}
