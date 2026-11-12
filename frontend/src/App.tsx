@@ -147,6 +147,9 @@ function parseInitialRoute(): RouteInfo {
   };
 }
 
+// Các trang chỉ dùng được khi đã đăng nhập: đăng xuất ở đây thì chuyển về trang chủ
+const LOGIN_REQUIRED_PAGES: RouteInfo['page'][] = ['cart', 'checkout', 'order-success', 'profile', 'vendor-channel', 'admin'];
+
 function App() {
   const [routeInfo, setRouteInfo] = useState<RouteInfo>(parseInitialRoute);
 
@@ -181,6 +184,13 @@ function App() {
     sessionStorage.setItem('is_logged_out', 'true');
     clearStoredCartItems();
     setCurrentUser(null);
+    // Đang ở trang cần đăng nhập (giỏ hàng, thanh toán, tài khoản...) thì rời về trang chủ.
+    // Dùng replaceState để bấm Back không quay lại trang đó.
+    if (LOGIN_REQUIRED_PAGES.includes(routeInfo.page)) {
+      window.history.replaceState({ page: 'home' }, '', '/home');
+      setRouteInfo({ page: 'home', authTab: 'login', profileTab: 'personal_info' });
+      window.scrollTo({ top: 0 });
+    }
   };
 
   // Sync state on browser Back / Forward (popstate)

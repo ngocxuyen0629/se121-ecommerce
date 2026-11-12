@@ -73,6 +73,11 @@ export const CartPage: FC<CartPageProps> = ({
 
   const loggedIn = isLoggedIn();
 
+  // Giỏ hàng chỉ dành cho người đã đăng nhập (vào bằng URL hoặc nút Back sau khi đăng xuất thì chuyển sang đăng nhập)
+  useEffect(() => {
+    if (!loggedIn) onNavigateAuth('login');
+  }, [loggedIn, onNavigateAuth]);
+
   // Luôn lấy tên chuẩn từ API backend nếu đã đăng nhập
   useEffect(() => {
     if (!loggedIn) return;
