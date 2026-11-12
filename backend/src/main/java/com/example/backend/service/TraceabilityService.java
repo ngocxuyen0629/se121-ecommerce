@@ -33,7 +33,7 @@ import java.util.Map;
 @RequiredArgsConstructor
 public class TraceabilityService {
 
-    private static final String QR_PREFIX = "TRACE-";
+    static final String QR_PREFIX = "TRACE-";
 
     private static final Map<FarmingActivityType, String> ACTIVITY_LABELS = Map.of(
             FarmingActivityType.SOWING, "Gieo trồng",
@@ -160,7 +160,7 @@ public class TraceabilityService {
     @Transactional(readOnly = true)
     public List<LogInfo> logs(Long batchId) {
         findBatch(batchId);
-        return farmingLogRepository.findByBatchIdOrderByActivityDateAsc(batchId).stream().map(this::toLog).toList();
+        return farmingLogRepository.findByBatchIdOrderByActivityDateAsc(batchId).stream().map(TraceabilityService::toLog).toList();
     }
 
     @Transactional
@@ -280,7 +280,7 @@ public class TraceabilityService {
                                 .address(v.getAddress()).latitude(v.getLatitude()).longitude(v.getLongitude())
                                 .description(v.getDescription()).avatarUrl(v.getAvatarUrl()).build())
                 .farmingLogs(farmingLogRepository.findByBatchIdOrderByActivityDateAsc(batch.getId()).stream()
-                        .map(this::toLog).toList())
+                        .map(TraceabilityService::toLog).toList())
                 .certifications(certs)
                 .build();
     }
@@ -292,7 +292,8 @@ public class TraceabilityService {
                 .harvestDate(b.getHarvestDate()).expiryDate(b.getExpiryDate()).status(b.getStatus()).build();
     }
 
-    private LogInfo toLog(FarmingLog l) {
+    // Dùng chung với VendorTraceabilityService
+    static LogInfo toLog(FarmingLog l) {
         return LogInfo.builder().id(l.getId()).activityDate(l.getActivityDate()).activityType(l.getActivityType())
                 .activityLabel(ACTIVITY_LABELS.getOrDefault(l.getActivityType(), l.getActivityType().name()))
                 .description(l.getDescription()).build();

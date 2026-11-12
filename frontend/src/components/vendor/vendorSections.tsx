@@ -50,7 +50,6 @@ export const VENDOR_SECTIONS: VendorSection[] = [
     label: 'Truy xuất / mã QR',
     icon: <QrCode size={18} />,
     desc: 'Ghi nhật ký canh tác theo lô và tạo mã QR truy xuất cho từng sản phẩm.',
-    comingSoon: true,
   },
   {
     key: 'revenue',

@@ -12,4 +12,10 @@ public interface ProductBatchRepository extends JpaRepository<ProductBatch, Long
     List<ProductBatch> findByProductId(Long productId);
 
     boolean existsByBatchCode(String batchCode);
+
+    // Lô của gian hàng (bỏ qua sản phẩm đã xóa mềm), mới nhất trước
+    List<ProductBatch> findByProductVendorIdAndProductDeletedFalseOrderByCreatedAtDescIdDesc(Long vendorId);
+
+    List<ProductBatch> findByProductIdAndProductVendorIdAndProductDeletedFalseOrderByCreatedAtDescIdDesc(
+            Long productId, Long vendorId);
 }

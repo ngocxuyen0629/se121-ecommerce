@@ -4,8 +4,10 @@ import com.example.backend.enums.BatchStatus;
 import com.example.backend.enums.Certification;
 import com.example.backend.enums.CertificationStatus;
 import com.example.backend.enums.FarmingActivityType;
+import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Size;
 import lombok.*;
 
 import java.math.BigDecimal;
@@ -138,6 +140,49 @@ public class TraceabilityDtos {
         @NotNull(message = "Loại hoạt động không được để trống")
         private FarmingActivityType activityType;
         private String description;
+    }
+
+    // ===== Nhà vườn: lô hàng =====
+
+    @Getter
+    @Setter
+    @NoArgsConstructor
+    public static class VendorBatchRequest {
+        @NotNull(message = "Sản phẩm không được để trống")
+        private Long productId;
+        // Để trống thì hệ thống tự sinh mã lô
+        @Size(max = 50, message = "Mã lô tối đa 50 ký tự")
+        private String batchCode;
+        private LocalDate productionDate;
+        private LocalDate harvestDate;
+        private LocalDate expiryDate;
+        @DecimalMin(value = "0", message = "Sản lượng không được âm")
+        private BigDecimal quantity;
+        @DecimalMin(value = "0", message = "Số lượng còn lại không được âm")
+        private BigDecimal remainingQuantity;
+        private BatchStatus status;
+    }
+
+    @Getter
+    @Builder
+    public static class VendorBatchResponse {
+        private Long id;
+        private String batchCode;
+        private String qrCode;
+        private String scanUrl;
+        private Long productId;
+        private String productName;
+        private String productImageUrl;
+        private String unit;
+        private LocalDate productionDate;
+        private LocalDate harvestDate;
+        private LocalDate expiryDate;
+        private BigDecimal quantity;
+        private BigDecimal remainingQuantity;
+        private BatchStatus status;
+        private long farmingLogCount;
+        private LocalDateTime createdAt;
+        private LocalDateTime updatedAt;
     }
 
     @Getter
