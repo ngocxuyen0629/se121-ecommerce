@@ -100,6 +100,23 @@ export interface ProductCertificationLinkPayload {
   scopeItem: string;
 }
 
+/** Phân loại sản phẩm (VD: "Hộp 500g"), mỗi phân loại có giá riêng — khớp ProductVariantDtos.VariantResponse */
+export interface ProductVariant {
+  id: number;
+  name: string;
+  price: number;
+  /** Giá gốc hiển thị gạch ngang (phải lớn hơn giá bán) */
+  originalPrice?: number | null;
+}
+
+/** id = undefined: phân loại mới; có id: sửa phân loại đang có. Phân loại không gửi lên sẽ bị xóa. */
+export interface ProductVariantPayload {
+  id?: number;
+  name: string;
+  price: number;
+  originalPrice?: number;
+}
+
 /** Sản phẩm của nhà vườn — khớp ProductResponse */
 export interface VendorProduct {
   id: number;
@@ -108,7 +125,10 @@ export interface VendorProduct {
   description?: string | null;
   categoryId: number;
   categoryName?: string | null;
+  /** Có phân loại thì là giá thấp nhất trong các phân loại */
   price: number;
+  /** Phân loại đang bán (rỗng = bán theo giá chung) */
+  variants?: ProductVariant[] | null;
   unit: ProductUnit;
   region?: string | null;
   season?: Season | null;
@@ -133,7 +153,10 @@ export interface VendorProductPayload {
   name: string;
   description?: string;
   categoryId: number;
+  /** Có phân loại thì backend tự đặt = giá phân loại thấp nhất */
   price: number;
+  /** Phân loại (giá riêng từng loại); rỗng = bán theo giá chung */
+  variants?: ProductVariantPayload[];
   unit: ProductUnit;
   region?: string;
   season?: Season;

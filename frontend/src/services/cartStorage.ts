@@ -71,6 +71,9 @@ export function addStoredCartItem(
     price: number;
     imageUrl?: string;
     unit?: string;
+    /** Phân loại đã chọn: cùng sản phẩm khác phân loại là 2 dòng riêng */
+    variantId?: number | null;
+    variantName?: string | null;
   },
   quantity = 1,
 ): CartItem[] {
@@ -79,8 +82,9 @@ export function addStoredCartItem(
   }
 
   const currentItems = getStoredCartItems();
+  const variantId = product.variantId ?? null;
   const existingIndex = currentItems.findIndex(
-    (item) => item.productId === product.id || item.productName === product.name,
+    (item) => item.productId === product.id && (item.variantId ?? null) === variantId,
   );
 
   let updated: CartItem[];
@@ -98,6 +102,8 @@ export function addStoredCartItem(
       id: Date.now() + Math.floor(Math.random() * 10000),
       productId: product.id,
       productName: product.name,
+      variantId,
+      variantName: product.variantName ?? null,
       imageUrl: product.imageUrl || null,
       unit: product.unit || 'Kg',
       unitPrice: product.price,

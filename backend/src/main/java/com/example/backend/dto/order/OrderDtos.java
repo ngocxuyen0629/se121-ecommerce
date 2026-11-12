@@ -56,6 +56,8 @@ public final class OrderDtos {
     public static class ItemResponse {
         private Long productId;
         private String productName;
+        private Long variantId;
+        private String variantName;
         private String imageUrl;
         private String unit;
         private BigDecimal unitPrice;

@@ -6,7 +6,9 @@ import lombok.*;
 import java.math.BigDecimal;
 
 @Entity
-@Table(name = "cart_items", uniqueConstraints = @UniqueConstraint(columnNames = { "cart_id", "product_id" }))
+// Không ràng buộc unique (cart_id, product_id): cùng sản phẩm có thể nằm nhiều dòng, mỗi dòng 1 phân loại.
+// CartService tự gộp dòng trùng sản phẩm + phân loại.
+@Table(name = "cart_items")
 @Getter
 @Setter
 @NoArgsConstructor
@@ -25,6 +27,11 @@ public class CartItem {
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "product_id", nullable = false)
     private Product product;
+
+    // Phân loại đã chọn (null nếu sản phẩm không có phân loại)
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "variant_id")
+    private ProductVariant variant;
 
     @Column(name = "quantity", nullable = false, precision = 15, scale = 2)
     private BigDecimal quantity;

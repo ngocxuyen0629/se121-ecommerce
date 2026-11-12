@@ -4,9 +4,11 @@ import com.example.backend.config.EvictPublicCaches;
 import com.example.backend.dto.PageResponse;
 import com.example.backend.dto.certification.CertificationDtos.CertLinkRequest;
 import com.example.backend.dto.product.ProductResponse;
+import com.example.backend.dto.product.ProductVariantDtos.VariantRequest;
 import com.example.backend.dto.product.VendorProductRequest;
 import com.example.backend.entity.Product;
 import com.example.backend.entity.ProductCertification;
+import com.example.backend.entity.ProductVariant;
 import com.example.backend.entity.Vendor;
 import com.example.backend.entity.VendorCertification;
 import com.example.backend.enums.CertificationStatus;
@@ -68,8 +70,10 @@ public class VendorProductService {
         Vendor vendor = vendorService.getApprovedVendor(userId);
         validateMedia(req, Set.of());
         Map<Long, VendorCertification> certs = loadLinkableCerts(vendor, req.getCertificationLinks());
+        validateVariants(req.getVariants());
         Product product = productService.createEntity(req.toProductRequest(vendor.getId()));
         syncCertificationLinks(product, req.getCertificationLinks(), certs);
+        syncVariants(product, req.getVariants());
         return productMapper.toVendorResponse(productRepository.save(product));
     }
 
@@ -82,8 +86,10 @@ public class VendorProductService {
         product.getMediaList().forEach(m -> currentUrls.add(m.getUrl()));
         validateMedia(req, currentUrls);
         Map<Long, VendorCertification> certs = loadLinkableCerts(vendor, req.getCertificationLinks());
+        validateVariants(req.getVariants());
         productService.updateEntity(product, req.toProductRequest(vendor.getId()));
         syncCertificationLinks(product, req.getCertificationLinks(), certs);
+        syncVariants(product, req.getVariants());
         return productMapper.toVendorResponse(productRepository.save(product));
     }
 
@@ -203,6 +209,74 @@ public class VendorProductService {
                 product.removeCertification(pc);
             }
         });
+    }
+
+    /** Tên phân loại không trùng nhau, giá gốc (nếu có) phải lớn hơn giá bán */
+    private void validateVariants(List<VariantRequest> variants) {
+        if (variants == null || variants.isEmpty()) {
+            return;
+        }
+        Set<String> names = new HashSet<>();
+        Set<Long> ids = new HashSet<>();
+        for (VariantRequest v : variants) {
+            String name = normalizeName(v.getName());
+            if (!names.add(name.toLowerCase(Locale.ROOT))) {
+                throw new IllegalArgumentException("Phân loại \"" + name + "\" bị trùng tên");
+            }
+            if (v.getId() != null && !ids.add(v.getId())) {
+                throw new IllegalArgumentException("Phân loại bị gửi trùng");
+            }
+            if (v.getOriginalPrice() != null && v.getOriginalPrice().compareTo(v.getPrice()) <= 0) {
+                throw new IllegalArgumentException("Giá gốc của phân loại \"" + name + "\" phải lớn hơn giá bán");
+            }
+        }
+    }
+
+    /**
+     * Đồng bộ phân loại theo danh sách nhà vườn gửi lên:
+     * - Có id của phân loại đang bán → cập nhật tên / giá
+     * - Không có id → thêm mới
+     * - Phân loại cũ không còn trong danh sách → xóa mềm (giỏ hàng chứa nó sẽ báo không còn bán)
+     * Có phân loại thì giá sản phẩm = giá thấp nhất, để trang danh sách / lọc theo giá hiển thị đúng.
+     */
+    private void syncVariants(Product product, List<VariantRequest> variants) {
+        List<VariantRequest> wanted = variants != null ? variants : List.of();
+        Map<Long, ProductVariant> existing = new HashMap<>();
+        product.getActiveVariants().forEach(v -> existing.put(v.getId(), v));
+
+        Set<Long> keep = new HashSet<>();
+        int order = 0;
+        for (VariantRequest req : wanted) {
+            ProductVariant variant;
+            if (req.getId() != null) {
+                variant = existing.get(req.getId());
+                if (variant == null) {
+                    throw new IllegalArgumentException("Phân loại không tồn tại hoặc đã bị xóa, vui lòng tải lại trang");
+                }
+                keep.add(variant.getId());
+            } else {
+                variant = ProductVariant.builder().product(product).build();
+                product.getVariants().add(variant);
+            }
+            variant.setName(normalizeName(req.getName()));
+            variant.setPrice(req.getPrice());
+            variant.setOriginalPrice(req.getOriginalPrice());
+            variant.setDisplayOrder(order++);
+        }
+        existing.forEach((id, v) -> {
+            if (!keep.contains(id)) {
+                v.setDeleted(true);
+            }
+        });
+
+        product.getActiveVariants().stream()
+                .map(ProductVariant::getPrice)
+                .min(Comparator.naturalOrder())
+                .ifPresent(product::setPrice);
+    }
+
+    private static String normalizeName(String name) {
+        return name == null ? "" : name.trim().replaceAll("\\s+", " ");
     }
 
     /** Trả về đúng chuỗi lưu trên giấy (so sánh bỏ khoảng trắng thừa, không phân biệt hoa thường) */

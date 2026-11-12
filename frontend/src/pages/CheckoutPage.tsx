@@ -613,7 +613,10 @@ export const CheckoutPage: FC<CheckoutPageProps> = ({
 
                       <div className="checkout-item__details">
                         <div className="checkout-item__name-row">
-                          <span className="checkout-item__name">{item.productName}</span>
+                          <span className="checkout-item__name">
+                            {item.productName}
+                            {item.variantName ? ` · ${item.variantName}` : ''}
+                          </span>
                           {item.subTag && (
                             <span className="checkout-item__sub-tag">{item.subTag}</span>
                           )}

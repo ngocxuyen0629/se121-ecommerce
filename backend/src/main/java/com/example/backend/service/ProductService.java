@@ -154,6 +154,11 @@ public class ProductService {
         product.setCategory(category);
         product.setVendor(vendor);
         product.setPrice(request.getPrice());
+        // Sản phẩm có phân loại: giá chung luôn là giá thấp nhất của các phân loại
+        product.getActiveVariants().stream()
+                .map(com.example.backend.entity.ProductVariant::getPrice)
+                .min(java.util.Comparator.naturalOrder())
+                .ifPresent(product::setPrice);
         product.setUnit(request.getUnit());
         product.setRegion(request.getRegion());
         product.setSeason(request.getSeason());

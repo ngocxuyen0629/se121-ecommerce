@@ -312,8 +312,16 @@ export const VendorProductsSection: FC<VendorProductsSectionProps> = ({ onOpenCe
                         </div>
                       </td>
                       <td data-label="Giá bán">
-                        <span className="vprod-price">{formatPrice(p.price)}</span>
+                        <span className="vprod-price">
+                          {p.variants && p.variants.length > 0 ? 'Từ ' : ''}
+                          {formatPrice(p.price)}
+                        </span>
                         <span className="vprod-meta"> / {UNIT_LABEL[p.unit]}</span>
+                        {p.variants && p.variants.length > 0 && (
+                          <span className="vprod-meta" style={{ display: 'block' }}>
+                            {p.variants.length} phân loại
+                          </span>
+                        )}
                       </td>
                       <td data-label="Trạng thái">
                         <span className={`vprod-status vprod-status--${p.status.toLowerCase()}`}>
