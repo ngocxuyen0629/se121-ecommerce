@@ -9,6 +9,7 @@ import { VendorProductsSection } from '../components/vendor/VendorProductsSectio
 import { VendorCertificationsSection } from '../components/vendor/VendorCertificationsSection';
 import { VendorOrdersSection } from '../components/vendor/VendorOrdersSection';
 import { VendorTraceabilitySection } from '../components/vendor/VendorTraceabilitySection';
+import { VendorRevenueSection } from '../components/vendor/VendorRevenueSection';
 import { VENDOR_SECTIONS, type VendorSectionKey } from '../components/vendor/vendorSections';
 import { vendorService } from '../services/vendorService';
 import { getStoredCartCount, subscribeCartCount } from '../services/cartStorage';
@@ -229,6 +230,8 @@ export const VendorChannelPage: FC<VendorChannelPageProps> = ({
         <VendorOrdersSection />
       ) : current.key === 'traceability' ? (
         <VendorTraceabilitySection />
+      ) : current.key === 'revenue' ? (
+        <VendorRevenueSection />
       ) : (
         renderComingSoon()
       )}
