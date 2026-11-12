@@ -119,6 +119,8 @@ DB_PASSWORD=<mật khẩu do nhóm thống nhất>
 
 Lưu ý khi dùng chung:
 - Schema do Hibernate (`ddl-auto=update`) tự cập nhật khi bất kỳ ai chạy backend, nên cần merge code entity trước khi chạy để tránh lệch bảng.
+- Những thay đổi Hibernate không tự làm được (chuyển dữ liệu, xóa cột cũ...) là migration Flyway trong [backend/src/main/resources/db/migration](backend/src/main/resources/db/migration). Backend tự chạy file mới đúng một lần khi khởi động (sau khi Hibernate cập nhật bảng) và ghi vào bảng `flyway_schema_history`; không cần chạy tay. Xem quy ước trong `FlywayConfig.java`.
+- Migration chạy lên DB chung ngay khi một người chạy backend bản mới, nên cả nhóm cần pull code mới trước khi chạy tiếp (code cũ có thể không còn khớp với DB, vd V1 đã bỏ cột `users.role`). Không sửa file `V*.sql` đã chạy; muốn đổi thì thêm file version mới.
 - Dữ liệu là chung: xóa/sửa dữ liệu sẽ ảnh hưởng cả nhóm. Backup: `docker exec agri-postgres pg_dump -U $DB_USERNAME $DB_NAME > backup.sql`.
 
 ### Nạp dữ liệu demo

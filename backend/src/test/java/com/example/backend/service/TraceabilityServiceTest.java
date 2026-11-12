@@ -8,7 +8,9 @@ import com.example.backend.enums.BatchStatus;
 import com.example.backend.enums.Certification;
 import com.example.backend.enums.CertificationStatus;
 import com.example.backend.enums.FarmingActivityType;
+import com.example.backend.enums.ProductCertificationStatus;
 import com.example.backend.exception.ResourceNotFoundException;
+import com.example.backend.mapper.CertificationMapper;
 import com.example.backend.repository.*;
 import com.google.zxing.BinaryBitmap;
 import com.google.zxing.MultiFormatReader;
@@ -20,6 +22,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
+import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.test.util.ReflectionTestUtils;
 
@@ -50,6 +53,8 @@ class TraceabilityServiceTest {
     private VendorRepository vendorRepository;
     @Mock
     private VendorCertificationRepository vendorCertificationRepository;
+    @Spy
+    private CertificationMapper certificationMapper = new CertificationMapper();
 
     @InjectMocks
     private TraceabilityService service;
@@ -66,7 +71,8 @@ class TraceabilityServiceTest {
         VendorCertification cert = VendorCertification.builder().id(10L).vendor(vendor)
                 .certificationType(Certification.VIETGAP).certificateCode("VG-LD-2025-0141")
                 .status(CertificationStatus.APPROVED).build();
-        product.addCertification(ProductCertification.builder().vendorCertification(cert).build());
+        product.addCertification(ProductCertification.builder().vendorCertification(cert)
+                .status(ProductCertificationStatus.APPROVED).build());
         batch = ProductBatch.builder().id(37L).product(product).batchCode("LOT-CACHUABI")
                 .harvestDate(LocalDate.of(2026, 10, 9)).status(BatchStatus.IN_STOCK).build();
     }
@@ -87,6 +93,29 @@ class TraceabilityServiceTest {
         assertEquals("Gieo trồng", res.getFarmingLogs().get(0).getActivityLabel());
         assertEquals("VG-LD-2025-0141", res.getCertifications().get(0).getCertificateCode());
         assertEquals("LOT-CACHUABI", res.getBatch().getBatchCode());
+    }
+
+    @Test
+    void trace_hidesCertificationsNotVerifiedForProduct() {
+        VendorCertification organic = VendorCertification.builder().id(11L).vendor(vendor)
+                .certificationType(Certification.ORGANIC).certificateCode("ORG-1")
+                .status(CertificationStatus.APPROVED).build();
+        VendorCertification revoked = VendorCertification.builder().id(12L).vendor(vendor)
+                .certificationType(Certification.OCOP).certificateCode("OCOP-1")
+                .status(CertificationStatus.REJECTED).build();
+        // Liên kết chờ xác minh + liên kết đã xác minh nhưng giấy bị hủy duyệt: đều không hiển thị
+        product.addCertification(ProductCertification.builder().vendorCertification(organic)
+                .status(ProductCertificationStatus.PENDING).build());
+        product.addCertification(ProductCertification.builder().vendorCertification(revoked)
+                .status(ProductCertificationStatus.APPROVED).build());
+        TraceabilityRecord record = TraceabilityRecord.builder().batch(batch).qrCode("TRACE-LOT-CACHUABI").build();
+        when(recordRepository.findByQrCode("TRACE-LOT-CACHUABI")).thenReturn(Optional.of(record));
+        when(farmingLogRepository.findByBatchIdOrderByActivityDateAsc(37L)).thenReturn(List.of());
+
+        TraceResponse res = service.trace("TRACE-LOT-CACHUABI");
+
+        assertEquals(1, res.getCertifications().size());
+        assertEquals("VG-LD-2025-0141", res.getCertifications().get(0).getCertificateCode());
     }
 
     @Test

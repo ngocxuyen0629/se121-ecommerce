@@ -8,7 +8,9 @@ import com.example.backend.entity.*;
 import com.example.backend.enums.BatchStatus;
 import com.example.backend.enums.CertificationStatus;
 import com.example.backend.enums.FarmingActivityType;
+import com.example.backend.enums.ProductCertificationStatus;
 import com.example.backend.exception.ResourceNotFoundException;
+import com.example.backend.mapper.CertificationMapper;
 import com.example.backend.repository.*;
 import com.google.zxing.BarcodeFormat;
 import com.google.zxing.EncodeHintType;
@@ -22,6 +24,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.io.ByteArrayOutputStream;
+import java.time.LocalDateTime;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
@@ -47,6 +50,7 @@ public class TraceabilityService {
     private final ProductRepository productRepository;
     private final VendorRepository vendorRepository;
     private final VendorCertificationRepository vendorCertificationRepository;
+    private final CertificationMapper certificationMapper;
 
     @Value("${app.frontend-url:http://localhost:5173}")
     private String frontendUrl;
@@ -241,8 +245,11 @@ public class TraceabilityService {
         }
         product.getProductCertifications().clear();
         productRepository.flush();
+        // Admin tự gán = đã xác minh
+        LocalDateTime now = LocalDateTime.now();
         for (VendorCertification c : certs) {
-            product.addCertification(ProductCertification.builder().vendorCertification(c).build());
+            product.addCertification(ProductCertification.builder().vendorCertification(c)
+                    .status(ProductCertificationStatus.APPROVED).reviewedAt(now).build());
         }
         productRepository.save(product);
         return certs.stream().map(this::toCert).toList();
@@ -253,7 +260,9 @@ public class TraceabilityService {
     private TraceResponse buildTrace(ProductBatch batch, String qr) {
         Product p = batch.getProduct();
         Vendor v = p.getVendor();
+        // Chỉ chứng nhận đã được xác minh cho đúng sản phẩm này
         List<CertInfo> certs = p.getProductCertifications().stream()
+                .filter(ProductCertification::isPubliclyVisible)
                 .map(pc -> toCert(pc.getVendorCertification())).toList();
         return TraceResponse.builder()
                 .qrCode(qr).scanUrl(scanUrl(qr))
@@ -290,9 +299,7 @@ public class TraceabilityService {
     }
 
     private CertInfo toCert(VendorCertification c) {
-        return CertInfo.builder().id(c.getId()).type(c.getCertificationType()).certificateCode(c.getCertificateCode())
-                .issuer(c.getIssuer()).issueDate(c.getIssueDate()).expiryDate(c.getExpiryDate())
-                .status(c.getStatus()).documentUrl(c.getDocumentUrl()).build();
+        return certificationMapper.toCertInfo(c);
     }
 
     private ProductBatch findBatch(Long id) {

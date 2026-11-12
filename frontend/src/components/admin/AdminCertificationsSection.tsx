@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import {
   Award,
   CheckCircle2,
@@ -7,79 +7,123 @@ import {
   Calendar,
   AlertTriangle,
   Building2,
+  RotateCcw,
 } from 'lucide-react';
-import type { VendorCertificationItem, CertStatus } from '../../types/admin';
+import type { VendorCertificationItem, CertStatus, CertificationType } from '../../types/admin';
+import { AdminReviewDecisionModal } from './AdminReviewDecisionModal';
+import './AdminCertReview.css';
 
 interface AdminCertificationsSectionProps {
   certifications: VendorCertificationItem[];
-  onUpdateCertStatus: (id: number, newStatus: CertStatus) => void;
+  loading?: boolean;
+  error?: string | null;
+  onReload?: () => void;
+  /** Gọi API duyệt / từ chối; ném lỗi nếu thất bại */
+  onReview: (id: number, approved: boolean, reason?: string) => Promise<void>;
 }
+
+type StatusFilter = 'ALL' | CertStatus;
+
+const TYPE_LABEL: Record<CertificationType, string> = {
+  VIETGAP: 'VietGAP',
+  GLOBALGAP: 'GlobalGAP',
+  OCOP: 'OCOP',
+  ORGANIC: 'Hữu cơ',
+};
+
+const STATUS_LABEL: Record<CertStatus, string> = {
+  PENDING: 'Chờ kiểm duyệt',
+  APPROVED: 'Đã duyệt',
+  REJECTED: 'Bị từ chối',
+  EXPIRED: 'Hết hạn',
+};
+
+const STATUS_BADGE: Record<CertStatus, string> = {
+  PENDING: 'amber',
+  APPROVED: 'green',
+  REJECTED: 'red',
+  EXPIRED: 'red',
+};
+
+const REJECT_PRESETS = [
+  'Ảnh / bản scan bị mờ, không đọc được mã số',
+  'Mã chứng nhận không khớp với tài liệu',
+  'Danh sách sản phẩm khai không khớp với giấy chứng nhận',
+  'Giấy chứng nhận đã hết hiệu lực',
+];
+
+const today = () => new Date().toISOString().slice(0, 10);
+
+const formatDate = (iso?: string) => {
+  if (!iso) return null;
+  const d = new Date(iso);
+  return Number.isNaN(d.getTime()) ? iso : d.toLocaleDateString('vi-VN');
+};
+
+const daysLeft = (iso?: string) =>
+  iso ? Math.ceil((new Date(iso).getTime() - Date.now()) / 86400000) : null;
+
+/** Đã duyệt nhưng quá hạn → hiển thị Hết hạn */
+const displayStatus = (c: VendorCertificationItem): CertStatus =>
+  c.status === 'APPROVED' && c.expiryDate && c.expiryDate < today() ? 'EXPIRED' : c.status;
+
+type Decision = { cert: VendorCertificationItem; mode: 'approve' | 'reject' } | null;
 
 export const AdminCertificationsSection: React.FC<AdminCertificationsSectionProps> = ({
   certifications,
-  onUpdateCertStatus,
+  loading,
+  error,
+  onReload,
+  onReview,
 }) => {
-  const [filterType, setFilterType] = useState<string>('ALL');
-  const [filterStatus, setFilterStatus] = useState<string>('ALL');
+  const [filterType, setFilterType] = useState<'ALL' | CertificationType>('ALL');
+  const [filterStatus, setFilterStatus] = useState<StatusFilter>('PENDING');
+  const [decision, setDecision] = useState<Decision>(null);
 
-  const filtered = certifications.filter((c) => {
-    const matchesType = filterType === 'ALL' || c.certificationType === filterType;
-    const matchesStatus = filterStatus === 'ALL' || c.status === filterStatus;
-    return matchesType && matchesStatus;
-  });
+  const counts = useMemo(() => {
+    const c: Record<StatusFilter, number> = { ALL: certifications.length, PENDING: 0, APPROVED: 0, REJECTED: 0, EXPIRED: 0 };
+    certifications.forEach((x) => (c[displayStatus(x)] += 1));
+    return c;
+  }, [certifications]);
 
-  const getDaysLeft = (expiryDateStr: string) => {
-    const exp = new Date(expiryDateStr);
-    const now = new Date();
-    const diffTime = exp.getTime() - now.getTime();
-    return Math.ceil(diffTime / (1000 * 60 * 60 * 24));
-  };
+  const filtered = certifications
+    .filter((c) => filterType === 'ALL' || c.certificationType === filterType)
+    .filter((c) => filterStatus === 'ALL' || displayStatus(c) === filterStatus)
+    // Hàng đợi chờ duyệt: cũ nhất trước
+    .sort((a, b) =>
+      filterStatus === 'PENDING' ? a.createdAt.localeCompare(b.createdAt) : b.createdAt.localeCompare(a.createdAt),
+    );
 
-  return (
-    <div className="admin-section-container">
-      <div className="admin-section-header">
-        <div>
-          <h1 className="admin-page-title">Kiểm Duyệt Chứng Nhận Tiêu Chuẩn Nông Nghiệp</h1>
-          <p className="admin-page-desc">
-            Xác minh chứng chỉ VietGAP, GlobalGAP, OCOP, Organic tải lên từ Nông hộ & Trang trại trước khi hiển thị huy hiệu xanh.
-          </p>
+  const renderBody = () => {
+    if (loading) return <div className="acr-state">Đang tải danh sách chứng nhận...</div>;
+    if (error)
+      return (
+        <div className="acr-state acr-state--error">
+          {error}
+          {onReload && (
+            <div>
+              <button type="button" className="admin-btn admin-btn-outline admin-btn-sm" onClick={onReload}>
+                Thử lại
+              </button>
+            </div>
+          )}
         </div>
-      </div>
-
-      {/* Filter Bar */}
-      <div className="admin-filter-bar">
-        <div className="admin-tabs-list">
-          {['ALL', 'VIETGAP', 'GLOBALGAP', 'OCOP', 'ORGANIC'].map((type) => (
-            <button
-              key={type}
-              className={`admin-tab-btn ${filterType === type ? 'is-active' : ''}`}
-              onClick={() => setFilterType(type)}
-            >
-              {type === 'ALL' ? 'Tất cả tiêu chuẩn' : type}
-            </button>
-          ))}
+      );
+    if (filtered.length === 0)
+      return (
+        <div className="acr-state">
+          {filterStatus === 'PENDING' ? 'Không có chứng nhận nào đang chờ duyệt.' : 'Không có chứng nhận phù hợp bộ lọc.'}
         </div>
+      );
 
-        <div className="flex gap-2">
-          <select
-            className="admin-input-sm"
-            value={filterStatus}
-            onChange={(e) => setFilterStatus(e.target.value)}
-          >
-            <option value="ALL">Tất cả trạng thái</option>
-            <option value="PENDING">Chờ duyệt</option>
-            <option value="APPROVED">Đã phê duyệt</option>
-            <option value="REJECTED">Từ chối</option>
-          </select>
-        </div>
-      </div>
-
-      {/* Certifications Grid */}
+    return (
       <div className="admin-certs-card-grid">
         {filtered.map((cert) => {
-          const daysLeft = getDaysLeft(cert.expiryDate);
-          const isExpiringSoon = daysLeft > 0 && daysLeft <= 30;
-          const isExpired = daysLeft <= 0;
+          const st = displayStatus(cert);
+          const left = daysLeft(cert.expiryDate);
+          const isExpiringSoon = st === 'APPROVED' && left !== null && left > 0 && left <= 30;
+          const isExpired = left !== null && left <= 0;
+          const scope = cert.scopeItems ?? [];
 
           return (
             <div key={cert.id} className="admin-cert-box">
@@ -90,25 +134,12 @@ export const AdminCertificationsSection: React.FC<AdminCertificationsSectionProp
                   </div>
                   <div>
                     <span className="admin-badge badge-green font-bold text-xs">
-                      {cert.certificationType}
+                      {TYPE_LABEL[cert.certificationType] ?? cert.certificationType}
                     </span>
                     <h3 className="font-bold text-ink mt-1">Số: {cert.certificateCode}</h3>
                   </div>
                 </div>
-
-                <span
-                  className={`admin-status-badge badge-${
-                    cert.status === 'APPROVED'
-                      ? 'green'
-                      : cert.status === 'PENDING'
-                      ? 'amber'
-                      : 'red'
-                  }`}
-                >
-                  {cert.status === 'APPROVED' && 'Đã duyệt'}
-                  {cert.status === 'PENDING' && 'Chờ kiểm duyệt'}
-                  {cert.status === 'REJECTED' && 'Bị từ chối'}
-                </span>
+                <span className={`admin-status-badge badge-${STATUS_BADGE[st]}`}>{STATUS_LABEL[st]}</span>
               </div>
 
               <div className="admin-cert-box-body">
@@ -122,83 +153,194 @@ export const AdminCertificationsSection: React.FC<AdminCertificationsSectionProp
 
                 <div className="admin-cert-meta-item">
                   <span className="text-muted text-xs">Tổ chức cấp:</span>
-                  <span className="font-medium text-ink text-xs">{cert.issuer}</span>
+                  <span className="font-medium text-ink text-xs">{cert.issuer || '—'}</span>
                 </div>
 
                 <div className="admin-cert-meta-item">
                   <span className="text-muted text-xs">Thời hạn hiệu lực:</span>
                   <span className="font-mono text-xs text-ink flex items-center gap-1">
                     <Calendar size={12} />
-                    {cert.issueDate} → {cert.expiryDate}
+                    {formatDate(cert.issueDate) || '?'} → {formatDate(cert.expiryDate) || 'Không thời hạn'}
                   </span>
+                </div>
+
+                <div className="acr-scope">
+                  <span className="acr-scope-label">Sản phẩm vendor khai trên giấy ({scope.length})</span>
+                  {scope.length > 0 ? (
+                    <ul className="acr-scope-list">
+                      {scope.map((item) => (
+                        <li key={item} className="acr-scope-chip">
+                          {item}
+                        </li>
+                      ))}
+                    </ul>
+                  ) : (
+                    <span className="text-xs text-muted">Chưa khai (chứng nhận do quản trị viên tạo)</span>
+                  )}
                 </div>
 
                 {isExpiringSoon && (
                   <div className="admin-cert-alert-pill warning">
                     <AlertTriangle size={13} />
-                    <span>Cảnh báo: Sắp hết hạn trong {daysLeft} ngày</span>
+                    <span>Sắp hết hạn trong {left} ngày</span>
                   </div>
                 )}
-
                 {isExpired && (
                   <div className="admin-cert-alert-pill danger">
                     <AlertTriangle size={13} />
-                    <span>Chứng chỉ đã hết hiệu lực!</span>
+                    <span>Chứng chỉ đã hết hiệu lực</span>
                   </div>
                 )}
+                {st === 'REJECTED' && cert.rejectionReason && (
+                  <div className="acr-reason">Lý do từ chối: {cert.rejectionReason}</div>
+                )}
 
-                <div className="mt-3">
-                  <a
-                    href={cert.documentUrl}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="text-xs text-leaf font-medium inline-flex items-center hover:underline"
-                  >
-                    <FileCheck size={13} className="mr-1" />
-                    Xem bản scan chứng thực (PDF/Ảnh)
-                  </a>
-                </div>
+                {cert.documentUrl ? (
+                  <div className="mt-2">
+                    <a
+                      href={cert.documentUrl}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="text-xs text-leaf font-medium inline-flex items-center hover:underline"
+                    >
+                      <FileCheck size={13} className="mr-1" />
+                      Mở bản scan để đối chiếu danh sách sản phẩm
+                    </a>
+                  </div>
+                ) : (
+                  <span className="text-xs text-muted mt-2">Không có tài liệu đính kèm</span>
+                )}
               </div>
 
               <div className="admin-cert-box-footer">
-                {cert.status === 'PENDING' ? (
+                {st === 'PENDING' && (
                   <>
                     <button
-                      className="admin-btn admin-btn-outline admin-btn-xs text-red-600 border-red-300 hover:bg-red-50"
-                      onClick={() => onUpdateCertStatus(cert.id, 'REJECTED')}
+                      type="button"
+                      className="admin-btn admin-btn-outline admin-btn-xs acr-btn"
+                      onClick={() => setDecision({ cert, mode: 'reject' })}
                     >
-                      <XCircle size={13} className="mr-1" />
-                      Từ chối
+                      <XCircle size={13} /> Từ chối
                     </button>
                     <button
-                      className="admin-btn admin-btn-primary admin-btn-xs"
-                      onClick={() => onUpdateCertStatus(cert.id, 'APPROVED')}
+                      type="button"
+                      className="admin-btn admin-btn-primary admin-btn-xs acr-btn"
+                      disabled={isExpired}
+                      title={isExpired ? 'Chứng nhận đã hết hạn' : undefined}
+                      onClick={() => setDecision({ cert, mode: 'approve' })}
                     >
-                      <CheckCircle2 size={13} className="mr-1" />
-                      Phê duyệt chứng chỉ
+                      <CheckCircle2 size={13} /> Phê duyệt
                     </button>
                   </>
-                ) : (
-                  <div className="flex items-center justify-between w-full">
-                    <span className="text-xs text-muted">
-                      Trạng thái hiện tại:{' '}
-                      <span className={`font-semibold ${cert.status === 'APPROVED' ? 'text-leaf' : 'text-red-600'}`}>
-                        {cert.status === 'APPROVED' ? 'Đã phê duyệt' : 'Bị từ chối'}
-                      </span>
-                    </span>
-                    <button
-                      className="admin-btn admin-btn-outline admin-btn-xs"
-                      onClick={() => onUpdateCertStatus(cert.id, cert.status === 'APPROVED' ? 'REJECTED' : 'APPROVED')}
-                    >
-                      {cert.status === 'APPROVED' ? 'Hủy duyệt' : 'Phê duyệt lại'}
-                    </button>
-                  </div>
                 )}
+                {st === 'APPROVED' && (
+                  <button
+                    type="button"
+                    className="admin-btn admin-btn-outline admin-btn-xs acr-btn"
+                    onClick={() => setDecision({ cert, mode: 'reject' })}
+                  >
+                    <RotateCcw size={13} /> Hủy duyệt
+                  </button>
+                )}
+                {st === 'REJECTED' && !isExpired && (
+                  <button
+                    type="button"
+                    className="admin-btn admin-btn-outline admin-btn-xs acr-btn"
+                    onClick={() => setDecision({ cert, mode: 'approve' })}
+                  >
+                    <CheckCircle2 size={13} /> Phê duyệt lại
+                  </button>
+                )}
+                {st === 'EXPIRED' && <span className="text-xs text-muted">Nhà vườn cần nộp chứng nhận gia hạn</span>}
               </div>
             </div>
           );
         })}
       </div>
+    );
+  };
+
+  return (
+    <div className="admin-section-container">
+      <div className="admin-section-header">
+        <div>
+          <h1 className="admin-page-title">Kiểm Duyệt Chứng Nhận Tiêu Chuẩn Nông Nghiệp</h1>
+          <p className="admin-page-desc">
+            Bước 1: xác minh giấy chứng nhận VietGAP, GlobalGAP, OCOP, hữu cơ và danh sách sản phẩm nhà vườn khai có ghi
+            trên giấy. Chỉ chứng nhận đã duyệt mới được nhà vườn gắn vào sản phẩm.
+          </p>
+        </div>
+      </div>
+
+      <div className="admin-filter-bar acr-toolbar">
+        <div className="admin-tabs-list">
+          {(['PENDING', 'APPROVED', 'REJECTED', 'EXPIRED', 'ALL'] as StatusFilter[]).map((s) => (
+            <button
+              key={s}
+              type="button"
+              className={`admin-tab-btn ${filterStatus === s ? 'is-active' : ''}`}
+              onClick={() => setFilterStatus(s)}
+            >
+              {s === 'ALL' ? 'Tất cả' : STATUS_LABEL[s]}
+              <span className="acr-tab-count">{counts[s]}</span>
+            </button>
+          ))}
+        </div>
+        <select
+          className="admin-input-sm"
+          value={filterType}
+          onChange={(e) => setFilterType(e.target.value as 'ALL' | CertificationType)}
+          aria-label="Lọc theo loại chứng nhận"
+        >
+          <option value="ALL">Tất cả tiêu chuẩn</option>
+          {(Object.keys(TYPE_LABEL) as CertificationType[]).map((t) => (
+            <option key={t} value={t}>
+              {TYPE_LABEL[t]}
+            </option>
+          ))}
+        </select>
+      </div>
+
+      {renderBody()}
+
+      {decision && (
+        <AdminReviewDecisionModal
+          mode={decision.mode}
+          title={
+            decision.mode === 'approve'
+              ? 'Phê duyệt chứng nhận'
+              : decision.cert.status === 'APPROVED'
+                ? 'Hủy duyệt chứng nhận'
+                : 'Từ chối chứng nhận'
+          }
+          subject={
+            <>
+              <strong>{TYPE_LABEL[decision.cert.certificationType]}</strong> · Số {decision.cert.certificateCode}
+              <br />
+              {decision.cert.vendorName}
+              {(decision.cert.scopeItems?.length ?? 0) > 0 && (
+                <>
+                  <br />
+                  Sản phẩm khai: {decision.cert.scopeItems!.join(', ')}
+                </>
+              )}
+            </>
+          }
+          warning={
+            decision.mode === 'approve'
+              ? 'Hãy chắc chắn đã mở bản scan và mọi sản phẩm vendor khai đều có ghi trên giấy chứng nhận.'
+              : decision.cert.status === 'APPROVED'
+                ? 'Hủy duyệt sẽ ẩn chứng nhận này khỏi mọi sản phẩm đang gắn nó.'
+                : undefined
+          }
+          presetReasons={decision.mode === 'reject' ? REJECT_PRESETS : undefined}
+          onClose={() => setDecision(null)}
+          onConfirm={async (reason) => {
+            await onReview(decision.cert.id, decision.mode === 'approve', reason);
+            setDecision(null);
+          }}
+        />
+      )}
     </div>
   );
 };

@@ -11,7 +11,7 @@ interface ApiResponse<T> {
  * Backend CHƯA có /api/v1/vendor/me/certifications → tạm dùng dữ liệu giả trong bộ nhớ.
  * Khi backend xong: đổi thành false. (Dữ liệu mock mất khi tải lại trang.)
  */
-export const VENDOR_CERTS_MOCK = true;
+export const VENDOR_CERTS_MOCK = false;
 
 // ===== Mock store (dùng chung với vendorProductService) =====
 

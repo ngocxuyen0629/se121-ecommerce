@@ -9,7 +9,9 @@ import com.example.backend.dto.product.ProductRequest;
 import com.example.backend.dto.product.ProductResponse;
 import com.example.backend.entity.*;
 import com.example.backend.enums.BatchStatus;
+import com.example.backend.enums.CertificationStatus;
 import com.example.backend.enums.MediaType;
+import com.example.backend.enums.ProductCertificationStatus;
 import com.example.backend.enums.ProductStatus;
 import com.example.backend.exception.ResourceNotFoundException;
 import com.example.backend.mapper.ProductMapper;
@@ -18,6 +20,7 @@ import com.example.backend.repository.ProductRepository;
 import com.example.backend.repository.VendorRepository;
 import com.example.backend.util.RegionResolver;
 import com.example.backend.util.SlugUtils;
+import jakarta.persistence.criteria.Join;
 import jakarta.persistence.criteria.Predicate;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.PageRequest;
@@ -90,25 +93,34 @@ public class ProductService {
     @Transactional
     @EvictPublicCaches
     public ProductResponse create(ProductRequest request) {
-        Product product = Product.builder()
-                .name(request.getName().trim())
-                .slug(uniqueSlug(request.getName()))
-                .build();
-        applyRequest(product, request);
-        return productMapper.toResponse(productRepository.save(product));
+        return productMapper.toResponse(createEntity(request));
     }
 
     @Transactional
     @EvictPublicCaches
     public ProductResponse update(Long id, ProductRequest request) {
-        Product product = findOrThrow(id);
+        return productMapper.toResponse(updateEntity(findOrThrow(id), request));
+    }
+
+    // ===== Dùng chung cho admin và nhà vườn (VendorProductService) — gọi trong transaction =====
+
+    public Product createEntity(ProductRequest request) {
+        Product product = Product.builder()
+                .name(request.getName().trim())
+                .slug(uniqueSlug(request.getName()))
+                .build();
+        applyRequest(product, request);
+        return productRepository.save(product);
+    }
+
+    public Product updateEntity(Product product, ProductRequest request) {
         String name = request.getName().trim();
         if (!name.equals(product.getName())) {
             product.setName(name);
             product.setSlug(uniqueSlug(name));
         }
         applyRequest(product, request);
-        return productMapper.toResponse(productRepository.save(product));
+        return productRepository.save(product);
     }
 
     @Transactional
@@ -251,12 +263,12 @@ public class ProductService {
                 if (query != null) {
                     query.distinct(true);
                 }
-                p.add(cb.equal(
-                        root.join("productCertifications")
-                                .join("vendorCertification")
-                                .get("certificationType"),
-                        f.getCertification()
-                ));
+                // Chỉ tính chứng nhận đã được xác minh cho sản phẩm và giấy chứng nhận còn được duyệt
+                Join<Product, ProductCertification> pc = root.join("productCertifications");
+                Join<ProductCertification, VendorCertification> vc = pc.join("vendorCertification");
+                p.add(cb.equal(vc.get("certificationType"), f.getCertification()));
+                p.add(cb.equal(vc.get("status"), CertificationStatus.APPROVED));
+                p.add(cb.equal(pc.get("status"), ProductCertificationStatus.APPROVED));
             }
             if (f.getStatus() != null) {
                 p.add(cb.equal(root.get("status"), f.getStatus()));
