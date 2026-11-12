@@ -649,6 +649,87 @@
   color: var(--color-primary);
 }
 
+/* Giá & phân loại */
+.vprod-price-preview {
+  padding: 10px 12px;
+  border: 1px dashed #c9d3bf;
+  border-radius: 10px;
+  background: #fafcf8;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--color-primary);
+}
+
+.vprod-variants {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.vprod-variant {
+  display: grid;
+  grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr) minmax(0, 1fr) 36px;
+  gap: 10px;
+  align-items: start;
+}
+
+.vprod-variant--head {
+  font-size: 12px;
+  font-weight: 600;
+  color: #5b6b57;
+}
+
+.vprod-variant--head em {
+  font-style: normal;
+  color: #b91c1c;
+}
+
+.vprod-variant__cell {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.vprod-variant__remove {
+  width: 36px;
+  height: 40px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid #dfe5d8;
+  border-radius: 10px;
+  background: #fff;
+  color: #7a8775;
+  cursor: pointer;
+}
+
+.vprod-variant__remove:hover {
+  border-color: #fca5a5;
+  color: #b91c1c;
+  background: #fef2f2;
+}
+
+.vprod-variant-add {
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 14px;
+  border: 1.5px dashed #c9d3bf;
+  border-radius: 10px;
+  background: #fafcf8;
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--color-primary);
+  cursor: pointer;
+}
+
+.vprod-variant-add:hover {
+  border-color: var(--color-leaf);
+}
+
 /* Radio trạng thái */
 .vprod-radios {
   display: grid;
@@ -717,6 +798,21 @@
   .vprod-row,
   .vprod-radios {
     grid-template-columns: 1fr;
+  }
+
+  /* Phân loại: tên 1 dòng, giá bán + giá gốc + nút xóa dòng dưới */
+  .vprod-variant {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 36px;
+    padding-bottom: 10px;
+    border-bottom: 1px solid #edf1e8;
+  }
+
+  .vprod-variant--head {
+    display: none;
+  }
+
+  .vprod-variant__cell:first-child {
+    grid-column: 1 / -1;
   }
 
   .vprod-toolbar__select {

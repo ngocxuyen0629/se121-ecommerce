@@ -69,7 +69,7 @@ public class OrderService {
 
         // Từ chối nếu giỏ có sản phẩm không còn bán, để khách tự xử lý thay vì âm thầm bỏ qua
         for (CartItem i : cart.getItems()) {
-            if (!cartService.isPurchasable(i.getProduct())) {
+            if (!cartService.isPurchasable(i)) {
                 throw new IllegalArgumentException(
                         "Sản phẩm \"" + i.getProduct().getName() + "\" hiện không còn bán, vui lòng xóa khỏi giỏ hàng");
             }
@@ -109,14 +109,17 @@ public class OrderService {
 
         for (CartItem i : cart.getItems()) {
             Product p = i.getProduct();
+            BigDecimal price = cartService.unitPrice(i);
             order.addItem(OrderItem.builder()
                     .product(p)
                     .productName(p.getName())
+                    .variant(i.getVariant())
+                    .variantName(i.getVariant() != null ? i.getVariant().getName() : null)
                     .unit(p.getUnit().name())
                     .imageUrl(p.getPrimaryImageUrl())
-                    .unitPrice(p.getPrice())
+                    .unitPrice(price)
                     .quantity(i.getQuantity())
-                    .lineTotal(p.getPrice().multiply(i.getQuantity()))
+                    .lineTotal(price.multiply(i.getQuantity()))
                     .build());
         }
         Order saved = orderRepository.save(order);
@@ -207,7 +210,7 @@ public class OrderService {
             throw new IllegalArgumentException("Giỏ hàng đang trống");
         }
         return cart.getItems().stream()
-                .map(i -> i.getProduct().getPrice().multiply(i.getQuantity()))
+                .map(i -> cartService.unitPrice(i).multiply(i.getQuantity()))
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
     }
 
@@ -314,6 +317,8 @@ public class OrderService {
                 .payment(withPayment && o.getPayment() != null ? paymentService.buildInfo(o.getPayment(), true) : null)
                 .items(o.getItems().stream().map(i -> ItemResponse.builder()
                         .productId(i.getProduct().getId()).productName(i.getProductName())
+                        .variantId(i.getVariant() != null ? i.getVariant().getId() : null)
+                        .variantName(i.getVariantName())
                         .imageUrl(i.getImageUrl()).unit(i.getUnit())
                         .unitPrice(i.getUnitPrice()).quantity(i.getQuantity()).lineTotal(i.getLineTotal())
                         .build()).toList())

@@ -5,6 +5,7 @@ import com.example.backend.entity.Cart;
 import com.example.backend.entity.CartItem;
 import com.example.backend.entity.Customer;
 import com.example.backend.entity.Product;
+import com.example.backend.entity.ProductVariant;
 import com.example.backend.enums.ProductStatus;
 import com.example.backend.exception.ResourceNotFoundException;
 import com.example.backend.repository.CartRepository;
@@ -16,6 +17,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.util.List;
+import java.util.Objects;
 
 @Service
 @RequiredArgsConstructor
@@ -40,12 +42,16 @@ public class CartService {
         if (!isPurchasable(product)) {
             throw new IllegalArgumentException("Sản phẩm hiện không còn bán");
         }
+        ProductVariant variant = resolveVariant(product, request.getVariantId());
+        Long variantId = variant != null ? variant.getId() : null;
 
         CartItem item = cart.getItems().stream()
-                .filter(i -> i.getProduct().getId().equals(product.getId()))
+                .filter(i -> i.getProduct().getId().equals(product.getId())
+                        && Objects.equals(i.getVariant() != null ? i.getVariant().getId() : null, variantId))
                 .findFirst().orElse(null);
         if (item == null) {
-            cart.getItems().add(CartItem.builder().cart(cart).product(product).quantity(request.getQuantity()).build());
+            cart.getItems().add(CartItem.builder().cart(cart).product(product).variant(variant)
+                    .quantity(request.getQuantity()).build());
         } else {
             BigDecimal merged = item.getQuantity().add(request.getQuantity());
             if (merged.compareTo(MAX_QUANTITY) > 0) {
@@ -93,6 +99,42 @@ public class CartService {
                 && (product.getStatus() == ProductStatus.AVAILABLE || product.getStatus() == ProductStatus.SEASONAL);
     }
 
+    /**
+     * Dòng giỏ hàng còn mua được: sản phẩm còn bán, và phân loại đã chọn vẫn còn
+     * (sản phẩm có phân loại thì dòng phải có phân loại; nhà vườn xóa phân loại thì dòng hết hiệu lực).
+     */
+    public boolean isPurchasable(CartItem item) {
+        Product p = item.getProduct();
+        if (!isPurchasable(p)) {
+            return false;
+        }
+        ProductVariant v = item.getVariant();
+        if (v == null) {
+            return p.getActiveVariants().isEmpty();
+        }
+        return !v.isDeleted() && v.getProduct().getId().equals(p.getId());
+    }
+
+    /** Đơn giá thực tế của dòng: giá phân loại nếu có, ngược lại giá sản phẩm */
+    public BigDecimal unitPrice(CartItem item) {
+        return item.getVariant() != null ? item.getVariant().getPrice() : item.getProduct().getPrice();
+    }
+
+    private ProductVariant resolveVariant(Product product, Long variantId) {
+        List<ProductVariant> variants = product.getActiveVariants();
+        if (variants.isEmpty()) {
+            if (variantId != null) {
+                throw new IllegalArgumentException("Sản phẩm không có phân loại này");
+            }
+            return null;
+        }
+        if (variantId == null) {
+            throw new IllegalArgumentException("Vui lòng chọn phân loại sản phẩm");
+        }
+        return variants.stream().filter(v -> v.getId().equals(variantId)).findFirst()
+                .orElseThrow(() -> new IllegalArgumentException("Phân loại không tồn tại hoặc đã ngừng bán"));
+    }
+
     private CartItem findItem(Cart cart, Long itemId) {
         // Tìm trong giỏ của chính khách => không thể sửa/xóa item của người khác
         return cart.getItems().stream()
@@ -104,16 +146,19 @@ public class CartService {
     private CartResponse toResponse(Cart cart) {
         List<ItemResponse> items = cart.getItems().stream().map(i -> {
             Product p = i.getProduct();
-            boolean available = isPurchasable(p);
+            boolean available = isPurchasable(i);
+            BigDecimal price = unitPrice(i);
             return ItemResponse.builder()
                     .id(i.getId())
                     .productId(p.getId())
                     .productName(p.getName())
+                    .variantId(i.getVariant() != null ? i.getVariant().getId() : null)
+                    .variantName(i.getVariant() != null ? i.getVariant().getName() : null)
                     .imageUrl(p.getPrimaryImageUrl())
                     .unit(p.getUnit().name())
-                    .unitPrice(p.getPrice())
+                    .unitPrice(price)
                     .quantity(i.getQuantity())
-                    .lineTotal(p.getPrice().multiply(i.getQuantity()))
+                    .lineTotal(price.multiply(i.getQuantity()))
                     .available(available)
                     .build();
         }).toList();

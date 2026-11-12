@@ -1,6 +1,7 @@
 package com.example.backend.service;
 
 import com.example.backend.dto.certification.CertificationDtos.CertLinkRequest;
+import com.example.backend.dto.product.ProductVariantDtos.VariantRequest;
 import com.example.backend.dto.product.VendorProductRequest;
 import com.example.backend.entity.*;
 import com.example.backend.enums.*;
@@ -143,6 +144,78 @@ class VendorProductServiceTest {
         product.setVendor(Vendor.builder().id(99L).build());
 
         assertThrows(ResourceNotFoundException.class, () -> service.update(3L, 4L, request()));
+    }
+
+    // ===== Phân loại =====
+
+    private ProductVariant existingVariant(long id, String name, String price) {
+        ProductVariant v = ProductVariant.builder().id(id).product(product).name(name)
+                .price(new BigDecimal(price)).build();
+        product.getVariants().add(v);
+        return v;
+    }
+
+    private static VariantRequest variant(Long id, String name, String price, String originalPrice) {
+        return new VariantRequest(id, name, new BigDecimal(price),
+                originalPrice == null ? null : new BigDecimal(originalPrice));
+    }
+
+    @Test
+    void update_variants_addUpdateAndSoftDelete_priceIsCheapestVariant() {
+        ProductVariant box = existingVariant(1L, "Hộp 500g", "35000");
+        ProductVariant crate = existingVariant(2L, "Thùng 5kg", "300000");
+        VendorProductRequest req = request();
+        req.setVariants(List.of(
+                variant(1L, "  Hộp   500g ", "38000", "45000"),
+                variant(null, "Túi 1kg", "72000", null)));
+
+        service.update(3L, 4L, req);
+
+        assertEquals("Hộp 500g", box.getName());
+        assertEquals(new BigDecimal("38000"), box.getPrice());
+        assertEquals(new BigDecimal("45000"), box.getOriginalPrice());
+        assertTrue(crate.isDeleted(), "Phân loại bị bỏ phải xóa mềm để giỏ hàng / đơn cũ không lỗi");
+        List<ProductVariant> active = product.getActiveVariants();
+        assertEquals(List.of("Hộp 500g", "Túi 1kg"), active.stream().map(ProductVariant::getName).toList());
+        assertEquals(new BigDecimal("38000"), product.getPrice());
+    }
+
+    @Test
+    void update_noVariants_softDeletesAllAndKeepsOwnPrice() {
+        ProductVariant box = existingVariant(1L, "Hộp 500g", "35000");
+        product.setPrice(new BigDecimal("60000"));
+
+        service.update(3L, 4L, request());
+
+        assertTrue(box.isDeleted());
+        assertTrue(product.getActiveVariants().isEmpty());
+        assertEquals(new BigDecimal("60000"), product.getPrice());
+    }
+
+    @Test
+    void update_duplicateVariantNames_isRejected() {
+        VendorProductRequest req = request();
+        req.setVariants(List.of(variant(null, "Hộp 500g", "38000", null), variant(null, "hộp 500G", "40000", null)));
+
+        assertThrows(IllegalArgumentException.class, () -> service.update(3L, 4L, req));
+        verify(productService, never()).updateEntity(any(), any());
+    }
+
+    @Test
+    void update_originalPriceNotAbovePrice_isRejected() {
+        VendorProductRequest req = request();
+        req.setVariants(List.of(variant(null, "Hộp 500g", "38000", "38000")));
+
+        assertThrows(IllegalArgumentException.class, () -> service.update(3L, 4L, req));
+    }
+
+    @Test
+    void update_variantIdOfDeletedVariant_isRejected() {
+        existingVariant(1L, "Hộp 500g", "35000").setDeleted(true);
+        VendorProductRequest req = request();
+        req.setVariants(List.of(variant(1L, "Hộp 500g", "38000", null)));
+
+        assertThrows(IllegalArgumentException.class, () -> service.update(3L, 4L, req));
     }
 
     @Test

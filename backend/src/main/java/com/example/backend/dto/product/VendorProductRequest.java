@@ -1,6 +1,7 @@
 package com.example.backend.dto.product;
 
 import com.example.backend.dto.certification.CertificationDtos.CertLinkRequest;
+import com.example.backend.dto.product.ProductVariantDtos.VariantRequest;
 import com.example.backend.enums.ProductStatus;
 import com.example.backend.enums.ProductUnit;
 import com.example.backend.enums.Season;
@@ -65,6 +66,11 @@ public class VendorProductRequest {
     @Valid
     @Size(max = 10, message = "Tối đa 10 chứng nhận")
     private List<CertLinkRequest> certificationLinks;
+
+    /** Phân loại (giá riêng từng loại). Rỗng = sản phẩm bán theo giá chung ở trên. */
+    @Valid
+    @Size(max = 20, message = "Tối đa 20 phân loại")
+    private List<VariantRequest> variants;
 
     /** Chuyển sang ProductRequest để dùng chung logic lưu sản phẩm, gán đúng nhà vườn đang đăng nhập */
     public ProductRequest toProductRequest(Long vendorId) {

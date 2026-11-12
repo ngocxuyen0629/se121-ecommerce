@@ -65,6 +65,9 @@ export interface OrderItemProduct {
   quantity?: number;
   unitPrice?: number;
   unit?: string;
+  /** Phân loại đã mua (để mua lại đúng phân loại) */
+  variantId?: number | null;
+  variantName?: string | null;
   name: string;
   farm: string;
   quantityText: string;

@@ -350,6 +350,9 @@ export const CartPage: FC<CartPageProps> = ({
                             {item.productName}
                           </span>
                           <span className="cart-item-row__meta">
+                            {item.variantName && (
+                              <span className="cart-item-row__cert">Phân loại: {item.variantName}</span>
+                            )}
                             <span className="cart-item-row__cert">
                               Đơn vị: {UNIT_LABELS[item.unit] ?? item.unit}
                             </span>

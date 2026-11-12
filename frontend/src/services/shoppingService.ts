@@ -5,6 +5,9 @@ export interface CartItem {
   id: number;
   productId: number;
   productName: string;
+  /** Phân loại đã chọn (null nếu sản phẩm không có phân loại) */
+  variantId?: number | null;
+  variantName?: string | null;
   imageUrl: string | null;
   unit: string;
   unitPrice: number;
@@ -59,6 +62,8 @@ export interface CreateOrderPayload {
 export interface OrderItem {
   productId: number;
   productName: string;
+  variantId?: number | null;
+  variantName?: string | null;
   imageUrl: string | null;
   unit: string;
   unitPrice: number;
@@ -90,7 +95,10 @@ export interface ProductSummary {
   id: number;
   name: string;
   categoryName: string;
+  /** Có phân loại thì là giá thấp nhất trong các phân loại */
   price: number;
+  /** Phân loại đang bán, mỗi loại một giá (rỗng = bán theo giá chung) */
+  variants?: { id: number; name: string; price: number; originalPrice?: number | null }[] | null;
   unit: string;
   imageUrls: string[] | null;
   status: string;
@@ -203,11 +211,11 @@ export const shoppingService = {
 
   getCart: async (): Promise<Cart> => (await request<ApiResponse<Cart>>('/cart')).data,
 
-  addToCart: async (productId: number, quantity = 1): Promise<Cart> =>
+  addToCart: async (productId: number, quantity = 1, variantId?: number | null): Promise<Cart> =>
     (
       await request<ApiResponse<Cart>>('/cart/items', {
         method: 'POST',
-        body: JSON.stringify({ productId, quantity }),
+        body: JSON.stringify({ productId, quantity, variantId: variantId ?? null }),
       })
     ).data,
 

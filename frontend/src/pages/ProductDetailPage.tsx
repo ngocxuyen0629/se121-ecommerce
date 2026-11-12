@@ -32,6 +32,11 @@ import { reviewService } from '../services/reviewService';
 import { userService } from '../services/userService';
 import './ProductDetailPage.css';
 
+// Tên nhóm phân loại hiển thị trên trang (sản phẩm có 1 cấp phân loại do nhà vườn khai)
+const VARIANT_ATTR = 'Phân loại';
+// Backend chưa quản lý tồn kho: chỉ giới hạn số lượng mỗi lần thêm như giỏ hàng (CartService.MAX_QUANTITY)
+const MAX_ORDER_QTY = 1000;
+
 interface ProductDetailPageProps {
   productId?: number;
   onNavigateHome: () => void;
@@ -141,6 +146,8 @@ export const ProductDetailPage: FC<ProductDetailPageProps> = ({
 
   // Chưa có dữ liệu thật thì không hiển thị sản phẩm mẫu (id lạ bị rơi về sản phẩm mẫu đầu tiên => hiện nhầm trang)
   const [loadState, setLoadState] = useState<'loading' | 'ready' | 'error'>('loading');
+  // true: dữ liệu thật từ API (phân loại thật, không có số tồn kho); false: đang hiển thị dữ liệu mẫu
+  const [isLiveData, setIsLiveData] = useState(false);
   const [baseProduct, setProduct] = useState<DetailedProduct>(() =>
     withoutMockMeta(getDetailedProduct(productId)),
   );
@@ -189,11 +196,37 @@ export const ProductDetailPage: FC<ProductDetailPageProps> = ({
               apiProduct.certifications[0]
             : mockDetail.certBadge;
 
+        // Giá, phân loại, trạng thái còn hàng lấy hoàn toàn từ API (không dùng SKU/giá mẫu)
+        const variants = apiProduct.variants ?? [];
+        const purchasable = apiProduct.status === 'AVAILABLE' || apiProduct.status === 'SEASONAL';
+        const stock = purchasable ? MAX_ORDER_QTY : 0;
+        setIsLiveData(true);
         setProduct(() => ({
           ...withoutMockMeta(mockDetail),
           id: Number(apiProduct.id),
           name: apiProduct.name,
           price: Number(apiProduct.price),
+          originalPrice: 0,
+          stockQuantity: stock,
+          attributes:
+            variants.length > 0
+              ? [
+                  {
+                    id: 'variant',
+                    name: VARIANT_ATTR,
+                    type: 'button' as const,
+                    options: variants.map((v) => ({ name: v.name, value: String(v.id) })),
+                  },
+                ]
+              : [],
+          skus: variants.map((v) => ({
+            id: v.id,
+            skuCode: String(v.id),
+            price: Number(v.price),
+            originalPrice: v.originalPrice != null ? Number(v.originalPrice) : 0,
+            stockQuantity: stock,
+            attributes: { [VARIANT_ATTR]: String(v.id) },
+          })),
           images,
           certBadge: cert,
           description: apiProduct.description || mockDetail.description,
@@ -211,6 +244,7 @@ export const ProductDetailPage: FC<ProductDetailPageProps> = ({
         if (!isMounted) return;
         // Chỉ dùng dữ liệu mẫu khi thật sự có mẫu cho id này, còn lại báo lỗi thay vì hiện sản phẩm khác
         if (getDetailedProduct(productId).id === productId) {
+          setIsLiveData(false);
           setProduct(withoutMockMeta(getDetailedProduct(productId)));
           setLoadState('ready');
         } else {
@@ -312,7 +346,11 @@ export const ProductDetailPage: FC<ProductDetailPageProps> = ({
     if (quantity < currentStock) {
       setQuantity((prev) => prev + 1);
     } else {
-      showToast(`Kho chỉ còn ${currentStock} sản phẩm khả dụng.`);
+      showToast(
+        isLiveData
+          ? `Mỗi lần đặt tối đa ${currentStock} ${product.unit}.`
+          : `Kho chỉ còn ${currentStock} sản phẩm khả dụng.`,
+      );
     }
   };
 
@@ -364,6 +402,23 @@ export const ProductDetailPage: FC<ProductDetailPageProps> = ({
   const similarProducts = similar.productId === productId ? similar.list : [];
 
   // 9. Add To Cart & Buy Now Handlers
+  // Phân loại đang chọn (chỉ với dữ liệu thật; dữ liệu mẫu không có phân loại trên backend)
+  const selectedVariantId = isLiveData && currentSku ? currentSku.id : null;
+  const selectedVariantName = selectedVariantId != null
+    ? product.attributes[0]?.options.find((o) => o.value === String(selectedVariantId))?.name ?? null
+    : null;
+
+  // Dòng giỏ hàng cục bộ: giá theo phân loại đang chọn
+  const cartLine = () => ({
+    id: product.id,
+    name: product.name,
+    price: currentPrice,
+    imageUrl: product.images?.[0]?.imageUrl,
+    unit: product.unit,
+    variantId: selectedVariantId,
+    variantName: selectedVariantName,
+  });
+
   const [isAddingCart, setIsAddingCart] = useState<boolean>(false);
 
   const handleAddToCart = async (e?: MouseEvent) => {
@@ -375,20 +430,13 @@ export const ProductDetailPage: FC<ProductDetailPageProps> = ({
 
     setIsAddingCart(true);
 
-    addStoredCartItem(
-      {
-        id: product.id,
-        name: product.name,
-        price: product.price,
-        imageUrl: product.images?.[0]?.imageUrl,
-        unit: product.unit,
-      },
-      quantity,
+    addStoredCartItem(cartLine(), quantity);
+
+    shoppingService.addToCart(product.id, quantity, selectedVariantId).catch(() => {});
+
+    showToast(
+      `Đã thêm ${quantity} x "${product.name}${selectedVariantName ? ` (${selectedVariantName})` : ''}" vào giỏ hàng thành công!`,
     );
-
-    shoppingService.addToCart(product.id, quantity).catch(() => {});
-
-    showToast(`Đã thêm ${quantity} x "${product.name}" vào giỏ hàng thành công!`);
     setIsAddingCart(false);
   };
 
@@ -398,18 +446,9 @@ export const ProductDetailPage: FC<ProductDetailPageProps> = ({
       return;
     }
 
-    addStoredCartItem(
-      {
-        id: product.id,
-        name: product.name,
-        price: product.price,
-        imageUrl: product.images?.[0]?.imageUrl,
-        unit: product.unit,
-      },
-      quantity,
-    );
+    addStoredCartItem(cartLine(), quantity);
 
-    shoppingService.addToCart(product.id, quantity).catch(() => {});
+    shoppingService.addToCart(product.id, quantity, selectedVariantId).catch(() => {});
 
     if (onNavigateCheckout) {
       onNavigateCheckout();
@@ -513,6 +552,7 @@ export const ProductDetailPage: FC<ProductDetailPageProps> = ({
             currentOriginalPrice={currentOriginalPrice}
             discountPercent={discountPercent}
             currentStock={currentStock}
+            showStockCount={!isLiveData}
             quantity={quantity}
             onQtyDecrease={handleQtyDecrease}
             onQtyIncrease={handleQtyIncrease}

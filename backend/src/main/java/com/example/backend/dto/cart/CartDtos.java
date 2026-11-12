@@ -22,6 +22,9 @@ public final class CartDtos {
         @NotNull(message = "Sản phẩm không được để trống")
         private Long productId;
 
+        // Bắt buộc nếu sản phẩm có phân loại
+        private Long variantId;
+
         @NotNull(message = "Số lượng không được để trống")
         @DecimalMin(value = "0.01", message = "Số lượng phải lớn hơn 0")
         @DecimalMax(value = "1000", message = "Số lượng tối đa mỗi sản phẩm là 1000")
@@ -50,6 +53,8 @@ public final class CartDtos {
         private Long id;
         private Long productId;
         private String productName;
+        private Long variantId;
+        private String variantName;
         private String imageUrl;
         private String unit;
         private BigDecimal unitPrice;

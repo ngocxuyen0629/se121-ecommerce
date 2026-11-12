@@ -1,6 +1,7 @@
 package com.example.backend.dto.product;
 
 import com.example.backend.dto.certification.CertificationDtos.CertLinkInfo;
+import com.example.backend.dto.product.ProductVariantDtos.VariantResponse;
 import com.example.backend.enums.Certification;
 import com.example.backend.enums.ProductStatus;
 import com.example.backend.enums.ProductUnit;
@@ -27,7 +28,10 @@ public class ProductResponse {
     private String categoryName;
     private Long vendorId;
     private String vendorName;
+    // Có phân loại thì là giá thấp nhất trong các phân loại
     private BigDecimal price;
+    // Phân loại đang bán (rỗng = bán theo giá chung)
+    private List<VariantResponse> variants;
     private ProductUnit unit;
     private String region;
     private Season season;

@@ -54,6 +54,7 @@ const verifiedTypes = (links: ProductCertificationLink[]) =>
   links.filter((l) => l.status === 'APPROVED').map((l) => l.certificationType);
 
 let mockSeq = 4;
+let mockVariantSeq = 1;
 let mockProducts: VendorProduct[] = [
   {
     id: 1,
@@ -121,11 +122,14 @@ let mockProducts: VendorProduct[] = [
 const delay = <T,>(value: T, ms = 350) => new Promise<T>((resolve) => setTimeout(() => resolve(value), ms));
 
 const fromPayload = (p: VendorProductPayload, base?: VendorProduct): VendorProduct => {
-  const { certificationLinks: linkPayload, ...rest } = p;
+  const { certificationLinks: linkPayload, variants: variantPayload, ...rest } = p;
   const links = buildLinks(linkPayload, base?.certificationLinks ?? []);
+  const variants = (variantPayload ?? []).map((v) => ({ ...v, id: v.id ?? mockVariantSeq++ }));
   return {
     ...base,
     ...rest,
+    variants,
+    price: variants.length ? Math.min(...variants.map((v) => v.price)) : p.price,
     id: base?.id ?? mockSeq++,
     status: p.status ?? base?.status ?? 'AVAILABLE',
     certificationLinks: links,

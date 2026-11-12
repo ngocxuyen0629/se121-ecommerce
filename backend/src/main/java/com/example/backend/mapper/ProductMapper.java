@@ -1,6 +1,7 @@
 package com.example.backend.mapper;
 
 import com.example.backend.dto.product.ProductResponse;
+import com.example.backend.dto.product.ProductVariantDtos.VariantResponse;
 import com.example.backend.entity.Product;
 import com.example.backend.entity.ProductBatch;
 import com.example.backend.entity.ProductCertification;
@@ -82,6 +83,12 @@ public class ProductMapper {
                 .vendorId(product.getVendor() != null ? product.getVendor().getId() : null)
                 .vendorName(product.getVendor() != null ? product.getVendor().getName() : null)
                 .price(product.getPrice())
+                .variants(product.getActiveVariants().stream()
+                        .map(v -> VariantResponse.builder()
+                                .id(v.getId()).name(v.getName())
+                                .price(v.getPrice()).originalPrice(v.getOriginalPrice())
+                                .build())
+                        .toList())
                 .unit(product.getUnit())
                 .region(product.getRegion())
                 .season(product.getSeason())

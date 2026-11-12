@@ -30,6 +30,14 @@ public class OrderItem {
     @Column(name = "product_name", nullable = false)
     private String productName;
 
+    // Phân loại đã mua (null nếu sản phẩm không có phân loại) + tên phân loại snapshot lúc đặt
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "variant_id")
+    private ProductVariant variant;
+
+    @Column(name = "variant_name", length = 100)
+    private String variantName;
+
     @Column(name = "unit")
     private String unit;
 

@@ -1,6 +1,6 @@
 import { useRef, useState, type FC, type FormEvent } from 'react';
-import { ArrowLeft, BadgeCheck, ImagePlus, LoaderCircle, Star, X } from 'lucide-react';
-import type { Category } from '../../services/shoppingService';
+import { ArrowLeft, BadgeCheck, ImagePlus, LoaderCircle, Plus, Star, Trash2, X } from 'lucide-react';
+import { formatVnd, type Category } from '../../services/shoppingService';
 import { uploadService } from '../../services/uploadService';
 import { VENDOR_PRODUCTS_MOCK } from '../../services/vendorProductService';
 import {
@@ -21,6 +21,7 @@ import {
 import './VendorCertifications.css';
 
 const MAX_IMAGES = 6;
+const MAX_VARIANTS = 20;
 
 interface VendorProductFormProps {
   product?: VendorProduct | null;
@@ -32,11 +33,33 @@ interface VendorProductFormProps {
   onSubmit: (payload: VendorProductPayload) => Promise<void>;
 }
 
+/** Một dòng phân loại trên form (giá để dạng chuỗi cho input) */
+interface VariantRow {
+  /** Khóa React ổn định cho dòng (kể cả dòng mới chưa có id) */
+  key: string;
+  /** id phân loại đã lưu; undefined = phân loại mới */
+  id?: number;
+  name: string;
+  price: string;
+  originalPrice: string;
+}
+
+type VariantRowError = { name?: string; price?: string; originalPrice?: string };
+
+let rowSeq = 0;
+const newRowKey = () => `row-${++rowSeq}`;
+
+const emptyVariant = (): VariantRow => ({ key: newRowKey(), name: '', price: '', originalPrice: '' });
+
+const normalizeName = (s: string) => s.trim().replace(/\s+/g, ' ');
+
 interface FormState {
   name: string;
   categoryId: string;
   description: string;
   price: string;
+  /** Phân loại (mỗi loại 1 giá). Rỗng = bán theo giá chung */
+  variants: VariantRow[];
   unit: ProductUnit;
   status: ProductStatus;
   region: string;
@@ -72,6 +95,13 @@ const toForm = (p: VendorProduct | null | undefined, approved: VendorCertificati
   categoryId: p?.categoryId ? String(p.categoryId) : '',
   description: p?.description ?? '',
   price: p?.price != null ? String(p.price) : '',
+  variants: (p?.variants ?? []).map((v) => ({
+    key: newRowKey(),
+    id: v.id,
+    name: v.name,
+    price: String(v.price),
+    originalPrice: v.originalPrice != null ? String(v.originalPrice) : '',
+  })),
   unit: p?.unit ?? 'KG',
   status: p?.status ?? 'AVAILABLE',
   region: p?.region ?? '',
@@ -91,14 +121,48 @@ const formatDate = (iso?: string | null) => {
   return Number.isNaN(d.getTime()) ? null : d.toLocaleDateString('vi-VN');
 };
 
+/** Lỗi của từng dòng phân loại (theo key); dòng hợp lệ không có trong kết quả */
+const variantRowErrors = (rows: VariantRow[]): Record<string, VariantRowError> => {
+  const out: Record<string, VariantRowError> = {};
+  const seen = new Set<string>();
+  rows.forEach((r) => {
+    const err: VariantRowError = {};
+    const name = normalizeName(r.name);
+    if (!name) err.name = 'Nhập tên phân loại';
+    else if (name.length > 100) err.name = 'Tối đa 100 ký tự';
+    else if (seen.has(name.toLowerCase())) err.name = 'Trùng tên phân loại';
+    seen.add(name.toLowerCase());
+    const price = Number(r.price);
+    if (!r.price) err.price = 'Nhập giá bán';
+    else if (!Number.isFinite(price) || price <= 0) err.price = 'Giá phải lớn hơn 0';
+    if (r.originalPrice) {
+      const orig = Number(r.originalPrice);
+      if (!Number.isFinite(orig) || orig <= 0) err.originalPrice = 'Giá gốc không hợp lệ';
+      else if (Number.isFinite(price) && orig <= price) err.originalPrice = 'Phải lớn hơn giá bán';
+    }
+    if (Object.keys(err).length) out[r.key] = err;
+  });
+  return out;
+};
+
+/** Giá thấp nhất trong các phân loại (giá hiển thị trên sàn), null nếu chưa nhập giá nào */
+const minVariantPrice = (rows: VariantRow[]): number | null => {
+  const prices = rows.map((r) => Number(r.price)).filter((n) => Number.isFinite(n) && n > 0);
+  return prices.length ? Math.min(...prices) : null;
+};
+
 const validate = (f: FormState): Errors => {
   const e: Errors = {};
   if (!f.name.trim()) e.name = 'Vui lòng nhập tên sản phẩm';
   else if (f.name.trim().length > 255) e.name = 'Tên sản phẩm tối đa 255 ký tự';
   if (!f.categoryId) e.categoryId = 'Vui lòng chọn danh mục';
-  const price = Number(f.price);
-  if (!f.price) e.price = 'Vui lòng nhập giá bán';
-  else if (!Number.isFinite(price) || price <= 0) e.price = 'Giá bán phải lớn hơn 0';
+  if (f.variants.length > 0) {
+    if (Object.keys(variantRowErrors(f.variants)).length) e.variants = 'Vui lòng kiểm tra lại các phân loại';
+  } else {
+    const price = Number(f.price);
+    if (!f.price) e.price = 'Vui lòng nhập giá bán';
+    else if (!Number.isFinite(price) || price <= 0) e.price = 'Giá bán phải lớn hơn 0';
+  }
   if (f.videoUrl.trim() && !/^https?:\/\//i.test(f.videoUrl.trim())) {
     e.videoUrl = 'Link video phải bắt đầu bằng http:// hoặc https://';
   }
@@ -181,6 +245,32 @@ export const VendorProductForm: FC<VendorProductFormProps> = ({
     if (fileRef.current) fileRef.current.value = '';
   };
 
+  const addVariant = () => {
+    if (form.variants.length >= MAX_VARIANTS) return;
+    // Phân loại đầu tiên: điền sẵn giá chung đang nhập để khỏi gõ lại
+    const row = form.variants.length === 0 ? { ...emptyVariant(), price: form.price } : emptyVariant();
+    set('variants', [...form.variants, row]);
+    if (errors.price) setErrors((e) => ({ ...e, price: undefined }));
+  };
+
+  const updateVariant = (key: string, patch: Partial<VariantRow>) =>
+    set(
+      'variants',
+      form.variants.map((v) => (v.key === key ? { ...v, ...patch } : v)),
+    );
+
+  const removeVariant = (key: string) => {
+    const rest = form.variants.filter((v) => v.key !== key);
+    if (rest.length === 0) {
+      // Bỏ hết phân loại: lấy giá thấp nhất làm giá chung để không mất giá đã nhập
+      const min = minVariantPrice(form.variants);
+      setForm((f) => ({ ...f, variants: [], price: min != null ? String(min) : f.price }));
+      setErrors((e) => ({ ...e, variants: undefined }));
+      return;
+    }
+    set('variants', rest);
+  };
+
   const removeImage = (url: string) => set('imageUrls', form.imageUrls.filter((u) => u !== url));
 
   const makePrimary = (url: string) => set('imageUrls', [url, ...form.imageUrls.filter((u) => u !== url)]);
@@ -200,7 +290,14 @@ export const VendorProductForm: FC<VendorProductFormProps> = ({
         name: form.name.trim(),
         categoryId: Number(form.categoryId),
         description: optional(form.description),
-        price: Number(form.price),
+        // Có phân loại: giá chung = giá thấp nhất (backend cũng tự tính lại)
+        price: form.variants.length > 0 ? (minVariantPrice(form.variants) ?? 0) : Number(form.price),
+        variants: form.variants.map((v) => ({
+          id: v.id,
+          name: normalizeName(v.name),
+          price: Number(v.price),
+          originalPrice: v.originalPrice ? Number(v.originalPrice) : undefined,
+        })),
         unit: form.unit,
         status: form.status,
         region: optional(form.region),
@@ -221,6 +318,10 @@ export const VendorProductForm: FC<VendorProductFormProps> = ({
       setSubmitting(false);
     }
   };
+
+  // Chỉ tô đỏ từng ô phân loại sau khi vendor đã bấm lưu
+  const variantErrs = errors.variants ? variantRowErrors(form.variants) : {};
+  const lowestPrice = minVariantPrice(form.variants);
 
   const fieldClass = (key: keyof FormState) => `vprod-input ${errors[key] ? 'vprod-input--error' : ''}`;
   const errorText = (key: keyof FormState) =>
@@ -287,6 +388,146 @@ export const VendorProductForm: FC<VendorProductFormProps> = ({
                 onChange={(e) => set('description', e.target.value)}
               />
             </label>
+          </section>
+
+          {/* Giá bán & phân loại */}
+          <section className="vendor-channel__panel vprod-group">
+            <h2 className="vprod-group__title">Giá bán &amp; phân loại</h2>
+            <div className="vprod-row">
+              <label className="vprod-field">
+                <span className="vprod-label">
+                  Đơn vị tính <em>*</em>
+                </span>
+                <select
+                  className="vprod-input"
+                  value={form.unit}
+                  onChange={(e) => set('unit', e.target.value as ProductUnit)}
+                >
+                  {(Object.keys(UNIT_LABEL) as ProductUnit[]).map((u) => (
+                    <option key={u} value={u}>
+                      {UNIT_LABEL[u]}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              {form.variants.length === 0 ? (
+                <label className="vprod-field">
+                  <span className="vprod-label">
+                    Giá bán (VNĐ / {UNIT_LABEL[form.unit]}) <em>*</em>
+                  </span>
+                  <input
+                    type="number"
+                    inputMode="numeric"
+                    min={0}
+                    step={500}
+                    className={fieldClass('price')}
+                    value={form.price}
+                    placeholder="45000"
+                    onChange={(e) => set('price', e.target.value)}
+                  />
+                  {errorText('price')}
+                </label>
+              ) : (
+                <div className="vprod-field">
+                  <span className="vprod-label">Giá hiển thị trên sàn</span>
+                  <div className="vprod-price-preview">
+                    {lowestPrice != null ? `Từ ${formatVnd(lowestPrice)}` : '—'}
+                  </div>
+                  <span className="vprod-hint">Tự lấy theo phân loại có giá thấp nhất</span>
+                </div>
+              )}
+            </div>
+
+            <div className="vprod-field">
+              <span className="vprod-label">
+                Phân loại{' '}
+                <span className="vprod-hint">
+                  ({form.variants.length}/{MAX_VARIANTS}) · VD: Hộp 500g, Túi 1kg, Thùng 5kg — mỗi loại một giá
+                </span>
+              </span>
+
+              {form.variants.length > 0 && (
+                <div className="vprod-variants">
+                  <div className="vprod-variant vprod-variant--head" aria-hidden="true">
+                    <span>
+                      Tên phân loại <em>*</em>
+                    </span>
+                    <span>
+                      Giá bán (VNĐ) <em>*</em>
+                    </span>
+                    <span>Giá gốc (không bắt buộc)</span>
+                    <span />
+                  </div>
+                  {form.variants.map((v, i) => {
+                    const err = variantErrs[v.key] ?? {};
+                    return (
+                      <div key={v.key} className="vprod-variant">
+                        <div className="vprod-variant__cell">
+                          <input
+                            className={`vprod-input ${err.name ? 'vprod-input--error' : ''}`}
+                            value={v.name}
+                            maxLength={100}
+                            placeholder={i === 0 ? 'VD: Hộp 500g' : 'VD: Thùng 5kg'}
+                            aria-label={`Tên phân loại ${i + 1}`}
+                            onChange={(e) => updateVariant(v.key, { name: e.target.value })}
+                          />
+                          {err.name && <span className="vprod-field-error">{err.name}</span>}
+                        </div>
+                        <div className="vprod-variant__cell">
+                          <input
+                            type="number"
+                            inputMode="numeric"
+                            min={0}
+                            step={500}
+                            className={`vprod-input ${err.price ? 'vprod-input--error' : ''}`}
+                            value={v.price}
+                            placeholder="Giá bán"
+                            aria-label={`Giá bán phân loại ${i + 1}`}
+                            onChange={(e) => updateVariant(v.key, { price: e.target.value })}
+                          />
+                          {err.price && <span className="vprod-field-error">{err.price}</span>}
+                        </div>
+                        <div className="vprod-variant__cell">
+                          <input
+                            type="number"
+                            inputMode="numeric"
+                            min={0}
+                            step={500}
+                            className={`vprod-input ${err.originalPrice ? 'vprod-input--error' : ''}`}
+                            value={v.originalPrice}
+                            placeholder="Giá gốc"
+                            aria-label={`Giá gốc phân loại ${i + 1}`}
+                            onChange={(e) => updateVariant(v.key, { originalPrice: e.target.value })}
+                          />
+                          {err.originalPrice && <span className="vprod-field-error">{err.originalPrice}</span>}
+                        </div>
+                        <button
+                          type="button"
+                          className="vprod-variant__remove"
+                          title="Xóa phân loại"
+                          aria-label={`Xóa phân loại ${i + 1}`}
+                          onClick={() => removeVariant(v.key)}
+                        >
+                          <Trash2 size={15} />
+                        </button>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+
+              {form.variants.length < MAX_VARIANTS && (
+                <button type="button" className="vprod-variant-add" onClick={addVariant}>
+                  <Plus size={15} /> {form.variants.length === 0 ? 'Thêm phân loại' : 'Thêm phân loại khác'}
+                </button>
+              )}
+              {errorText('variants')}
+              <span className="vprod-hint">
+                {form.variants.length === 0
+                  ? 'Không có phân loại: người mua mua theo giá bán ở trên.'
+                  : 'Người mua phải chọn 1 phân loại khi mua. Giá gốc (nếu có) hiển thị gạch ngang cạnh giá bán. Xóa một phân loại thì giỏ hàng đang chứa phân loại đó sẽ báo không còn bán.'}
+              </span>
+            </div>
           </section>
 
           {/* Hình ảnh */}
@@ -511,44 +752,8 @@ export const VendorProductForm: FC<VendorProductFormProps> = ({
           </section>
         </div>
 
-        {/* Cột phải: giá, kho, trạng thái */}
+        {/* Cột phải: trạng thái */}
         <aside className="vprod-form__side">
-          <section className="vendor-channel__panel vprod-group">
-            <h2 className="vprod-group__title">Giá bán</h2>
-            <label className="vprod-field">
-              <span className="vprod-label">
-                Giá bán (VNĐ) <em>*</em>
-              </span>
-              <input
-                type="number"
-                inputMode="numeric"
-                min={0}
-                step={500}
-                className={fieldClass('price')}
-                value={form.price}
-                placeholder="45000"
-                onChange={(e) => set('price', e.target.value)}
-              />
-              {errorText('price')}
-            </label>
-            <label className="vprod-field">
-              <span className="vprod-label">
-                Đơn vị tính <em>*</em>
-              </span>
-              <select
-                className="vprod-input"
-                value={form.unit}
-                onChange={(e) => set('unit', e.target.value as ProductUnit)}
-              >
-                {(Object.keys(UNIT_LABEL) as ProductUnit[]).map((u) => (
-                  <option key={u} value={u}>
-                    {UNIT_LABEL[u]}
-                  </option>
-                ))}
-              </select>
-            </label>
-          </section>
-
           <section className="vendor-channel__panel vprod-group">
             <h2 className="vprod-group__title">Trạng thái</h2>
             <div className="vprod-radios">

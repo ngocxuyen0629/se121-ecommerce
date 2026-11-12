@@ -154,7 +154,9 @@ const mapBackendOrderToProfileOrder = (bo: BackendOrder): Order => {
       quantity: Number(it.quantity) || 1,
       unitPrice: Number(it.unitPrice) || 0,
       unit: it.unit || 'Kg',
-      name: it.productName || 'Nông sản sạch',
+      variantId: it.variantId ?? null,
+      variantName: it.variantName ?? null,
+      name: it.variantName ? `${it.productName} (${it.variantName})` : it.productName || 'Nông sản sạch',
       farm: 'Nông trại liên kết NSV',
       quantityText: `${it.quantity} ${UNIT_LABELS[it.unit] || it.unit || 'phần'}`,
       price: Number(it.lineTotal || Number(it.unitPrice) * Number(it.quantity)),
@@ -332,12 +334,14 @@ export const OrderManagementSection: FC<OrderManagementSectionProps> = ({
             price: price,
             imageUrl: item.imageUrl || undefined,
             unit: item.unit || 'Kg',
+            variantId: item.variantId ?? null,
+            variantName: item.variantName ?? null,
           },
           qty
         );
 
         if (pId && !isNaN(pId)) {
-          shoppingService.addToCart(pId, qty).catch(() => {});
+          shoppingService.addToCart(pId, qty, item.variantId).catch(() => {});
         }
       }
 

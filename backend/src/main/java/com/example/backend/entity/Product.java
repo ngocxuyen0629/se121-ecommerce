@@ -83,6 +83,12 @@ public class Product {
     @Builder.Default
     private List<ProductCertification> productCertifications = new ArrayList<>();
 
+    // Phân loại (giá riêng từng loại); gồm cả phân loại đã xóa mềm, dùng getActiveVariants() để hiển thị
+    @OneToMany(mappedBy = "product", cascade = CascadeType.ALL)
+    @OrderBy("displayOrder ASC, id ASC")
+    @Builder.Default
+    private List<ProductVariant> variants = new ArrayList<>();
+
     @Enumerated(EnumType.STRING)
     @Column(name = "status", nullable = false)
     @Builder.Default
@@ -131,6 +137,15 @@ public class Product {
     public void removeCertification(ProductCertification certification) {
         productCertifications.remove(certification);
         certification.setProduct(null);
+    }
+
+    /** Phân loại đang bán (chưa xóa), theo thứ tự hiển thị */
+    @Transient
+    public List<ProductVariant> getActiveVariants() {
+        if (variants == null) {
+            return List.of();
+        }
+        return variants.stream().filter(v -> !v.isDeleted()).toList();
     }
 
     @Transient
