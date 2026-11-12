@@ -24,7 +24,7 @@ import { navigateToVendorChannel } from '../../utils/navigation';
 import { getStoredUser, hasRole } from '../../utils/roles';
 import { addressService } from '../../services/addressService';
 import type { AddressItem } from '../../types/profile';
-import { APP_CATEGORIES } from '../../data/mockProductsData';
+import { useStoreCategories } from '../../hooks/useStoreCategories';
 import './HomeHeader.css';
 
 // id trùng với id của các section trên trang chủ ('home' = đầu trang)
@@ -96,6 +96,7 @@ export const HomeHeader: FC<HomeHeaderProps> = ({
   };
   const [showUserDropdown, setShowUserDropdown] = useState(false);
   const [showCategoryDropdown, setShowCategoryDropdown] = useState(false);
+  const storeCategories = useStoreCategories();
   const catDropdownTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   // --- Tính năng từ feat/home: Notifications, Address, Click outside ---
@@ -833,22 +834,22 @@ export const HomeHeader: FC<HomeHeaderProps> = ({
                         }}
                       >
                         <div className="home-header__cat-dropdown-inner">
-                          {/* 6 Danh mục */}
+                          {/* Danh mục thật từ backend */}
                           <div className="home-header__cat-grid">
-                            {APP_CATEGORIES.map((cat) => (
+                            {storeCategories.map((cat) => (
                               <button
                                 key={cat.id}
                                 type="button"
                                 className="home-header__cat-item"
                                 onClick={() => {
                                   setShowCategoryDropdown(false);
-                                  if (onNavigateProducts) onNavigateProducts(cat.numId);
+                                  if (onNavigateProducts) onNavigateProducts(cat.id);
                                 }}
                               >
-                                <img src={cat.imageUrl} alt="" className="home-header__cat-thumb" />
+                                <img src={cat.imageUrl || '/products/p2.jpg'} alt="" className="home-header__cat-thumb" />
                                 <div className="home-header__cat-info">
                                   <strong>{cat.name}</strong>
-                                  <small>{cat.count} sản phẩm</small>
+                                  <small>{cat.productCount ?? 0} sản phẩm</small>
                                 </div>
                               </button>
                             ))}

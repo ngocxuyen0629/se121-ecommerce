@@ -94,6 +94,7 @@ export interface Order {
 export interface ProductSummary {
   id: number;
   name: string;
+  categoryId?: number;
   categoryName: string;
   /** Có phân loại thì là giá thấp nhất trong các phân loại */
   price: number;

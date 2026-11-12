@@ -21,6 +21,9 @@ export interface ProductItemData {
   packaging?: string;
   description?: string;
   season?: string;
+  /** Dữ liệu thật từ backend: id danh mục và mọi loại chứng nhận đã xác minh */
+  categoryId?: number;
+  certTypes?: string[];
 }
 
 export interface AppCategory {
