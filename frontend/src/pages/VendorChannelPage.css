@@ -189,7 +189,7 @@
 
 .vendor-channel__grid {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
   gap: 16px;
 }
 
@@ -327,12 +327,6 @@
 }
 
 /* ===== Responsive ===== */
-
-@media (max-width: 1024px) {
-  .vendor-channel__grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
 
 @media (max-width: 640px) {
   .vendor-channel__main {

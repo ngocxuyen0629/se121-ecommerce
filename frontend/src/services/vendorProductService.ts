@@ -1,5 +1,8 @@
 import { request } from './apiClient';
+import { getMockCertifications, vendorCertificationService } from './vendorCertificationService';
 import type {
+  ProductCertificationLink,
+  ProductCertificationLinkPayload,
   ProductStatus,
   VendorCertificationInfo,
   VendorProduct,
@@ -13,7 +16,7 @@ interface ApiResponse<T> {
 }
 
 /**
- * Backend CHƯA có /api/v1/vendor/products và /vendor/me/certifications → tạm dùng dữ liệu giả
+ * Backend CHƯA có /api/v1/vendor/products → tạm dùng dữ liệu giả
  * trong bộ nhớ để xem giao diện. Khi backend xong: đổi thành false, không cần sửa component.
  * (Dữ liệu mock mất khi tải lại trang.)
  */
@@ -21,14 +24,34 @@ export const VENDOR_PRODUCTS_MOCK = true;
 
 // ===== Mock store =====
 
-const mockCertifications: VendorCertificationInfo[] = [
-  { id: 1, type: 'VIETGAP', certificateCode: 'VG-LD-2025-0141', issuer: 'Sở NN&PTNT Lâm Đồng', expiryDate: '2028-06-01', status: 'APPROVED' },
-  { id: 2, type: 'ORGANIC', certificateCode: 'ORG-LD-2025-0032', issuer: 'Tổ chức chứng nhận hữu cơ Việt Nam', expiryDate: '2028-03-15', status: 'APPROVED' },
-  { id: 3, type: 'OCOP', certificateCode: 'OCOP-LD-2026-0007', issuer: 'UBND tỉnh Lâm Đồng', status: 'PENDING' },
-];
+/**
+ * Tính lại liên kết chứng nhận khi vendor lưu sản phẩm:
+ * - Giữ nguyên trạng thái nếu cùng chứng nhận + cùng dòng sản phẩm như trước
+ * - Gắn mới hoặc đổi dòng sản phẩm → PENDING (admin phải xác minh lại)
+ */
+const buildLinks = (
+  payload: ProductCertificationLinkPayload[] = [],
+  previous: ProductCertificationLink[] = [],
+): ProductCertificationLink[] =>
+  payload.flatMap((l) => {
+    const cert = getMockCertifications().find((c) => c.id === l.vendorCertificationId);
+    if (!cert) return [];
+    const old = previous.find((p) => p.vendorCertificationId === l.vendorCertificationId && p.scopeItem === l.scopeItem);
+    return [
+      {
+        vendorCertificationId: cert.id,
+        certificationType: cert.type,
+        certificateCode: cert.certificateCode,
+        scopeItem: l.scopeItem,
+        status: old?.status ?? 'PENDING',
+        rejectionReason: old?.rejectionReason ?? null,
+      },
+    ];
+  });
 
-const certTypes = (ids: number[] = []) =>
-  mockCertifications.filter((c) => ids.includes(c.id)).map((c) => c.type);
+/** Người mua chỉ thấy chứng nhận đã được xác minh */
+const verifiedTypes = (links: ProductCertificationLink[]) =>
+  links.filter((l) => l.status === 'APPROVED').map((l) => l.certificationType);
 
 let mockSeq = 4;
 let mockProducts: VendorProduct[] = [
@@ -42,8 +65,11 @@ let mockProducts: VendorProduct[] = [
     unit: 'KG',
     region: 'Lâm Đồng',
     season: 'ALL_YEAR',
-    vendorCertificationIds: [1, 2],
-    certifications: ['VIETGAP', 'ORGANIC'],
+    certifications: ['VIETGAP'],
+    certificationLinks: [
+      { vendorCertificationId: 1, certificationType: 'VIETGAP', certificateCode: 'VG-LD-2025-0141', scopeItem: 'Cải bó xôi', status: 'APPROVED' },
+      { vendorCertificationId: 2, certificationType: 'ORGANIC', certificateCode: 'ORG-LD-2025-0032', scopeItem: 'Rau ăn lá các loại', status: 'PENDING' },
+    ],
     imageUrls: ['https://images.unsplash.com/photo-1576045057995-568f588f82fb?w=200&q=70'],
     status: 'AVAILABLE',
     createdAt: '2026-10-02T08:00:00',
@@ -58,8 +84,17 @@ let mockProducts: VendorProduct[] = [
     unit: 'KG',
     region: 'Lâm Đồng',
     season: 'WINTER',
-    vendorCertificationIds: [1],
-    certifications: ['VIETGAP'],
+    certifications: [],
+    certificationLinks: [
+      {
+        vendorCertificationId: 1,
+        certificationType: 'VIETGAP',
+        certificateCode: 'VG-LD-2025-0141',
+        scopeItem: 'Cà chua',
+        status: 'REJECTED',
+        rejectionReason: 'Giấy VietGAP ghi "Cà chua" (cà chua thường), không bao gồm cà chua bi.',
+      },
+    ],
     imageUrls: ['https://images.unsplash.com/photo-1592841200221-a6898f307baa?w=200&q=70'],
     status: 'OUT_OF_STOCK',
     createdAt: '2026-09-15T08:00:00',
@@ -74,8 +109,8 @@ let mockProducts: VendorProduct[] = [
     unit: 'KG',
     region: 'Lâm Đồng',
     season: 'SPRING',
-    vendorCertificationIds: [],
     certifications: [],
+    certificationLinks: [],
     imageUrls: [],
     status: 'HIDDEN',
     createdAt: '2026-08-20T08:00:00',
@@ -85,15 +120,20 @@ let mockProducts: VendorProduct[] = [
 
 const delay = <T,>(value: T, ms = 350) => new Promise<T>((resolve) => setTimeout(() => resolve(value), ms));
 
-const fromPayload = (p: VendorProductPayload, base?: VendorProduct): VendorProduct => ({
-  ...base,
-  ...p,
-  id: base?.id ?? mockSeq++,
-  status: p.status ?? base?.status ?? 'AVAILABLE',
-  certifications: certTypes(p.vendorCertificationIds),
-  createdAt: base?.createdAt ?? new Date().toISOString(),
-  updatedAt: new Date().toISOString(),
-});
+const fromPayload = (p: VendorProductPayload, base?: VendorProduct): VendorProduct => {
+  const { certificationLinks: linkPayload, ...rest } = p;
+  const links = buildLinks(linkPayload, base?.certificationLinks ?? []);
+  return {
+    ...base,
+    ...rest,
+    id: base?.id ?? mockSeq++,
+    status: p.status ?? base?.status ?? 'AVAILABLE',
+    certificationLinks: links,
+    certifications: verifiedTypes(links),
+    createdAt: base?.createdAt ?? new Date().toISOString(),
+    updatedAt: new Date().toISOString(),
+  };
+};
 
 const notFound = () => new Error('Không tìm thấy sản phẩm');
 
@@ -107,12 +147,8 @@ export const vendorProductService = {
     return res.data?.content ?? [];
   },
 
-  /** GET /api/v1/vendor/me/certifications — chứng nhận của gian hàng (mọi trạng thái) */
-  myCertifications: async (): Promise<VendorCertificationInfo[]> => {
-    if (VENDOR_PRODUCTS_MOCK) return delay([...mockCertifications], 200);
-    const res = await request<ApiResponse<VendorCertificationInfo[]>>('/vendor/me/certifications');
-    return res.data ?? [];
-  },
+  /** Chứng nhận của gian hàng (mọi trạng thái) — xem vendorCertificationService */
+  myCertifications: (): Promise<VendorCertificationInfo[]> => vendorCertificationService.list(),
 
   /** POST /api/v1/vendor/products */
   create: async (payload: VendorProductPayload, categoryName?: string): Promise<VendorProduct> => {

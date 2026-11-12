@@ -36,6 +36,15 @@ export const STATUS_LABEL: Record<ProductStatus, string> = {
   HIDDEN: 'Đã ẩn',
 };
 
+export type CertificationStatus = 'PENDING' | 'APPROVED' | 'REJECTED' | 'EXPIRED';
+
+export const CERT_STATUS_LABEL: Record<CertificationStatus, string> = {
+  PENDING: 'Chờ duyệt',
+  APPROVED: 'Đã duyệt',
+  REJECTED: 'Bị từ chối',
+  EXPIRED: 'Hết hạn',
+};
+
 /** Chứng nhận của gian hàng (VendorCertification) — khớp TraceabilityDtos.CertInfo */
 export interface VendorCertificationInfo {
   id: number;
@@ -44,7 +53,51 @@ export interface VendorCertificationInfo {
   issuer?: string | null;
   issueDate?: string | null;
   expiryDate?: string | null;
-  status: 'PENDING' | 'APPROVED' | 'REJECTED' | 'EXPIRED';
+  documentUrl?: string | null;
+  status: CertificationStatus;
+  /** Cột mới cần thêm vào vendor_certifications */
+  rejectionReason?: string | null;
+  /** Các sản phẩm ghi trên giấy chứng nhận (vendor tự khai, admin đối chiếu khi duyệt) */
+  scopeItems: string[];
+  createdAt?: string | null;
+}
+
+/** Vendor nộp / sửa chứng nhận. Không có status: backend luôn đặt PENDING. */
+export interface VendorCertificationPayload {
+  certificationType: Certification;
+  certificateCode: string;
+  issuer?: string;
+  issueDate?: string;
+  expiryDate?: string;
+  documentUrl: string;
+  /** Ít nhất 1 sản phẩm */
+  scopeItems: string[];
+}
+
+/** Trạng thái gắn chứng nhận vào 1 sản phẩm — admin duyệt từng liên kết */
+export type CertLinkStatus = 'PENDING' | 'APPROVED' | 'REJECTED';
+
+export const CERT_LINK_STATUS_LABEL: Record<CertLinkStatus, string> = {
+  PENDING: 'Chờ xác minh',
+  APPROVED: 'Đã xác minh',
+  REJECTED: 'Bị từ chối',
+};
+
+/** Một dòng product_certifications */
+export interface ProductCertificationLink {
+  vendorCertificationId: number;
+  certificationType: Certification;
+  certificateCode: string;
+  /** Dòng trong scopeItems của chứng nhận mà sản phẩm này tương ứng */
+  scopeItem: string;
+  status: CertLinkStatus;
+  rejectionReason?: string | null;
+}
+
+/** Vendor gửi lên khi tạo / sửa sản phẩm */
+export interface ProductCertificationLinkPayload {
+  vendorCertificationId: number;
+  scopeItem: string;
 }
 
 /** Sản phẩm của nhà vườn — khớp ProductResponse */
@@ -59,10 +112,10 @@ export interface VendorProduct {
   unit: ProductUnit;
   region?: string | null;
   season?: Season | null;
-  /** Loại chứng nhận (suy ra từ product_certifications → vendor_certifications) */
+  /** Loại chứng nhận ĐÃ ĐƯỢC XÁC MINH (hiển thị cho người mua) */
   certifications?: Certification[] | null;
-  /** Id các VendorCertification đang gắn với sản phẩm (để chọn sẵn khi sửa) */
-  vendorCertificationIds?: number[] | null;
+  /** Mọi chứng nhận đang gắn, kèm trạng thái xác minh (chỉ trả cho vendor sở hữu) */
+  certificationLinks?: ProductCertificationLink[] | null;
   cultivationProcess?: string | null;
   /** Lưu ở lô hàng đầu tiên (product_batches) */
   harvestDate?: string | null;
@@ -84,8 +137,11 @@ export interface VendorProductPayload {
   unit: ProductUnit;
   region?: string;
   season?: Season;
-  /** Chỉ được chọn chứng nhận ĐÃ DUYỆT của chính gian hàng */
-  vendorCertificationIds?: number[];
+  /**
+   * Chứng nhận gắn vào sản phẩm: chỉ chứng nhận ĐÃ DUYỆT của chính gian hàng,
+   * scopeItem phải nằm trong scopeItems của chứng nhận. Liên kết mới / đổi scopeItem → chờ admin xác minh.
+   */
+  certificationLinks?: ProductCertificationLinkPayload[];
   cultivationProcess?: string;
   harvestDate?: string;
   expiryDate?: string;
