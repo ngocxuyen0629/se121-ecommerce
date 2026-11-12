@@ -16,9 +16,12 @@ import {
   Pencil,
   X,
   ShieldCheck,
+  Store,
 } from 'lucide-react';
 import { Logo } from '../common/Logo';
 import { scrollToSection, setPendingSection } from '../../utils/scrollToSection';
+import { navigateToVendorChannel } from '../../utils/navigation';
+import { getStoredUser, hasRole } from '../../utils/roles';
 import { addressService } from '../../services/addressService';
 import type { AddressItem } from '../../types/profile';
 import { APP_CATEGORIES } from '../../data/mockProductsData';
@@ -37,7 +40,7 @@ interface HomeHeaderProps {
   onNavigateAuth: (tab: 'login' | 'register') => void;
   onNavigateHome: () => void;
   onNavigateProfile?: (tab?: string) => void;
-  currentUser?: { fullName?: string; email?: string } | null;
+  currentUser?: { fullName?: string; email?: string; role?: string; roles?: string[] } | null;
   onLogout?: () => void;
   cartCount?: number;
   onNavigateCart?: () => void;
@@ -107,6 +110,11 @@ export const HomeHeader: FC<HomeHeaderProps> = ({
   });
   const [guestAddressInput, setGuestAddressInput] = useState<string>('');
   const [isEditingGuestAddress, setIsEditingGuestAddress] = useState<boolean>(false);
+
+  // Prop không mang thông tin role thì đọc từ user đã lưu (localStorage/sessionStorage 'user')
+  const roleSource = currentUser?.roles || currentUser?.role ? currentUser : getStoredUser();
+  const isVendor = Boolean(currentUser) && hasRole(roleSource, 'VENDOR');
+  const isAdmin = Boolean(currentUser) && hasRole(roleSource, 'ADMIN');
 
   const userWrapperRef = useRef<HTMLDivElement>(null);
   const notifWrapperRef = useRef<HTMLDivElement>(null);
@@ -661,7 +669,9 @@ export const HomeHeader: FC<HomeHeaderProps> = ({
                         <span className="home-header__user-name">
                           {currentUser.fullName || currentUser.email?.split('@')[0]}
                         </span>
-                        <span className="home-header__user-role">Thành viên VIP</span>
+                        <span className="home-header__user-role">
+                          {isVendor ? 'Người bán' : 'Thành viên VIP'}
+                        </span>
                       </div>
                       <ChevronDown size={14} />
                     </button>
@@ -698,6 +708,19 @@ export const HomeHeader: FC<HomeHeaderProps> = ({
                           <Package size={16} />
                           <span>Đơn mua của tôi</span>
                         </button>
+                        {isVendor && (
+                          <button
+                            type="button"
+                            className="home-header__dropdown-item"
+                            onClick={() => {
+                              setShowUserDropdown(false);
+                              navigateToVendorChannel();
+                            }}
+                          >
+                            <Store size={16} className="text-leaf" />
+                            <span>Kênh người bán</span>
+                          </button>
+                        )}
                         <button
                           type="button"
                           className="home-header__dropdown-item"
@@ -859,6 +882,7 @@ export const HomeHeader: FC<HomeHeaderProps> = ({
               <Phone size={14} />
               <span>Hotline: <strong>1900 6868</strong> (8:00 - 21:00)</span>
             </a>
+            {isAdmin && (
             <button
               type="button"
               onClick={() => {
@@ -883,6 +907,7 @@ export const HomeHeader: FC<HomeHeaderProps> = ({
               <ShieldCheck size={14} className="text-leaf" />
               <span>Cổng Admin</span>
             </button>
+            )}
           </div>
         </div>
       </nav>

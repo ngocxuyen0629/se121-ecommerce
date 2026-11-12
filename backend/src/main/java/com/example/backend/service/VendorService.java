@@ -134,12 +134,9 @@ public class VendorService {
         vendor.setStatus(VendorStatus.APPROVED);
         vendor.setRejectionReason(null);
 
-        // Customer được duyệt mở gian hàng thì chuyển sang role VENDOR
-        // (hồ sơ Customer vẫn giữ nguyên nên vẫn mua hàng bình thường)
+        // Thêm role VENDOR, giữ nguyên CUSTOMER để vẫn mua hàng bình thường
         User user = vendor.getUser();
-        if (user.getRole() == Role.CUSTOMER) {
-            user.setRole(Role.VENDOR);
-        }
+        user.addRole(Role.VENDOR);
         return vendorMapper.toResponse(vendorRepository.save(vendor));
     }
 

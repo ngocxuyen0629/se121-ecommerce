@@ -29,7 +29,8 @@ export interface UserProfile {
   phone: string; // User.phoneNumber
   email: string; // User.email
   authProvider?: 'LOCAL' | 'GOOGLE' | 'FACEBOOK'; // User.authProvider
-  role?: 'CUSTOMER' | 'VENDOR' | 'ADMIN'; // User.role
+  role?: 'CUSTOMER' | 'VENDOR' | 'ADMIN'; // role chính (ADMIN > VENDOR > CUSTOMER)
+  roles?: ('CUSTOMER' | 'VENDOR' | 'ADMIN')[]; // User.roles: tất cả vai trò
   status?: 'ACTIVE' | 'INACTIVE' | 'SUSPENDED'; // User.status
   createdAt?: string; // User.createdAt
   updatedAt?: string; // User.updatedAt

@@ -67,7 +67,8 @@ class AuthServiceTest {
 
     @Test
     void wrongPasswordAndUnknownEmailGiveSameErrorAndAreCounted() {
-        User u = User.builder().email("a@x.com").password("hash").role(Role.CUSTOMER).build();
+        User u = User.builder().email("a@x.com").password("hash").build();
+        u.addRole(Role.CUSTOMER);
         when(userRepository.findByEmail("a@x.com")).thenReturn(Optional.of(u));
         when(userRepository.findByEmail("nobody@x.com")).thenReturn(Optional.empty());
         when(passwordEncoder.matches("bad", "hash")).thenReturn(false);

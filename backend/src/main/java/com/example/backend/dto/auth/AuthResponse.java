@@ -3,6 +3,8 @@ package com.example.backend.dto.auth;
 import com.example.backend.enums.Role;
 import lombok.*;
 
+import java.util.Set;
+
 @Getter
 @Setter
 @NoArgsConstructor
@@ -16,5 +18,6 @@ public class AuthResponse {
     private Long userId;
     private String email;
     private String fullName;
-    private Role role;
+    private Role role; // role chính (tương thích ngược)
+    private Set<Role> roles; // tất cả vai trò
 }

@@ -8,19 +8,32 @@
 -- Tài khoản demo (mật khẩu đã hash BCrypt, đăng nhập bằng email):
 --   admin@agrimarket.vn     / Admin@123      (ADMIN)
 --   customer@agrimarket.vn  / Customer@123   (CUSTOMER)
---   vendor1..3@agrimarket.vn / Vendor@123    (VENDOR)
+--   vendor1..3@agrimarket.vn / Vendor@123    (VENDOR + CUSTOMER)
 -- =====================================================================
 
 BEGIN;
 
 -- ---------- 1. Users ----------
-INSERT INTO users (email, password, phone_number, auth_provider, status, role, created_at, updated_at) VALUES
-  ('admin@agrimarket.vn',    '$2y$10$XSRoBwQF5pWkUtrgHpRU7eHi2mhgDZirGtPBJkGyWkB6a2SSzEvm.', '0901000001', 'LOCAL', 'ACTIVE', 'ADMIN',    now(), now()),
-  ('customer@agrimarket.vn', '$2y$10$8Yt98gS2iuvmHKLmAkXHh.l0ifpT7PvNzkgSN0BuT/pfHUsEpGyAK', '0912345678', 'LOCAL', 'ACTIVE', 'CUSTOMER', now(), now()),
-  ('vendor1@agrimarket.vn',  '$2y$10$LY.dCmvFERfFkOvYbdcQLersiWP7WOy5uSUg6tMgestwqu9tcJapK', '0902000001', 'LOCAL', 'ACTIVE', 'VENDOR',   now(), now()),
-  ('vendor2@agrimarket.vn',  '$2y$10$LY.dCmvFERfFkOvYbdcQLersiWP7WOy5uSUg6tMgestwqu9tcJapK', '0902000002', 'LOCAL', 'ACTIVE', 'VENDOR',   now(), now()),
-  ('vendor3@agrimarket.vn',  '$2y$10$LY.dCmvFERfFkOvYbdcQLersiWP7WOy5uSUg6tMgestwqu9tcJapK', '0902000003', 'LOCAL', 'ACTIVE', 'VENDOR',   now(), now())
+INSERT INTO users (email, password, phone_number, auth_provider, status, created_at, updated_at) VALUES
+  ('admin@agrimarket.vn',    '$2y$10$XSRoBwQF5pWkUtrgHpRU7eHi2mhgDZirGtPBJkGyWkB6a2SSzEvm.', '0901000001', 'LOCAL', 'ACTIVE', now(), now()),
+  ('customer@agrimarket.vn', '$2y$10$8Yt98gS2iuvmHKLmAkXHh.l0ifpT7PvNzkgSN0BuT/pfHUsEpGyAK', '0912345678', 'LOCAL', 'ACTIVE', now(), now()),
+  ('vendor1@agrimarket.vn',  '$2y$10$LY.dCmvFERfFkOvYbdcQLersiWP7WOy5uSUg6tMgestwqu9tcJapK', '0902000001', 'LOCAL', 'ACTIVE', now(), now()),
+  ('vendor2@agrimarket.vn',  '$2y$10$LY.dCmvFERfFkOvYbdcQLersiWP7WOy5uSUg6tMgestwqu9tcJapK', '0902000002', 'LOCAL', 'ACTIVE', now(), now()),
+  ('vendor3@agrimarket.vn',  '$2y$10$LY.dCmvFERfFkOvYbdcQLersiWP7WOy5uSUg6tMgestwqu9tcJapK', '0902000003', 'LOCAL', 'ACTIVE', now(), now())
 ON CONFLICT (email) DO NOTHING;
+
+-- Vai trò (một tài khoản có thể có nhiều role): nhà vườn cũng là khách mua hàng
+INSERT INTO user_roles (user_id, role)
+SELECT u.id, r.role
+FROM (VALUES
+  ('admin@agrimarket.vn',    'ADMIN'),
+  ('customer@agrimarket.vn', 'CUSTOMER'),
+  ('vendor1@agrimarket.vn',  'VENDOR'), ('vendor1@agrimarket.vn', 'CUSTOMER'),
+  ('vendor2@agrimarket.vn',  'VENDOR'), ('vendor2@agrimarket.vn', 'CUSTOMER'),
+  ('vendor3@agrimarket.vn',  'VENDOR'), ('vendor3@agrimarket.vn', 'CUSTOMER')
+) AS r(email, role)
+JOIN users u ON u.email = r.email
+ON CONFLICT DO NOTHING;
 
 -- ---------- 2. Customer profile + địa chỉ nhận hàng ----------
 INSERT INTO customers (id, name, loyalty_points, tier, total_spent)
@@ -50,6 +63,13 @@ FROM (VALUES
      'Trang trại lúa gạo và đặc sản OCOP, canh tác theo quy trình hữu cơ.')
 ) AS v(email, name, rep, btype, province, district, address, descr)
 JOIN users u ON u.email = v.email
+ON CONFLICT (id) DO NOTHING;
+
+-- Hồ sơ khách hàng cho nhà vườn (role CUSTOMER) để họ cũng mua hàng được
+INSERT INTO customers (id, name, loyalty_points, tier, total_spent)
+SELECT v.id, v.representative_name, 0, 'SEN_DONG', 0
+FROM vendors v
+JOIN users u ON u.id = v.id AND u.email LIKE 'vendor%@agrimarket.vn'
 ON CONFLICT (id) DO NOTHING;
 
 INSERT INTO vendor_certifications (vendor_id, certification_type, certificate_code, issuer, issue_date, expiry_date,

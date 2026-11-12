@@ -11,6 +11,7 @@ import { TracePage } from './pages/TracePage';
 import { OrderSuccessPage } from './pages/OrderSuccessPage';
 import { AdminPage } from './pages/AdminPage';
 import { VendorRegisterPage } from './pages/VendorRegisterPage';
+import { VendorChannelPage } from './pages/VendorChannelPage';
 import { clearStoredCartItems } from './services/cartStorage';
 import { userService } from './services/userService';
 import { authService } from './services/authService';
@@ -18,9 +19,10 @@ import { chatStore } from './components/ai/chatStore';
 
 import type { AuthTab } from './types/auth';
 import type { AdminTabKey } from './components/admin/AdminSidebar';
+import { isVendorSectionKey, type VendorSectionKey } from './components/vendor/vendorSections';
 
 interface RouteInfo {
-  page: 'trace' | 'landing' | 'home' | 'auth' | 'profile' | 'cart' | 'checkout' | 'order-success' | 'products' | 'product-detail' | 'admin' | 'vendor-register';
+  page: 'trace' | 'landing' | 'home' | 'auth' | 'profile' | 'cart' | 'checkout' | 'order-success' | 'products' | 'product-detail' | 'admin' | 'vendor-register' | 'vendor-channel';
   productId?: number;
   traceCode?: string;
   orderId?: number;
@@ -29,6 +31,7 @@ interface RouteInfo {
   authTab: AuthTab;
   profileTab: string;
   adminTab?: AdminTabKey;
+  vendorSection?: VendorSectionKey;
 }
 
 function parseInitialRoute(): RouteInfo {
@@ -48,6 +51,17 @@ function parseInitialRoute(): RouteInfo {
 
   if (path === '/vendor/register') {
     return { page: 'vendor-register', authTab: 'login', profileTab: 'personal_info' };
+  }
+
+  // Kênh người bán: /vendor (Tổng quan) và /vendor/<mục>, vd /vendor/products
+  if (path === '/vendor' || path.startsWith('/vendor/')) {
+    const sub = path.slice('/vendor/'.length);
+    return {
+      page: 'vendor-channel',
+      vendorSection: isVendorSectionKey(sub) ? sub : 'overview',
+      authTab: 'login',
+      profileTab: 'personal_info',
+    };
   }
 
   if (path === '/login' || path === '/auth') {
@@ -139,7 +153,7 @@ function App() {
   // Quản lý session người dùng thống nhất toàn app:
   // Nếu đã đăng nhập thì lấy user thật từ storage. Nếu chưa đăng nhập và chưa bấm Đăng xuất,
   // mặc định dùng tài khoản demo (Nguyễn Thị Mai) khớp 100% với giao diện ảnh 2.
-  const [currentUser, setCurrentUser] = useState<{ fullName?: string; email?: string } | null>(() => {
+  const [currentUser, setCurrentUser] = useState<{ fullName?: string; email?: string; role?: string; roles?: string[] } | null>(() => {
     const token = localStorage.getItem('accessToken') || sessionStorage.getItem('accessToken');
     const savedUserStr = localStorage.getItem('user') || sessionStorage.getItem('user');
     if (token && savedUserStr) {
@@ -186,9 +200,15 @@ function App() {
     if (token && savedUserStr) {
       try {
         const u = JSON.parse(savedUserStr);
-        const freshUser = { fullName: u.fullName || u.name || u.email, email: u.email };
+        const freshUser = { fullName: u.fullName || u.name || u.email, email: u.email, role: u.role, roles: u.roles };
         setCurrentUser((prev) => {
-          if (!prev || prev.fullName !== freshUser.fullName || prev.email !== freshUser.email) {
+          if (
+            !prev ||
+            prev.fullName !== freshUser.fullName ||
+            prev.email !== freshUser.email ||
+            prev.role !== freshUser.role ||
+            String(prev.roles) !== String(freshUser.roles)
+          ) {
             return freshUser;
           }
           return prev;
@@ -202,14 +222,14 @@ function App() {
       userService.getMyProfile().then((profile) => {
         if (profile) {
           const profileName = profile.name || profile.email;
-          const freshUser = { fullName: profileName, email: profile.email };
+          const freshUser = { fullName: profileName, email: profile.email, role: profile.role, roles: profile.roles };
           setCurrentUser(freshUser);
 
           // Đồng bộ lại vào storage để toàn bộ các trang khác luôn đọc đúng
           try {
             const raw = localStorage.getItem('user') || sessionStorage.getItem('user');
             const prevObj = raw ? JSON.parse(raw) : {};
-            const merged = { ...prevObj, fullName: profileName, name: profileName, email: profile.email };
+            const merged = { ...prevObj, fullName: profileName, name: profileName, email: profile.email, role: profile.role || prevObj.role, roles: profile.roles ?? prevObj.roles };
             if (localStorage.getItem('accessToken')) {
               localStorage.setItem('user', JSON.stringify(merged));
             } else {
@@ -307,6 +327,28 @@ function App() {
         onNavigateProfile={(tab) => handleNavigateProfile(tab || 'personal_info')}
         onNavigateCart={() => go('cart', '/cart')}
         onNavigateProducts={handleNavigateProducts}
+        currentUser={currentUser}
+        onLogout={handleLogout}
+      />
+    );
+  }
+
+  if (routeInfo.page === 'vendor-channel') {
+    return (
+      <VendorChannelPage
+        section={routeInfo.vendorSection}
+        onNavigateSection={(section) => {
+          const path = section === 'overview' ? '/vendor' : `/vendor/${section}`;
+          window.history.pushState({ page: 'vendor-channel' }, '', path);
+          setRouteInfo({ page: 'vendor-channel', vendorSection: section, authTab: 'login', profileTab: 'personal_info' });
+          window.scrollTo({ top: 0 });
+        }}
+        onNavigateHome={handleNavigateHome}
+        onNavigateAuth={(tab) => handleNavigateAuth(tab || 'login')}
+        onNavigateProfile={(tab) => handleNavigateProfile(tab || 'personal_info')}
+        onNavigateCart={() => go('cart', '/cart')}
+        onNavigateProducts={handleNavigateProducts}
+        onNavigateVendorRegister={handleNavigateVendorRegister}
         currentUser={currentUser}
         onLogout={handleLogout}
       />

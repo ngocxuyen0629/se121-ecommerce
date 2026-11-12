@@ -7,6 +7,7 @@ export interface BackendUserProfile {
   email: string;
   phoneNumber?: string;
   role?: 'CUSTOMER' | 'VENDOR' | 'ADMIN';
+  roles?: ('CUSTOMER' | 'VENDOR' | 'ADMIN')[];
   status?: 'ACTIVE' | 'INACTIVE' | 'SUSPENDED';
   authProvider?: 'LOCAL' | 'GOOGLE' | 'FACEBOOK';
   createdAt?: string;
@@ -82,6 +83,7 @@ export function mapBackendToUserProfile(
     dateOfBirth: data.dateOfBirth ?? '',
     gender: data.gender ?? undefined,
     role: data.role || 'CUSTOMER',
+    roles: data.roles ?? [data.role || 'CUSTOMER'],
     status: data.status || 'ACTIVE',
     authProvider: data.authProvider || 'LOCAL',
     createdAt: data.createdAt,

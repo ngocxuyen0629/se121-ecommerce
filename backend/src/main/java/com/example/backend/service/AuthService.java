@@ -39,8 +39,8 @@ public class AuthService {
         }
 
         // Đăng ký công khai chỉ được tạo khách hàng hoặc nhà vườn; ADMIN chỉ do hệ thống/seed tạo (chống tự leo thang đặc quyền)
-        Role role = request.getRole() != null ? request.getRole() : Role.CUSTOMER;
-        if (role != Role.CUSTOMER && role != Role.VENDOR) {
+        Role requested = request.getRole() != null ? request.getRole() : Role.CUSTOMER;
+        if (requested != Role.CUSTOMER && requested != Role.VENDOR) {
             throw new AccessDeniedException("Không được phép đăng ký tài khoản với vai trò này");
         }
 
@@ -51,17 +51,19 @@ public class AuthService {
                 .phoneNumber(request.getPhoneNumber())
                 .authProvider(AuthProvider.LOCAL)
                 .status(UserStatus.ACTIVE)
-                .role(role)
                 .build();
 
-        // 2. Tạo profile Customer hoặc Vendor tương ứng
-        if (role == Role.CUSTOMER) {
-            Customer customer = Customer.builder()
-                    .user(user)
-                    .name(request.getFullName())
-                    .build();
-            user.setCustomer(customer);
-        } else if (role == Role.VENDOR) {
+        // 2. Ai cũng là khách mua hàng: luôn có role CUSTOMER + hồ sơ Customer
+        user.addRole(Role.CUSTOMER);
+        Customer customer = Customer.builder()
+                .user(user)
+                .name(request.getFullName())
+                .build();
+        user.setCustomer(customer);
+
+        // Đăng ký nhà vườn: có thêm role VENDOR + hồ sơ Vendor
+        if (requested == Role.VENDOR) {
+            user.addRole(Role.VENDOR);
             Vendor vendor = Vendor.builder()
                     .user(user)
                     .name(request.getFullName())
@@ -81,7 +83,8 @@ public class AuthService {
                 .userId(savedUser.getId())
                 .email(user.getEmail())
                 .fullName(request.getFullName())
-                .role(user.getRole())
+                .role(user.getPrimaryRole())
+                .roles(user.getRoles())
                 .build();
     }
 
@@ -116,7 +119,8 @@ public class AuthService {
                 .userId(user.getId())
                 .email(user.getEmail())
                 .fullName(fullName)
-                .role(user.getRole())
+                .role(user.getPrimaryRole())
+                .roles(user.getRoles())
                 .build();
     }
 
@@ -131,7 +135,8 @@ public class AuthService {
                             .refreshToken(request.getRefreshToken())
                             .userId(user.getId())
                             .email(user.getEmail())
-                            .role(user.getRole())
+                            .role(user.getPrimaryRole())
+                            .roles(user.getRoles())
                             .build();
                 })
                 .orElseThrow(() -> new IllegalArgumentException("Refresh token không tồn tại trong hệ thống!"));
