@@ -25,7 +25,6 @@ export const VENDOR_SECTIONS: VendorSection[] = [
     label: 'Sản phẩm',
     icon: <Package size={18} />,
     desc: 'Đăng bán nông sản, cập nhật giá, tồn kho và gắn chứng nhận chất lượng.',
-    comingSoon: true,
   },
   {
     key: 'orders',
