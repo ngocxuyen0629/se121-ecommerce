@@ -1,5 +1,6 @@
 package com.example.backend.dto.product;
 
+import com.example.backend.dto.certification.CertificationDtos.CertLinkInfo;
 import com.example.backend.enums.Certification;
 import com.example.backend.enums.ProductStatus;
 import com.example.backend.enums.ProductUnit;
@@ -30,7 +31,10 @@ public class ProductResponse {
     private ProductUnit unit;
     private String region;
     private Season season;
+    // Chỉ các chứng nhận đã được xác minh (hiển thị cho người mua)
     private Set<Certification> certifications;
+    // Mọi liên kết chứng nhận kèm trạng thái xác minh: chỉ có trong API của nhà vườn sở hữu (công khai = null)
+    private List<CertLinkInfo> certificationLinks;
     private String cultivationProcess;
     private LocalDate harvestDate;
     private LocalDate expiryDate;

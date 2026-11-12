@@ -20,7 +20,7 @@ interface ApiResponse<T> {
  * trong bộ nhớ để xem giao diện. Khi backend xong: đổi thành false, không cần sửa component.
  * (Dữ liệu mock mất khi tải lại trang.)
  */
-export const VENDOR_PRODUCTS_MOCK = true;
+export const VENDOR_PRODUCTS_MOCK = false;
 
 // ===== Mock store =====
 

@@ -93,25 +93,34 @@ public class ProductService {
     @Transactional
     @EvictPublicCaches
     public ProductResponse create(ProductRequest request) {
-        Product product = Product.builder()
-                .name(request.getName().trim())
-                .slug(uniqueSlug(request.getName()))
-                .build();
-        applyRequest(product, request);
-        return productMapper.toResponse(productRepository.save(product));
+        return productMapper.toResponse(createEntity(request));
     }
 
     @Transactional
     @EvictPublicCaches
     public ProductResponse update(Long id, ProductRequest request) {
-        Product product = findOrThrow(id);
+        return productMapper.toResponse(updateEntity(findOrThrow(id), request));
+    }
+
+    // ===== Dùng chung cho admin và nhà vườn (VendorProductService) — gọi trong transaction =====
+
+    public Product createEntity(ProductRequest request) {
+        Product product = Product.builder()
+                .name(request.getName().trim())
+                .slug(uniqueSlug(request.getName()))
+                .build();
+        applyRequest(product, request);
+        return productRepository.save(product);
+    }
+
+    public Product updateEntity(Product product, ProductRequest request) {
         String name = request.getName().trim();
         if (!name.equals(product.getName())) {
             product.setName(name);
             product.setSlug(uniqueSlug(name));
         }
         applyRequest(product, request);
-        return productMapper.toResponse(productRepository.save(product));
+        return productRepository.save(product);
     }
 
     @Transactional

@@ -7,6 +7,7 @@ import com.example.backend.entity.ProductCertification;
 import com.example.backend.entity.ProductMedia;
 import com.example.backend.enums.Certification;
 import com.example.backend.enums.MediaType;
+import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 
 import java.time.LocalDate;
@@ -17,7 +18,21 @@ import java.util.Set;
 import java.util.stream.Collectors;
 
 @Component
+@RequiredArgsConstructor
 public class ProductMapper {
+
+    private final CertificationMapper certificationMapper;
+
+    /** Dùng cho API của nhà vườn: thêm toàn bộ liên kết chứng nhận kèm trạng thái xác minh */
+    public ProductResponse toVendorResponse(Product product) {
+        ProductResponse response = toResponse(product);
+        if (response != null) {
+            response.setCertificationLinks(product.getProductCertifications().stream()
+                    .map(certificationMapper::toLinkInfo)
+                    .toList());
+        }
+        return response;
+    }
 
     // Phải gọi trong transaction vì category/vendor/collections là lazy
     public ProductResponse toResponse(Product product) {
