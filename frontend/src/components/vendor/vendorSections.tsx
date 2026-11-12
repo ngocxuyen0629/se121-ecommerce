@@ -1,7 +1,14 @@
 import type { ReactNode } from 'react';
-import { BarChart3, ClipboardList, LayoutDashboard, Package, QrCode, Settings } from 'lucide-react';
+import { BadgeCheck, BarChart3, ClipboardList, LayoutDashboard, Package, QrCode, Settings } from 'lucide-react';
 
-export type VendorSectionKey = 'overview' | 'products' | 'orders' | 'traceability' | 'revenue' | 'settings';
+export type VendorSectionKey =
+  | 'overview'
+  | 'products'
+  | 'certifications'
+  | 'orders'
+  | 'traceability'
+  | 'revenue'
+  | 'settings';
 
 export interface VendorSection {
   key: VendorSectionKey;
@@ -24,7 +31,13 @@ export const VENDOR_SECTIONS: VendorSection[] = [
     key: 'products',
     label: 'Sản phẩm',
     icon: <Package size={18} />,
-    desc: 'Đăng bán nông sản, cập nhật giá, tồn kho và gắn chứng nhận chất lượng.',
+    desc: 'Đăng bán nông sản, cập nhật giá, trạng thái và gắn chứng nhận chất lượng.',
+  },
+  {
+    key: 'certifications',
+    label: 'Chứng nhận',
+    icon: <BadgeCheck size={18} />,
+    desc: 'Nộp giấy chứng nhận VietGAP, GlobalGAP, OCOP, hữu cơ để quản trị viên xét duyệt.',
   },
   {
     key: 'orders',

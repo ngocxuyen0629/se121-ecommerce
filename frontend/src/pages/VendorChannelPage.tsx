@@ -5,6 +5,7 @@ import { ProfileBreadcrumb } from '../components/profile/ProfileBreadcrumb';
 import { ProfileFooter } from '../components/profile/ProfileFooter';
 import { VendorLayout } from '../components/vendor/VendorLayout';
 import { VendorProductsSection } from '../components/vendor/VendorProductsSection';
+import { VendorCertificationsSection } from '../components/vendor/VendorCertificationsSection';
 import { VENDOR_SECTIONS, type VendorSectionKey } from '../components/vendor/vendorSections';
 import { vendorService } from '../services/vendorService';
 import { getStoredCartCount, subscribeCartCount } from '../services/cartStorage';
@@ -304,11 +305,15 @@ export const VendorChannelPage: FC<VendorChannelPageProps> = ({
           : undefined
       }
     >
-      {current.key === 'overview'
-        ? renderOverview()
-        : current.key === 'products'
-          ? <VendorProductsSection />
-          : renderComingSoon()}
+      {current.key === 'overview' ? (
+        renderOverview()
+      ) : current.key === 'products' ? (
+        <VendorProductsSection onOpenCertifications={() => onNavigateSection('certifications')} />
+      ) : current.key === 'certifications' ? (
+        <VendorCertificationsSection />
+      ) : (
+        renderComingSoon()
+      )}
     </VendorLayout>
   );
 };

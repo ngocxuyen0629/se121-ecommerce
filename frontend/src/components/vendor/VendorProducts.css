@@ -186,6 +186,36 @@
   color: #6f7c6a;
 }
 
+.vprod-cert-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 2px;
+}
+
+.vprod-cert-tag {
+  padding: 1px 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.vprod-cert-tag--approved {
+  background: #e8f5e1;
+  color: var(--color-primary);
+}
+
+.vprod-cert-tag--pending {
+  background: #fef3c7;
+  color: #92400e;
+}
+
+.vprod-cert-tag--rejected {
+  background: #fee2e2;
+  color: #b91c1c;
+}
+
 .vprod-price {
   font-weight: 700;
   color: var(--color-primary);
@@ -195,24 +225,58 @@
 /* Chứng nhận của gian hàng trong form */
 .vprod-certs {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
   gap: 8px;
+  align-items: start;
 }
 
 .vprod-cert {
   display: flex;
-  align-items: flex-start;
+  flex-direction: column;
   gap: 10px;
   padding: 10px 12px;
   border: 1px solid #dfe5d8;
   border-radius: 12px;
   background: #fff;
+}
+
+.vprod-cert__head {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
   cursor: pointer;
 }
 
-.vprod-cert input {
+.vprod-cert__head input {
   margin-top: 3px;
   accent-color: var(--color-primary);
+}
+
+.vprod-cert__scope {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding-top: 10px;
+  border-top: 1px dashed #dfe5d8;
+}
+
+.vprod-link-state {
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.5;
+}
+
+.vprod-link-state--approved {
+  color: var(--color-primary);
+}
+
+.vprod-link-state--pending,
+.vprod-link-state--new {
+  color: #92400e;
+}
+
+.vprod-link-state--rejected {
+  color: #b91c1c;
 }
 
 .vprod-cert__icon {

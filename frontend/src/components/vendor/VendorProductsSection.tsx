@@ -16,6 +16,7 @@ import { shoppingService, type Category } from '../../services/shoppingService';
 import { VENDOR_PRODUCTS_MOCK, vendorProductService } from '../../services/vendorProductService';
 import {
   CERTIFICATION_LABEL,
+  CERT_LINK_STATUS_LABEL,
   STATUS_LABEL,
   UNIT_LABEL,
   type ProductStatus,
@@ -49,7 +50,12 @@ const STATUS_TOAST: Record<ProductStatus, string> = {
 const normalize = (s: string) =>
   s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/đ/g, 'd');
 
-export const VendorProductsSection: FC = () => {
+interface VendorProductsSectionProps {
+  /** Chuyển sang tab Chứng nhận (khi gian hàng chưa có chứng nhận được duyệt) */
+  onOpenCertifications?: () => void;
+}
+
+export const VendorProductsSection: FC<VendorProductsSectionProps> = ({ onOpenCertifications }) => {
   const [products, setProducts] = useState<VendorProduct[]>([]);
   const [categories, setCategories] = useState<Category[]>([]);
   const [certifications, setCertifications] = useState<VendorCertificationInfo[]>([]);
@@ -157,6 +163,7 @@ export const VendorProductsSection: FC = () => {
         product={view.mode === 'edit' ? view.product : null}
         categories={categories}
         certifications={certifications}
+        onOpenCertifications={onOpenCertifications}
         onCancel={() => setView({ mode: 'list' })}
         onSubmit={handleSubmit}
       />
@@ -283,10 +290,24 @@ export const VendorProductsSection: FC = () => {
                             <span className="vprod-name">{p.name}</span>
                             <span className="vprod-meta">
                               {p.categoryName || categoryName(p.categoryId) || 'Chưa phân loại'}
-                              {p.certifications?.length
-                                ? ' · ' + p.certifications.map((c) => CERTIFICATION_LABEL[c]).join(', ')
-                                : ''}
                             </span>
+                            {(p.certificationLinks?.length ?? 0) > 0 && (
+                              <span className="vprod-cert-tags">
+                                {p.certificationLinks!.map((l) => (
+                                  <span
+                                    key={l.vendorCertificationId}
+                                    className={`vprod-cert-tag vprod-cert-tag--${l.status.toLowerCase()}`}
+                                    title={
+                                      `${CERT_LINK_STATUS_LABEL[l.status]} · ${l.certificateCode} · ${l.scopeItem}` +
+                                      (l.rejectionReason ? `\nLý do: ${l.rejectionReason}` : '')
+                                    }
+                                  >
+                                    {CERTIFICATION_LABEL[l.certificationType]}
+                                    {l.status === 'APPROVED' ? ' ✓' : l.status === 'PENDING' ? ' · chờ' : ' · từ chối'}
+                                  </span>
+                                ))}
+                              </span>
+                            )}
                           </div>
                         </div>
                       </td>

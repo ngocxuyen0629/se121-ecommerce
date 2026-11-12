@@ -5,9 +5,11 @@ import { uploadService } from '../../services/uploadService';
 import { VENDOR_PRODUCTS_MOCK } from '../../services/vendorProductService';
 import {
   CERTIFICATION_LABEL,
+  CERT_LINK_STATUS_LABEL,
   SEASON_LABEL,
   STATUS_LABEL,
   UNIT_LABEL,
+  type ProductCertificationLink,
   type ProductStatus,
   type ProductUnit,
   type Season,
@@ -16,6 +18,8 @@ import {
   type VendorProductPayload,
 } from '../../types/vendorProduct';
 
+import './VendorCertifications.css';
+
 const MAX_IMAGES = 6;
 
 interface VendorProductFormProps {
@@ -23,6 +27,7 @@ interface VendorProductFormProps {
   categories: Category[];
   /** Chứng nhận của gian hàng (mọi trạng thái); chỉ chứng nhận APPROVED được chọn */
   certifications: VendorCertificationInfo[];
+  onOpenCertifications?: () => void;
   onCancel: () => void;
   onSubmit: (payload: VendorProductPayload) => Promise<void>;
 }
@@ -38,7 +43,8 @@ interface FormState {
   season: Season | '';
   harvestDate: string;
   expiryDate: string;
-  vendorCertificationIds: number[];
+  /** id chứng nhận đã tick → dòng sản phẩm tương ứng trong giấy ('' = chưa chọn) */
+  certLinks: Record<number, string>;
   cultivationProcess: string;
   freshnessNote: string;
   imageUrls: string[];
@@ -47,11 +53,18 @@ interface FormState {
 
 type Errors = Partial<Record<keyof FormState, string>>;
 
-/** Chứng nhận đang gắn: ưu tiên id từ backend, nếu chưa có thì suy ra theo loại chứng nhận */
-const initialCertIds = (p: VendorProduct | null | undefined, approved: VendorCertificationInfo[]) => {
-  if (p?.vendorCertificationIds) return p.vendorCertificationIds;
-  const types = p?.certifications ?? [];
-  return approved.filter((c) => types.includes(c.type)).map((c) => c.id);
+const today = () => new Date().toISOString().slice(0, 10);
+
+/** Chứng nhận gắn được: đã duyệt và chưa hết hạn */
+const isUsableCert = (c: VendorCertificationInfo) =>
+  c.status === 'APPROVED' && (!c.expiryDate || c.expiryDate >= today());
+
+const initialCertLinks = (p: VendorProduct | null | undefined, usable: VendorCertificationInfo[]) => {
+  const links: Record<number, string> = {};
+  (p?.certificationLinks ?? []).forEach((l) => {
+    if (usable.some((c) => c.id === l.vendorCertificationId)) links[l.vendorCertificationId] = l.scopeItem;
+  });
+  return links;
 };
 
 const toForm = (p: VendorProduct | null | undefined, approved: VendorCertificationInfo[]): FormState => ({
@@ -65,7 +78,7 @@ const toForm = (p: VendorProduct | null | undefined, approved: VendorCertificati
   season: p?.season ?? '',
   harvestDate: p?.harvestDate ?? '',
   expiryDate: p?.expiryDate ?? '',
-  vendorCertificationIds: initialCertIds(p, approved),
+  certLinks: initialCertLinks(p, approved),
   cultivationProcess: p?.cultivationProcess ?? '',
   freshnessNote: p?.freshnessNote ?? '',
   imageUrls: p?.imageUrls ?? [],
@@ -92,7 +105,24 @@ const validate = (f: FormState): Errors => {
   if (f.harvestDate && f.expiryDate && f.expiryDate < f.harvestDate) {
     e.expiryDate = 'Hạn sử dụng phải sau ngày thu hoạch';
   }
+  if (Object.values(f.certLinks).some((item) => !item)) {
+    e.certLinks = 'Chọn sản phẩm tương ứng trong giấy cho mỗi chứng nhận đã tick';
+  }
   return e;
+};
+
+/** Trạng thái xác minh hiển thị cho 1 chứng nhận đang tick */
+const linkState = (
+  previous: ProductCertificationLink[] | null | undefined,
+  certId: number,
+  scopeItem: string,
+): { label: string; tone: 'approved' | 'pending' | 'rejected' | 'new'; reason?: string | null } => {
+  const old = previous?.find((l) => l.vendorCertificationId === certId);
+  if (old && old.scopeItem === scopeItem) {
+    const tone = old.status === 'APPROVED' ? 'approved' : old.status === 'PENDING' ? 'pending' : 'rejected';
+    return { label: CERT_LINK_STATUS_LABEL[old.status], tone, reason: old.rejectionReason };
+  }
+  return { label: 'Sẽ gửi quản trị viên xác minh', tone: 'new' };
 };
 
 const optional = (s: string) => (s.trim() ? s.trim() : undefined);
@@ -101,11 +131,12 @@ export const VendorProductForm: FC<VendorProductFormProps> = ({
   product,
   categories,
   certifications,
+  onOpenCertifications,
   onCancel,
   onSubmit,
 }) => {
   const isEdit = Boolean(product);
-  const approvedCerts = certifications.filter((c) => c.status === 'APPROVED');
+  const approvedCerts = certifications.filter(isUsableCert);
   const pendingCount = certifications.filter((c) => c.status === 'PENDING').length;
   const [form, setForm] = useState<FormState>(() => toForm(product, approvedCerts));
   const [errors, setErrors] = useState<Errors>({});
@@ -119,13 +150,15 @@ export const VendorProductForm: FC<VendorProductFormProps> = ({
     if (errors[key]) setErrors((e) => ({ ...e, [key]: undefined }));
   };
 
-  const toggleCert = (id: number) =>
-    set(
-      'vendorCertificationIds',
-      form.vendorCertificationIds.includes(id)
-        ? form.vendorCertificationIds.filter((x) => x !== id)
-        : [...form.vendorCertificationIds, id],
-    );
+  const toggleCert = (cert: VendorCertificationInfo) => {
+    const next = { ...form.certLinks };
+    if (cert.id in next) delete next[cert.id];
+    // Giấy chỉ ghi 1 sản phẩm thì chọn sẵn
+    else next[cert.id] = cert.scopeItems.length === 1 ? cert.scopeItems[0] : '';
+    set('certLinks', next);
+  };
+
+  const setScopeItem = (certId: number, item: string) => set('certLinks', { ...form.certLinks, [certId]: item });
 
   const handleFiles = async (files: FileList | null) => {
     if (!files?.length) return;
@@ -174,8 +207,10 @@ export const VendorProductForm: FC<VendorProductFormProps> = ({
         season: form.season || undefined,
         harvestDate: form.harvestDate || undefined,
         expiryDate: form.expiryDate || undefined,
-        // Chỉ gửi chứng nhận còn ở trạng thái đã duyệt
-        vendorCertificationIds: form.vendorCertificationIds.filter((id) => approvedCerts.some((c) => c.id === id)),
+        // Chỉ gửi chứng nhận còn dùng được; admin xác minh các liên kết mới / đã đổi
+        certificationLinks: Object.entries(form.certLinks)
+          .map(([id, scopeItem]) => ({ vendorCertificationId: Number(id), scopeItem }))
+          .filter((l) => approvedCerts.some((c) => c.id === l.vendorCertificationId)),
         cultivationProcess: optional(form.cultivationProcess),
         freshnessNote: optional(form.freshnessNote),
         imageUrls: form.imageUrls,
@@ -377,32 +412,81 @@ export const VendorProductForm: FC<VendorProductFormProps> = ({
                 <div className="vprod-cert-empty">
                   Gian hàng chưa có chứng nhận nào được duyệt.
                   {pendingCount > 0 && ` ${pendingCount} chứng nhận đang chờ quản trị viên xét duyệt.`}
+                  {onOpenCertifications && (
+                    <>
+                      {' '}
+                      <button type="button" className="vcert-link" onClick={onOpenCertifications}>
+                        Nộp chứng nhận
+                      </button>
+                    </>
+                  )}
                 </div>
               ) : (
                 <div className="vprod-certs">
                   {approvedCerts.map((c) => {
-                    const on = form.vendorCertificationIds.includes(c.id);
+                    const on = c.id in form.certLinks;
+                    const scopeItem = form.certLinks[c.id] ?? '';
                     const exp = formatDate(c.expiryDate);
+                    const state = on && scopeItem ? linkState(product?.certificationLinks, c.id, scopeItem) : null;
                     return (
-                      <label key={c.id} className={`vprod-cert ${on ? 'vprod-cert--on' : ''}`}>
-                        <input type="checkbox" checked={on} onChange={() => toggleCert(c.id)} />
-                        <BadgeCheck size={18} className="vprod-cert__icon" />
-                        <span className="vprod-cert__body">
-                          <strong>{CERTIFICATION_LABEL[c.type]}</strong>
-                          <span className="vprod-meta">
-                            {c.certificateCode}
-                            {c.issuer ? ` · ${c.issuer}` : ''}
-                            {exp ? ` · HSD ${exp}` : ''}
+                      <div key={c.id} className={`vprod-cert ${on ? 'vprod-cert--on' : ''}`}>
+                        <label className="vprod-cert__head">
+                          <input type="checkbox" checked={on} onChange={() => toggleCert(c)} />
+                          <BadgeCheck size={18} className="vprod-cert__icon" />
+                          <span className="vprod-cert__body">
+                            <strong>{CERTIFICATION_LABEL[c.type]}</strong>
+                            <span className="vprod-meta">
+                              {c.certificateCode}
+                              {c.issuer ? ` · ${c.issuer}` : ''}
+                              {exp ? ` · HSD ${exp}` : ''}
+                            </span>
                           </span>
-                        </span>
-                      </label>
+                        </label>
+
+                        {on && (
+                          <div className="vprod-cert__scope">
+                            <label className="vprod-label" htmlFor={`cert-scope-${c.id}`}>
+                              Sản phẩm này tương ứng với dòng nào trong giấy?
+                            </label>
+                            <select
+                              id={`cert-scope-${c.id}`}
+                              className={`vprod-input ${errors.certLinks && !scopeItem ? 'vprod-input--error' : ''}`}
+                              value={scopeItem}
+                              onChange={(e) => setScopeItem(c.id, e.target.value)}
+                            >
+                              <option value="">— Chọn sản phẩm trong giấy chứng nhận —</option>
+                              {c.scopeItems.map((item) => (
+                                <option key={item} value={item}>
+                                  {item}
+                                </option>
+                              ))}
+                            </select>
+                            {state && (
+                              <span className={`vprod-link-state vprod-link-state--${state.tone}`}>
+                                {state.label}
+                                {state.tone === 'rejected' && state.reason ? ` — ${state.reason}` : ''}
+                              </span>
+                            )}
+                          </div>
+                        )}
+                      </div>
                     );
                   })}
                 </div>
               )}
+              {errorText('certLinks')}
               <span className="vprod-hint">
-                Chỉ hiển thị chứng nhận đã được duyệt của gian hàng
+                Chỉ hiện chứng nhận đã được duyệt và còn hạn
                 {approvedCerts.length > 0 && pendingCount > 0 ? ` (${pendingCount} chứng nhận đang chờ duyệt)` : ''}.
+                Mỗi chứng nhận gắn mới sẽ được quản trị viên đối chiếu với giấy chứng nhận; nhãn chỉ hiện cho người
+                mua sau khi được xác minh. Sản phẩm không có trong giấy?{' '}
+                {onOpenCertifications ? (
+                  <button type="button" className="vcert-link" onClick={onOpenCertifications}>
+                    Cập nhật chứng nhận
+                  </button>
+                ) : (
+                  'Hãy nộp chứng nhận mới.'
+                )}
               </span>
             </div>
             <label className="vprod-field">
