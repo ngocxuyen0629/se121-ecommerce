@@ -30,7 +30,36 @@ export interface BackendAuthResponse {
   timestamp: string;
 }
 
+// Refresh token được lưu trong object 'user' (cùng chỗ với access token: localStorage nếu "ghi nhớ", ngược lại sessionStorage)
+const readRefreshToken = (): string | null => {
+  for (const storage of [localStorage, sessionStorage]) {
+    try {
+      const user = JSON.parse(storage.getItem('user') || '{}');
+      if (user?.refreshToken) return user.refreshToken;
+    } catch {
+      // bỏ qua dữ liệu hỏng
+    }
+    const legacy = storage.getItem('refreshToken');
+    if (legacy) return legacy;
+  }
+  return null;
+};
+
 export const authService = {
+  /**
+   * Kết thúc phiên đăng nhập: gửi yêu cầu thu hồi refresh token lên server TRƯỚC khi xóa khỏi trình duyệt
+   * (đọc token xong mới xóa), rồi xóa token khỏi cả localStorage và sessionStorage.
+   * Không chờ server trả lời để đăng xuất luôn nhanh, kể cả khi mất mạng.
+   */
+  endSession: (): void => {
+    void authService.logout(readRefreshToken());
+    for (const storage of [localStorage, sessionStorage]) {
+      storage.removeItem('accessToken');
+      storage.removeItem('refreshToken');
+      storage.removeItem('user');
+    }
+  },
+
   // Thu hồi refresh token ở backend (không chặn đăng xuất nếu mạng lỗi)
   logout: async (refreshToken: string | null): Promise<void> => {
     if (!refreshToken) return;

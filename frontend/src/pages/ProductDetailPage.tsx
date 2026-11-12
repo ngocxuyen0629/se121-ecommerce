@@ -31,6 +31,7 @@ import { traceabilityService } from '../services/traceabilityService';
 import { reviewService } from '../services/reviewService';
 import { userService } from '../services/userService';
 import './ProductDetailPage.css';
+import { authService } from '../services/authService';
 
 // Tên nhóm phân loại hiển thị trên trang (sản phẩm có 1 cấp phân loại do nhà vườn khai)
 const VARIANT_ATTR = 'Phân loại';
@@ -123,12 +124,7 @@ export const ProductDetailPage: FC<ProductDetailPageProps> = ({
   };
 
   const handleLogout = () => {
-    localStorage.removeItem('accessToken');
-    localStorage.removeItem('refreshToken');
-    localStorage.removeItem('user');
-    sessionStorage.removeItem('accessToken');
-    sessionStorage.removeItem('refreshToken');
-    sessionStorage.removeItem('user');
+    authService.endSession();
     setCurrentUser(null);
     clearStoredCartItems();
     showToast('Đã đăng xuất thành công!');

@@ -21,6 +21,7 @@ import {
 } from '../services/cartStorage';
 import { consumePendingSection } from '../utils/scrollToSection';
 import './HomePage.css';
+import { authService } from '../services/authService';
 
 interface HomePageProps {
   onNavigateAuth: (tab: 'login' | 'register') => void;
@@ -127,12 +128,7 @@ export const HomePage: FC<HomePageProps> = ({
   };
 
   const handleLogout = () => {
-    localStorage.removeItem('accessToken');
-    localStorage.removeItem('refreshToken');
-    localStorage.removeItem('user');
-    sessionStorage.removeItem('accessToken');
-    sessionStorage.removeItem('refreshToken');
-    sessionStorage.removeItem('user');
+    authService.endSession();
     setCurrentUser(null);
     clearStoredCartItems();
     showToast('Đã đăng xuất thành công!');

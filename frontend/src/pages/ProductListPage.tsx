@@ -21,6 +21,7 @@ import {
 } from '../services/cartStorage';
 import { userService } from '../services/userService';
 import './ProductListPage.css';
+import { authService } from '../services/authService';
 
 interface ProductListPageProps {
   categoryId?: number;
@@ -125,12 +126,7 @@ export const ProductListPage: FC<ProductListPageProps> = ({
   }, []);
 
   const handleLogout = () => {
-    localStorage.removeItem('accessToken');
-    localStorage.removeItem('refreshToken');
-    localStorage.removeItem('user');
-    sessionStorage.removeItem('accessToken');
-    sessionStorage.removeItem('refreshToken');
-    sessionStorage.removeItem('user');
+    authService.endSession();
     setCurrentUser(null);
     clearStoredCartItems();
     showToast('Đã đăng xuất thành công!');
