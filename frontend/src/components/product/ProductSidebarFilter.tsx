@@ -8,21 +8,17 @@ import {
   Calendar,
   Package,
 } from 'lucide-react';
-import { MOCK_CATEGORIES } from '../../data/mockProductsData';
+export interface SidebarOption {
+  id: string;
+  name: string;
+  count?: number;
+}
 
 const CERT_OPTIONS = [
-  { id: 'VIETGAP', label: 'VietGAP an toàn', count: 241 },
-  { id: 'OCOP', label: 'OCOP 3–5 Sao ⭐', count: 126 },
-  { id: 'GLOBALGAP', label: 'GlobalGAP Quốc tế', count: 64 },
-  { id: 'ORGANIC', label: 'Hữu cơ Organic USDA', count: 42 },
-];
-
-const REGION_OPTIONS = [
-  { id: 'Đà Lạt - Lâm Đồng', count: 156 },
-  { id: 'Miền Tây Nam Bộ', count: 132 },
-  { id: 'Tây Bắc & Mộc Châu', count: 78 },
-  { id: 'Đồng Bằng Sông Hồng', count: 85 },
-  { id: 'Miền Trung & Duyên hải', count: 45 },
+  { id: 'VIETGAP', label: 'VietGAP an toàn' },
+  { id: 'OCOP', label: 'OCOP 3–5 Sao ⭐' },
+  { id: 'GLOBALGAP', label: 'GlobalGAP Quốc tế' },
+  { id: 'ORGANIC', label: 'Hữu cơ' },
 ];
 
 const PRICE_OPTIONS = [
@@ -45,6 +41,14 @@ const PACKAGING_OPTIONS = [
 ];
 
 interface ProductSidebarFilterProps {
+  /** Danh mục thật (id = id danh mục backend, 'all' = tất cả) */
+  categories: SidebarOption[];
+  /** Vùng trồng có trong dữ liệu sản phẩm */
+  regions: SidebarOption[];
+  /** Số sản phẩm theo từng loại chứng nhận */
+  certCounts?: Record<string, number>;
+  /** Lọc theo tình trạng thu hoạch / đóng gói: backend chưa có dữ liệu nên mặc định ẩn */
+  showFarmFilters?: boolean;
   selectedCatId: string;
   onSelectCategory: (id: string) => void;
   selectedCerts: string[];
@@ -66,6 +70,10 @@ interface ProductSidebarFilterProps {
 }
 
 export const ProductSidebarFilter: FC<ProductSidebarFilterProps> = ({
+  categories,
+  regions,
+  certCounts = {},
+  showFarmFilters = false,
   selectedCatId,
   onSelectCategory,
   selectedCerts,
@@ -108,7 +116,7 @@ export const ProductSidebarFilter: FC<ProductSidebarFilterProps> = ({
           <LayoutGrid size={14} />
         </div>
         <div className="plist-filter-group__list">
-          {MOCK_CATEGORIES.map((cat) => (
+          {categories.map((cat) => (
             <label key={cat.id} className="plist-filter-item">
               <span className="plist-filter-item__left">
                 <input
@@ -120,7 +128,7 @@ export const ProductSidebarFilter: FC<ProductSidebarFilterProps> = ({
                 />
                 <span>{cat.name}</span>
               </span>
-              <span className="plist-filter-item__count">{cat.count}</span>
+              {cat.count != null && <span className="plist-filter-item__count">{cat.count}</span>}
             </label>
           ))}
         </div>
@@ -143,7 +151,7 @@ export const ProductSidebarFilter: FC<ProductSidebarFilterProps> = ({
                 />
                 <span>{item.label}</span>
               </span>
-              <span className="plist-filter-item__count">{item.count}</span>
+              <span className="plist-filter-item__count">{certCounts[item.id] ?? 0}</span>
             </label>
           ))}
         </div>
@@ -156,7 +164,8 @@ export const ProductSidebarFilter: FC<ProductSidebarFilterProps> = ({
           <MapPin size={14} />
         </div>
         <div className="plist-filter-group__list">
-          {REGION_OPTIONS.map((item) => (
+          {regions.length === 0 && <span className="plist-filter-item__count">Chưa có dữ liệu</span>}
+          {regions.map((item) => (
             <label key={item.id} className="plist-filter-item">
               <span className="plist-filter-item__left">
                 <input
@@ -164,9 +173,9 @@ export const ProductSidebarFilter: FC<ProductSidebarFilterProps> = ({
                   checked={selectedRegions.includes(item.id)}
                   onChange={() => onToggleRegion(item.id)}
                 />
-                <span>{item.id}</span>
+                <span>{item.name}</span>
               </span>
-              <span className="plist-filter-item__count">{item.count}</span>
+              {item.count != null && <span className="plist-filter-item__count">{item.count}</span>}
             </label>
           ))}
         </div>
@@ -218,6 +227,8 @@ export const ProductSidebarFilter: FC<ProductSidebarFilterProps> = ({
         </form>
       </div>
 
+      {showFarmFilters && (
+        <>
       {/* Filter 5: Tình trạng thu hoạch */}
       <div className="plist-filter-group">
         <div className="plist-filter-group__header">
@@ -261,6 +272,8 @@ export const ProductSidebarFilter: FC<ProductSidebarFilterProps> = ({
           ))}
         </div>
       </div>
+        </>
+      )}
     </aside>
   );
 };
