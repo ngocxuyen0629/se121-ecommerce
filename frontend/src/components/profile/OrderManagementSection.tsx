@@ -149,7 +149,7 @@ const mapBackendOrderToProfileOrder = (bo: BackendOrder): Order => {
         }
       : undefined,
     items: (bo.items || []).map((it, idx) => ({
-      id: String(it.productId || idx),
+      id: `${it.productId}-${it.variantId ?? 0}-${idx}`,
       productId: Number(it.productId),
       quantity: Number(it.quantity) || 1,
       unitPrice: Number(it.unitPrice) || 0,
@@ -157,7 +157,7 @@ const mapBackendOrderToProfileOrder = (bo: BackendOrder): Order => {
       variantId: it.variantId ?? null,
       variantName: it.variantName ?? null,
       name: it.variantName ? `${it.productName} (${it.variantName})` : it.productName || 'Nông sản sạch',
-      farm: 'Nông trại liên kết NSV',
+      farm: it.vendorName || 'Nông trại liên kết NSV',
       quantityText: `${it.quantity} ${UNIT_LABELS[it.unit] || it.unit || 'phần'}`,
       price: Number(it.lineTotal || Number(it.unitPrice) * Number(it.quantity)),
       pricePerUnitText: `${Number(it.unitPrice).toLocaleString('vi-VN')} đ/${UNIT_LABELS[it.unit] || it.unit || 'đv'}`,
@@ -166,6 +166,21 @@ const mapBackendOrderToProfileOrder = (bo: BackendOrder): Order => {
       certBadge: { text: 'VietGAP', variant: 'vietgap' },
       tags: [{ text: 'Đóng gói chuỗi lạnh', variant: 'green' }],
     })),
+    shipments: (bo.vendorOrders || []).map((vo) => {
+      const s = mapStatusToProfile(vo.status);
+      return {
+        id: String(vo.id),
+        code: vo.code,
+        vendorName: vo.vendorName,
+        statusText: s.statusBadgeText,
+        statusVariant: s.statusBadgeVariant,
+        cancelReason: vo.cancelReason,
+        totalAmount: Number(vo.totalAmount || 0),
+        itemIds: (bo.items || []).flatMap((it, idx) =>
+          it.vendorOrderId === vo.id ? [`${it.productId}-${it.variantId ?? 0}-${idx}`] : [],
+        ),
+      };
+    }),
     totalAmount: Number(bo.totalAmount || 0),
     discountNote: bo.voucherCode
       ? `Đã áp dụng mã ${bo.voucherCode} (-${Number(bo.discountAmount || 0).toLocaleString('vi-VN')}đ)`

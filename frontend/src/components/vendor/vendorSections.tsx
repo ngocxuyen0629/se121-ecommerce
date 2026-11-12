@@ -44,7 +44,6 @@ export const VENDOR_SECTIONS: VendorSection[] = [
     label: 'Đơn hàng',
     icon: <ClipboardList size={18} />,
     desc: 'Theo dõi, xác nhận và cập nhật trạng thái giao hàng cho khách.',
-    comingSoon: true,
   },
   {
     key: 'traceability',

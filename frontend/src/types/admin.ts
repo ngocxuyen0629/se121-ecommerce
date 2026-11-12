@@ -180,6 +180,20 @@ export interface AdminOrderItem {
     discountAmount: number;
   };
   items: AdminOrderItemDetail[];
+  /** Đơn con theo từng nhà vườn, mỗi đơn con có trạng thái riêng */
+  vendorOrders?: AdminVendorOrderPart[];
+}
+
+export interface AdminVendorOrderPart {
+  id: number;
+  code: string;
+  vendorName: string;
+  status: OrderStatus;
+  totalAmount: number;
+  shippingFee: number;
+  itemCount: number;
+  cancelReason: string | null;
+  cancelledBy: 'VENDOR' | 'ADMIN' | null;
 }
 
 export type DiscountType = 'PERCENT' | 'FIXED_AMOUNT';

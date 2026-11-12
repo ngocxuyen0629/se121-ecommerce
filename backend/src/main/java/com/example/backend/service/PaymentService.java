@@ -186,10 +186,20 @@ public class PaymentService {
         payment.setTransactionCode(transactionCode);
         // Postgres lưu micro-giây: làm tròn sẵn để giá trị trả về và giá trị đọc lại từ DB giống nhau
         payment.setPaidAt(LocalDateTime.now().truncatedTo(ChronoUnit.MICROS));
-        // Tiền đã về thì tự xác nhận đơn
+        // Tiền đã về thì tự xác nhận đơn (với đơn đã tách: xác nhận các đơn con đang chờ của từng nhà vườn)
         Order order = payment.getOrder();
-        if (order.getStatus() == OrderStatus.PENDING) {
-            order.setStatus(OrderStatus.CONFIRMED);
+        if (order.getVendorOrders().isEmpty()) {
+            if (order.getStatus() == OrderStatus.PENDING) {
+                order.setStatus(OrderStatus.CONFIRMED);
+            }
+        } else {
+            for (com.example.backend.entity.VendorOrder vo : order.getVendorOrders()) {
+                if (vo.getStatus() == OrderStatus.PENDING) {
+                    vo.setStatus(OrderStatus.CONFIRMED);
+                    vo.setConfirmedAt(payment.getPaidAt());
+                }
+            }
+            order.syncStatusFromVendorOrders();
         }
         paymentRepository.save(payment);
     }

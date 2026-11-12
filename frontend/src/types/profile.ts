@@ -96,6 +96,18 @@ export interface ColdChainTelemetry {
   gpsCoordinates?: { lat: number; lng: number };
 }
 
+/** Một kiện hàng của một nhà vườn trong đơn (đơn được tách theo nhà vườn, mỗi kiện có trạng thái riêng) */
+export interface OrderShipment {
+  id: string;
+  code: string;
+  vendorName: string;
+  statusText: string;
+  statusVariant: 'cold_delivering' | 'success_verified' | 'completed' | 'cancelled' | 'pending';
+  cancelReason?: string | null;
+  totalAmount: number;
+  itemIds: string[];
+}
+
 export interface Order {
   id: string;
   orderCode: string;
@@ -112,6 +124,8 @@ export interface Order {
   freshnessScore?: number;
   coldChainData?: ColdChainTelemetry;
   items: OrderItemProduct[];
+  /** Các kiện theo nhà vườn (chỉ có với đơn đã tách) */
+  shipments?: OrderShipment[];
   totalAmount: number;
   discountNote?: string;
   pointsAccumulated?: number;

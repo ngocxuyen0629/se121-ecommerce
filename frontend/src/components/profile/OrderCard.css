@@ -464,3 +464,41 @@
     justify-content: flex-end;
   }
 }
+
+/* Kiện hàng theo nhà vườn (đơn được tách theo nhà vườn) */
+.order-card__shipment {
+  margin: 10px 0;
+  padding: 4px 12px;
+  border: 1px solid #F0EADB;
+  border-radius: 12px;
+}
+
+.order-card__shipment-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 0;
+  border-bottom: 1px dashed #F0EADB;
+}
+
+.order-card__shipment-vendor {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  font-size: 13.5px;
+  font-weight: 700;
+  color: #2d3b2a;
+  overflow-wrap: anywhere;
+}
+
+.order-card__shipment-reason {
+  margin: 8px 0 0;
+  padding: 6px 10px;
+  border-radius: 8px;
+  background: #fef2f2;
+  font-size: 12.5px;
+  color: #991b1b;
+}

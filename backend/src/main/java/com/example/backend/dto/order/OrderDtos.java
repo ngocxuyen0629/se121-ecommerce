@@ -3,6 +3,7 @@ package com.example.backend.dto.order;
 import com.example.backend.enums.OrderStatus;
 import com.example.backend.enums.PaymentMethod;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Size;
 import lombok.*;
 
 import java.math.BigDecimal;
@@ -30,6 +31,23 @@ public final class OrderDtos {
     public static class PreviewResponse {
         private BigDecimal subtotal;
         private String voucherCode;
+        private BigDecimal discountAmount;
+        private BigDecimal shippingFee;
+        private BigDecimal totalAmount;
+        // Đơn sẽ được tách theo từng nhà vườn: mỗi nhóm giao riêng, có phí vận chuyển riêng
+        private List<PreviewGroup> groups;
+    }
+
+    @Getter
+    @Setter
+    @NoArgsConstructor
+    @AllArgsConstructor
+    @Builder
+    public static class PreviewGroup {
+        private Long vendorId;
+        private String vendorName;
+        private int itemCount;
+        private BigDecimal subtotal;
         private BigDecimal discountAmount;
         private BigDecimal shippingFee;
         private BigDecimal totalAmount;
@@ -63,6 +81,8 @@ public final class OrderDtos {
         private BigDecimal unitPrice;
         private BigDecimal quantity;
         private BigDecimal lineTotal;
+        private Long vendorOrderId;
+        private String vendorName;
     }
 
     @Getter
@@ -72,6 +92,55 @@ public final class OrderDtos {
     public static class UpdateStatusRequest {
         @NotNull(message = "Trạng thái đơn hàng không được để trống")
         private OrderStatus status;
+        // Lý do hủy (bắt buộc khi nhà vườn hủy đơn)
+        @Size(max = 500, message = "Lý do tối đa 500 ký tự")
+        private String reason;
+    }
+
+    // Đơn con của một nhà vườn. Dùng trong chi tiết đơn của khách/admin và trong kênh người bán
+    // (kênh người bán có thêm thông tin người nhận, thanh toán của đơn cha).
+    @Getter
+    @Setter
+    @NoArgsConstructor
+    @AllArgsConstructor
+    @Builder
+    public static class VendorOrderResponse {
+        private Long id;
+        private String code;
+        private Long orderId;
+        private String orderCode;
+        private Long vendorId;
+        private String vendorName;
+        private OrderStatus status;
+        private BigDecimal subtotal;
+        private BigDecimal discountAmount;
+        private BigDecimal shippingFee;
+        private BigDecimal totalAmount;
+        private String cancelReason;
+        private String cancelledBy;
+        private LocalDateTime createdAt;
+        private LocalDateTime confirmedAt;
+        private LocalDateTime shippedAt;
+        private LocalDateTime deliveredAt;
+        private LocalDateTime cancelledAt;
+        private List<ItemResponse> items;
+        // Chỉ có ở kênh người bán
+        private String receiverName;
+        private String receiverPhone;
+        private String shippingAddress;
+        private String note;
+        private PaymentMethod paymentMethod;
+        private String paymentStatus;
+    }
+
+    @Getter
+    @Setter
+    @NoArgsConstructor
+    @AllArgsConstructor
+    @Builder
+    public static class VendorOrderCounts {
+        private long all;
+        private java.util.Map<OrderStatus, Long> byStatus;
     }
 
     @Getter
@@ -99,6 +168,8 @@ public final class OrderDtos {
         private String paymentStatus;
         private String transactionCode;
         private List<ItemResponse> items;
+        // Đơn con theo từng nhà vườn, mỗi đơn con có trạng thái giao hàng riêng
+        private List<VendorOrderResponse> vendorOrders;
         private LocalDateTime createdAt;
         // Chỉ có ở chi tiết đơn / kết quả tạo đơn (không có trong danh sách): thông tin thanh toán, với chuyển khoản gồm mã QR
         private com.example.backend.dto.payment.PaymentDtos.PaymentInfo payment;

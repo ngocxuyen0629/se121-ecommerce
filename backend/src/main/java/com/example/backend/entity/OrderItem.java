@@ -26,6 +26,11 @@ public class OrderItem {
     @JoinColumn(name = "product_id", nullable = false)
     private Product product;
 
+    // Đơn con của nhà vườn chứa dòng hàng này
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "vendor_order_id")
+    private VendorOrder vendorOrder;
+
     // Snapshot tên/giá/đơn vị/ảnh tại thời điểm đặt
     @Column(name = "product_name", nullable = false)
     private String productName;
