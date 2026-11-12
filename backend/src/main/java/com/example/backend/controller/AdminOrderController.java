@@ -27,13 +27,26 @@ public class AdminOrderController {
     }
 
     /**
-     * Cập nhật trạng thái xử lý / vận chuyển của đơn hàng
+     * Cập nhật trạng thái cả đơn: áp cho mọi đơn con (theo nhà vườn) đang chuyển được sang trạng thái mới
      */
     @PutMapping("/{id}/status")
     public ResponseEntity<ApiResponse<OrderResponse>> updateStatus(
             @PathVariable Long id,
             @Valid @RequestBody UpdateStatusRequest request) {
-        return ApiResponse.success(orderService.updateOrderStatusForAdmin(id, request.getStatus()),
+        return ApiResponse.success(orderService.updateOrderStatusForAdmin(id, request.getStatus(), request.getReason()),
+                "Cập nhật trạng thái đơn hàng thành công");
+    }
+
+    /**
+     * Cập nhật trạng thái riêng một đơn con của một nhà vườn
+     */
+    @PutMapping("/{id}/vendor-orders/{vendorOrderId}/status")
+    public ResponseEntity<ApiResponse<OrderResponse>> updateVendorOrderStatus(
+            @PathVariable Long id,
+            @PathVariable Long vendorOrderId,
+            @Valid @RequestBody UpdateStatusRequest request) {
+        return ApiResponse.success(
+                orderService.updateVendorOrderStatusForAdmin(id, vendorOrderId, request.getStatus(), request.getReason()),
                 "Cập nhật trạng thái đơn hàng thành công");
     }
 }

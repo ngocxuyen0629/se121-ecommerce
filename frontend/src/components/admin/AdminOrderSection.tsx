@@ -46,6 +46,8 @@ export const AdminOrderSection: React.FC<AdminOrderSectionProps> = ({
     switch (status) {
       case 'PENDING':
         return <span className="admin-order-status-pill status-pending">Chờ xác nhận</span>;
+      case 'CONFIRMED':
+        return <span className="admin-order-status-pill status-processing">Đã xác nhận</span>;
       case 'PROCESSING':
         return <span className="admin-order-status-pill status-processing">Đang chuẩn bị</span>;
       case 'SHIPPING':
@@ -326,12 +328,58 @@ export const AdminOrderSection: React.FC<AdminOrderSectionProps> = ({
                 </div>
               </div>
 
+              {/* Đơn con theo nhà vườn */}
+              {(selectedOrder.vendorOrders?.length ?? 0) > 0 && (
+                <div className="admin-card mt-4">
+                  <div className="admin-card-header pb-2">
+                    <h3 className="admin-card-title text-sm">
+                      Giao Hàng Theo Nhà Vườn ({selectedOrder.vendorOrders?.length} kiện)
+                    </h3>
+                  </div>
+                  <div className="admin-table-responsive">
+                    <table className="admin-table">
+                      <thead>
+                        <tr>
+                          <th>Mã Kiện</th>
+                          <th>Nhà Vườn</th>
+                          <th>Số Món</th>
+                          <th>Tiền Kiện (gồm ship)</th>
+                          <th>Trạng Thái</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {(selectedOrder.vendorOrders ?? []).map((vo) => (
+                          <tr key={vo.id}>
+                            <td className="font-mono text-xs">{vo.code}</td>
+                            <td className="text-sm font-medium text-ink">{vo.vendorName}</td>
+                            <td className="text-sm">{vo.itemCount}</td>
+                            <td className="text-sm font-semibold">{formatCurrency(vo.totalAmount)}</td>
+                            <td>
+                              {getOrderStatusPill(vo.status)}
+                              {vo.cancelReason && (
+                                <div className="text-xs text-muted mt-0.5">
+                                  {vo.cancelledBy === 'VENDOR' ? 'Nhà vườn hủy' : 'Sàn hủy'}: {vo.cancelReason}
+                                </div>
+                              )}
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              )}
+
               {/* Status Update Control */}
               <div className="mt-4 flex items-center justify-between p-3 bg-white rounded border">
-                <span className="text-sm font-semibold text-ink">Cập nhật trạng thái đơn hàng:</span>
+                <span className="text-sm font-semibold text-ink">
+                  Cập nhật trạng thái đơn hàng
+                  {(selectedOrder.vendorOrders?.length ?? 0) > 1 ? ' (áp cho mọi kiện chuyển được)' : ''}:
+                </span>
                 <div className="flex gap-2">
                   {([
                     { key: 'PENDING', label: 'Chờ xác nhận' },
+                    { key: 'CONFIRMED', label: 'Đã xác nhận' },
                     { key: 'PROCESSING', label: 'Đang chuẩn bị' },
                     { key: 'SHIPPING', label: 'Đang giao' },
                     { key: 'DELIVERED', label: 'Đã hoàn thành' },

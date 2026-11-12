@@ -12,6 +12,7 @@ import {
   RotateCcw,
   Clock,
   Sparkles,
+  Store,
 } from 'lucide-react';
 import type { Order } from '../../types/profile';
 import { ProductThumbnail } from './ProductThumbnail';
@@ -39,6 +40,58 @@ export const OrderCard: FC<OrderCardProps> = ({
   onViewDetails,
 }) => {
   const isColdDelivering = order.status === 'cold_delivering';
+
+  const renderItem = (item: Order['items'][number]) => (
+    <div key={item.id} className="order-card__item">
+      {/* Thumbnail */}
+      <ProductThumbnail
+        imageUrl={item.imageUrl}
+        imageType={item.imageType}
+        certBadge={item.certBadge}
+        alt={item.name}
+      />
+
+      {/* Info */}
+      <div className="order-card__item-info">
+        <h4 className="order-card__item-title">{item.name}</h4>
+        <p className="order-card__item-origin">
+          Nhà vườn: <strong>{item.farm}</strong> • Số lượng:{' '}
+          <span>{item.quantityText}</span>
+        </p>
+
+        {/* Tag badges like "Thu hoạch 04:30 sáng nay", "Mã lô..." */}
+        {item.tags && item.tags.length > 0 && (
+          <div className="order-card__item-tags">
+            {item.tags.map((tag, idx) => (
+              <span
+                key={idx}
+                className={`order-card__item-tag order-card__item-tag--${tag.variant}`}
+              >
+                {tag.text}
+              </span>
+            ))}
+          </div>
+        )}
+      </div>
+
+      {/* Price Column */}
+      <div className="order-card__item-price-col">
+        <span className="order-card__item-price">
+          {item.price.toLocaleString('vi-VN')} đ
+        </span>
+        {item.pricePerUnitText && (
+          <span className="order-card__item-unit-price">
+            {item.pricePerUnitText}
+          </span>
+        )}
+      </div>
+    </div>
+  );
+
+  // Đơn có nhiều nhà vườn: hiện từng kiện riêng kèm trạng thái của kiện đó
+  const shipments = order.shipments ?? [];
+  const grouped = shipments.length > 1;
+  const badgeClass = (v: string) => `order-card__badge order-card__badge--${v.replace('_', '-')}`;
 
   return (
     <article className="order-card">
@@ -161,52 +214,26 @@ export const OrderCard: FC<OrderCardProps> = ({
 
       {/* 4. Products List */}
       <div className="order-card__items-list">
-        {order.items.map((item) => (
-          <div key={item.id} className="order-card__item">
-            {/* Thumbnail */}
-            <ProductThumbnail
-              imageUrl={item.imageUrl}
-              imageType={item.imageType}
-              certBadge={item.certBadge}
-              alt={item.name}
-            />
-
-            {/* Info */}
-            <div className="order-card__item-info">
-              <h4 className="order-card__item-title">{item.name}</h4>
-              <p className="order-card__item-origin">
-                Nhà vườn: <strong>{item.farm}</strong> • Số lượng:{' '}
-                <span>{item.quantityText}</span>
-              </p>
-
-              {/* Tag badges like "Thu hoạch 04:30 sáng nay", "Mã lô..." */}
-              {item.tags && item.tags.length > 0 && (
-                <div className="order-card__item-tags">
-                  {item.tags.map((tag, idx) => (
-                    <span
-                      key={idx}
-                      className={`order-card__item-tag order-card__item-tag--${tag.variant}`}
-                    >
-                      {tag.text}
-                    </span>
-                  ))}
+        {grouped
+          ? shipments.map((sh) => (
+              <div key={sh.id} className="order-card__shipment">
+                <div className="order-card__shipment-head">
+                  <span className="order-card__shipment-vendor">
+                    <Store size={14} />
+                    {sh.vendorName}
+                  </span>
+                  <span className={badgeClass(sh.statusVariant)}>{sh.statusText}</span>
                 </div>
-              )}
-            </div>
-
-            {/* Price Column */}
-            <div className="order-card__item-price-col">
-              <span className="order-card__item-price">
-                {item.price.toLocaleString('vi-VN')} đ
-              </span>
-              {item.pricePerUnitText && (
-                <span className="order-card__item-unit-price">
-                  {item.pricePerUnitText}
-                </span>
-              )}
-            </div>
-          </div>
-        ))}
+                {sh.cancelReason && (
+                  <p className="order-card__shipment-reason">Nhà vườn đã hủy phần này: {sh.cancelReason}</p>
+                )}
+                {order.items.filter((it) => sh.itemIds.includes(it.id)).map(renderItem)}
+              </div>
+            ))
+          : order.items.map(renderItem)}
+        {!grouped && shipments[0]?.cancelReason && (
+          <p className="order-card__shipment-reason">Lý do hủy: {shipments[0].cancelReason}</p>
+        )}
       </div>
 
       {/* 5. Order Footer: Pricing Summary & Action Buttons */}

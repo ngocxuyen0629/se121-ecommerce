@@ -19,6 +19,7 @@ import {
   isLoggedIn,
   formatVnd,
   type CartItem,
+  type CheckoutGroup,
   type Order,
 } from '../services/shoppingService';
 import {
@@ -87,6 +88,8 @@ export const CheckoutPage: FC<CheckoutPageProps> = ({
   // Server Preview calculation values
   const [serverSubtotal, setServerSubtotal] = useState<number | null>(null);
   const [serverShipping, setServerShipping] = useState<number | null>(null);
+  // Nhóm giao hàng theo nhà vườn (mỗi nhà vườn một kiện, phí ship riêng)
+  const [shipGroups, setShipGroups] = useState<CheckoutGroup[]>([]);
   const [serverTotal, setServerTotal] = useState<number | null>(null);
 
   // Address
@@ -268,6 +271,7 @@ export const CheckoutPage: FC<CheckoutPageProps> = ({
       const preview = await shoppingService.previewCheckout(vCode || undefined);
       setServerSubtotal(preview.subtotal);
       setServerShipping(preview.shippingFee);
+      setShipGroups(preview.groups ?? []);
       setVoucherDiscount(preview.discountAmount);
       setServerTotal(preview.totalAmount);
       if (preview.voucherCode) {
@@ -350,6 +354,7 @@ export const CheckoutPage: FC<CheckoutPageProps> = ({
       setVoucherDiscount(preview.discountAmount);
       setServerSubtotal(preview.subtotal);
       setServerShipping(preview.shippingFee);
+      setShipGroups(preview.groups ?? []);
       setServerTotal(preview.totalAmount);
       setVoucherError(null);
     } catch (err) {
@@ -373,6 +378,7 @@ export const CheckoutPage: FC<CheckoutPageProps> = ({
         const preview = await shoppingService.previewCheckout();
         setServerSubtotal(preview.subtotal);
         setServerShipping(preview.shippingFee);
+        setShipGroups(preview.groups ?? []);
         setServerTotal(preview.totalAmount);
       } catch {
         // ignore
@@ -878,6 +884,22 @@ export const CheckoutPage: FC<CheckoutPageProps> = ({
                 <span>Phí vận chuyển:</span>
                 <span className="checkout-sum-row__val">{shippingFee === 0 ? 'Miễn phí' : formatVnd(shippingFee)}</span>
               </div>
+
+              {shipGroups.length > 1 && (
+                <div className="checkout-ship-groups">
+                  <p className="checkout-ship-groups__note">
+                    Đơn được giao thành {shipGroups.length} kiện riêng từ từng nhà vườn:
+                  </p>
+                  {shipGroups.map((g) => (
+                    <div key={g.vendorId ?? 'platform'} className="checkout-ship-groups__row">
+                      <span>
+                        {g.vendorName} ({g.itemCount} món)
+                      </span>
+                      <span>{g.shippingFee === 0 ? 'Miễn phí ship' : formatVnd(g.shippingFee)}</span>
+                    </div>
+                  ))}
+                </div>
+              )}
 
               {voucherDiscount > 0 && (
                 <div className="checkout-sum-row">

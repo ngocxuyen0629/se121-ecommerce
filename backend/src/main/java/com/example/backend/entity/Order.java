@@ -80,6 +80,12 @@ public class Order {
     @Builder.Default
     private List<OrderItem> items = new ArrayList<>();
 
+    // Đơn con theo từng nhà vườn (mỗi nhà vườn tự xử lý phần của mình)
+    @OneToMany(mappedBy = "order", cascade = CascadeType.ALL, orphanRemoval = true)
+    @OrderBy("id")
+    @Builder.Default
+    private List<VendorOrder> vendorOrders = new ArrayList<>();
+
     @OneToOne(mappedBy = "order", cascade = CascadeType.ALL, orphanRemoval = true)
     private Payment payment;
 
@@ -94,6 +100,32 @@ public class Order {
     public void addItem(OrderItem item) {
         items.add(item);
         item.setOrder(this);
+    }
+
+    public void addVendorOrder(VendorOrder vendorOrder) {
+        vendorOrders.add(vendorOrder);
+        vendorOrder.setOrder(this);
+    }
+
+    /**
+     * Suy ra trạng thái đơn cha từ các đơn con: tất cả đã hủy thì đơn cha hủy; ngược lại là bước chậm nhất
+     * trong các đơn con còn hiệu lực (đơn cha chỉ "Đã giao" khi mọi phần còn lại đều đã giao).
+     * Đơn chưa tách (không có đơn con) giữ nguyên trạng thái.
+     */
+    public void syncStatusFromVendorOrders() {
+        if (vendorOrders.isEmpty()) {
+            return;
+        }
+        OrderStatus slowest = null;
+        for (VendorOrder vo : vendorOrders) {
+            if (!vo.isActive()) {
+                continue;
+            }
+            if (slowest == null || vo.getStatus().ordinal() < slowest.ordinal()) {
+                slowest = vo.getStatus();
+            }
+        }
+        status = slowest == null ? OrderStatus.CANCELLED : slowest;
     }
 
 }

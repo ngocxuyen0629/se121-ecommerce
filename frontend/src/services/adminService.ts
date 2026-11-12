@@ -45,6 +45,18 @@ export interface BackendOrderResponse {
     unitPrice: number;
     quantity: number;
     lineTotal: number;
+    vendorName?: string | null;
+  }>;
+  vendorOrders?: Array<{
+    id: number;
+    code: string;
+    vendorName: string;
+    status: OrderStatus;
+    totalAmount: number;
+    shippingFee: number;
+    items: unknown[];
+    cancelReason: string | null;
+    cancelledBy: 'VENDOR' | 'ADMIN' | null;
   }>;
 }
 
@@ -177,10 +189,21 @@ export const mapBackendOrderToAdminItem = (o: BackendOrderResponse): AdminOrderI
     productId: i.productId,
     productName: i.productName,
     productImage: i.imageUrl || 'https://images.unsplash.com/photo-1540420773420-3366772f4999?auto=format&fit=crop&w=400&q=80',
-    vendorName: 'Nông Hộ Liên Kết',
+    vendorName: i.vendorName || 'Nông Hộ Liên Kết',
     price: Number(i.unitPrice) || 0,
     quantity: Number(i.quantity) || 1,
     unit: i.unit || 'kg',
+  })),
+  vendorOrders: (o.vendorOrders || []).map((vo) => ({
+    id: vo.id,
+    code: vo.code,
+    vendorName: vo.vendorName,
+    status: vo.status,
+    totalAmount: Number(vo.totalAmount) || 0,
+    shippingFee: Number(vo.shippingFee) || 0,
+    itemCount: vo.items?.length ?? 0,
+    cancelReason: vo.cancelReason,
+    cancelledBy: vo.cancelledBy,
   })),
 });
 

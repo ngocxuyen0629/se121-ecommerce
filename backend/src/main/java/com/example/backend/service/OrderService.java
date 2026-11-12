@@ -25,7 +25,8 @@ import java.util.concurrent.ThreadLocalRandom;
 @RequiredArgsConstructor
 public class OrderService {
 
-    // Miễn phí vận chuyển từ 300.000đ (khớp banner trên header), ngược lại phí cố định
+    // Phí vận chuyển tính theo từng nhà vườn (mỗi nhà vườn giao một kiện riêng):
+    // tiền hàng của nhà vườn từ 300.000đ thì miễn phí (khớp banner trên header), ngược lại phí cố định
     static final BigDecimal FREE_SHIPPING_THRESHOLD = BigDecimal.valueOf(300_000);
     static final BigDecimal SHIPPING_FEE = BigDecimal.valueOf(30_000);
 
@@ -37,6 +38,9 @@ public class OrderService {
     private final PaymentRepository paymentRepository;
     private final PaymentService paymentService;
     private final RefundService refundService;
+    private final OrderFulfillmentService fulfillmentService;
+
+    static final String PLATFORM_STORE_NAME = "Nông Sản Việt";
 
     @Transactional
     public PreviewResponse preview(Long customerId, String voucherCode) {
@@ -50,10 +54,15 @@ public class OrderService {
             discount = voucherService.calculateDiscount(v, subtotal);
             code = v.getCode();
         }
-        BigDecimal shipping = shippingFee(subtotal);
+        List<OrderSplit.Group> groups = split(cart, discount);
+        BigDecimal shipping = totalShipping(groups);
         return PreviewResponse.builder()
                 .subtotal(subtotal).voucherCode(code).discountAmount(discount)
                 .shippingFee(shipping).totalAmount(subtotal.subtract(discount).add(shipping))
+                .groups(groups.stream().map(g -> PreviewGroup.builder()
+                        .vendorId(g.vendorId()).vendorName(storeName(g))
+                        .itemCount(g.items().size()).subtotal(g.subtotal()).discountAmount(g.discount())
+                        .shippingFee(g.shippingFee()).totalAmount(g.total()).build()).toList())
                 .build();
     }
 
@@ -87,7 +96,8 @@ public class OrderService {
             voucherRepository.save(v);
             voucherCode = v.getCode();
         }
-        BigDecimal shipping = shippingFee(subtotal);
+        List<OrderSplit.Group> groups = split(cart, discount);
+        BigDecimal shipping = totalShipping(groups);
 
         Order order = Order.builder()
                 .orderCode(generateOrderCode())
@@ -107,20 +117,37 @@ public class OrderService {
                 .idempotencyHash(idempotencyKey == null ? null : fingerprint(request))
                 .build();
 
-        for (CartItem i : cart.getItems()) {
-            Product p = i.getProduct();
-            BigDecimal price = cartService.unitPrice(i);
-            order.addItem(OrderItem.builder()
-                    .product(p)
-                    .productName(p.getName())
-                    .variant(i.getVariant())
-                    .variantName(i.getVariant() != null ? i.getVariant().getName() : null)
-                    .unit(p.getUnit().name())
-                    .imageUrl(p.getPrimaryImageUrl())
-                    .unitPrice(price)
-                    .quantity(i.getQuantity())
-                    .lineTotal(price.multiply(i.getQuantity()))
-                    .build());
+        // Tách theo nhà vườn: mỗi nhà vườn một đơn con, mã = mã đơn cha + số thứ tự
+        int seq = 1;
+        for (OrderSplit.Group g : groups) {
+            VendorOrder vo = VendorOrder.builder()
+                    .code(order.getOrderCode() + "-" + seq++)
+                    .vendor(g.vendor())
+                    .vendorName(storeName(g))
+                    .status(OrderStatus.PENDING)
+                    .subtotal(g.subtotal())
+                    .discountAmount(g.discount())
+                    .shippingFee(g.shippingFee())
+                    .totalAmount(g.total())
+                    .build();
+            order.addVendorOrder(vo);
+            for (CartItem i : g.items()) {
+                Product p = i.getProduct();
+                BigDecimal price = cartService.unitPrice(i);
+                OrderItem item = OrderItem.builder()
+                        .product(p)
+                        .productName(p.getName())
+                        .variant(i.getVariant())
+                        .variantName(i.getVariant() != null ? i.getVariant().getName() : null)
+                        .unit(p.getUnit().name())
+                        .imageUrl(p.getPrimaryImageUrl())
+                        .unitPrice(price)
+                        .quantity(i.getQuantity())
+                        .lineTotal(price.multiply(i.getQuantity()))
+                        .build();
+                order.addItem(item);
+                vo.addItem(item);
+            }
         }
         Order saved = orderRepository.save(order);
 
@@ -214,8 +241,21 @@ public class OrderService {
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
     }
 
-    private BigDecimal shippingFee(BigDecimal subtotal) {
+    static BigDecimal shippingFee(BigDecimal subtotal) {
         return subtotal.compareTo(FREE_SHIPPING_THRESHOLD) >= 0 ? BigDecimal.ZERO : SHIPPING_FEE;
+    }
+
+    private List<OrderSplit.Group> split(Cart cart, BigDecimal discount) {
+        return OrderSplit.split(cart.getItems(), i -> cartService.unitPrice(i).multiply(i.getQuantity()), discount,
+                OrderService::shippingFee);
+    }
+
+    private static BigDecimal totalShipping(List<OrderSplit.Group> groups) {
+        return groups.stream().map(OrderSplit.Group::shippingFee).reduce(BigDecimal.ZERO, BigDecimal::add);
+    }
+
+    private static String storeName(OrderSplit.Group g) {
+        return g.vendor() != null && g.vendor().getName() != null ? g.vendor().getName() : PLATFORM_STORE_NAME;
     }
 
     private String generateOrderCode() {
@@ -234,10 +274,25 @@ public class OrderService {
                 .toList();
     }
 
+    // Admin đổi trạng thái cả đơn: áp cho mọi đơn con đang ở bước chuyển được sang trạng thái mới
+    // (vd hủy cả đơn thì hủy các phần chưa giao đi; phần đã giao/đã hủy giữ nguyên).
     @Transactional
-    public OrderResponse updateOrderStatusForAdmin(Long orderId, OrderStatus newStatus) {
-        Order order = orderRepository.findById(orderId)
-                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy đơn hàng với mã ID: " + orderId));
+    public OrderResponse updateOrderStatusForAdmin(Long orderId, OrderStatus newStatus, String reason) {
+        Order order = fulfillmentService.lockOrder(orderId);
+        if (!order.getVendorOrders().isEmpty()) {
+            List<VendorOrder> applicable = order.getVendorOrders().stream()
+                    .filter(vo -> ALLOWED_TRANSITIONS.getOrDefault(vo.getStatus(), java.util.Set.of()).contains(newStatus))
+                    .toList();
+            if (applicable.isEmpty()) {
+                validateTransition(order.getStatus(), newStatus);
+                throw new IllegalArgumentException("Không có phần nào của đơn hàng chuyển được sang trạng thái " + newStatus);
+            }
+            for (VendorOrder vo : applicable) {
+                fulfillmentService.changeStatus(vo, newStatus, reason, OrderFulfillmentService.Actor.ADMIN);
+            }
+            return toResponse(orderRepository.save(order), true);
+        }
+        // Đơn cũ chưa tách theo nhà vườn
         validateTransition(order.getStatus(), newStatus);
         // Đơn chuyển khoản chỉ được chuẩn bị/giao khi tiền đã về
         if (order.getPaymentMethod() == PaymentMethod.BANK_TRANSFER
@@ -258,6 +313,15 @@ public class OrderService {
         }
         Order saved = orderRepository.save(order);
         return toResponse(saved);
+    }
+
+    // Admin đổi trạng thái riêng một đơn con (vd phần do sàn tự bán, hoặc xử lý thay nhà vườn)
+    @Transactional
+    public OrderResponse updateVendorOrderStatusForAdmin(Long orderId, Long vendorOrderId, OrderStatus newStatus,
+            String reason) {
+        VendorOrder vo = fulfillmentService.lockVendorOrder(orderId, vendorOrderId);
+        fulfillmentService.changeStatus(vo, newStatus, reason, OrderFulfillmentService.Actor.ADMIN);
+        return toResponse(orderRepository.save(vo.getOrder()), true);
     }
 
     // Vòng đời đơn: PENDING → CONFIRMED → PROCESSING → SHIPPING → DELIVERED; được hủy trước khi giao đi; DELIVERED/CANCELLED là trạng thái cuối
@@ -315,13 +379,8 @@ public class OrderService {
                 .paymentStatus(pStatus)
                 .transactionCode(tCode)
                 .payment(withPayment && o.getPayment() != null ? paymentService.buildInfo(o.getPayment(), true) : null)
-                .items(o.getItems().stream().map(i -> ItemResponse.builder()
-                        .productId(i.getProduct().getId()).productName(i.getProductName())
-                        .variantId(i.getVariant() != null ? i.getVariant().getId() : null)
-                        .variantName(i.getVariantName())
-                        .imageUrl(i.getImageUrl()).unit(i.getUnit())
-                        .unitPrice(i.getUnitPrice()).quantity(i.getQuantity()).lineTotal(i.getLineTotal())
-                        .build()).toList())
+                .items(o.getItems().stream().map(OrderViews::item).toList())
+                .vendorOrders(o.getVendorOrders().stream().map(vo -> OrderViews.vendorOrder(vo, false)).toList())
                 .build();
     }
 }

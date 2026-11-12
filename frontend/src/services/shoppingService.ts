@@ -22,12 +22,25 @@ export interface Cart {
   subtotal: number;
 }
 
+/** Một kiện hàng của một nhà vườn (vendorId null = sàn tự bán) */
+export interface CheckoutGroup {
+  vendorId: number | null;
+  vendorName: string;
+  itemCount: number;
+  subtotal: number;
+  discountAmount: number;
+  shippingFee: number;
+  totalAmount: number;
+}
+
 export interface CheckoutPreview {
   subtotal: number;
   voucherCode: string | null;
   discountAmount: number;
+  /** Tổng phí ship của các kiện */
   shippingFee: number;
   totalAmount: number;
+  groups?: CheckoutGroup[];
 }
 
 export type PaymentMethod = 'COD' | 'MOCK_ONLINE' | 'VNPAY' | 'MOMO' | 'BANK_TRANSFER' | 'CARD';
@@ -69,6 +82,33 @@ export interface OrderItem {
   unitPrice: number;
   quantity: number;
   lineTotal: number;
+  vendorOrderId?: number | null;
+  vendorName?: string | null;
+}
+
+export type OrderStatus = 'PENDING' | 'CONFIRMED' | 'PROCESSING' | 'SHIPPING' | 'DELIVERED' | 'CANCELLED';
+
+/** Đơn con của một nhà vườn trong đơn hàng (mỗi nhà vườn tự xác nhận, giao hoặc hủy phần của mình) */
+export interface VendorOrderPart {
+  id: number;
+  code: string;
+  orderId: number;
+  orderCode: string;
+  vendorId: number | null;
+  vendorName: string;
+  status: OrderStatus;
+  subtotal: number;
+  discountAmount: number;
+  shippingFee: number;
+  totalAmount: number;
+  cancelReason: string | null;
+  cancelledBy: 'VENDOR' | 'ADMIN' | null;
+  createdAt: string;
+  confirmedAt: string | null;
+  shippedAt: string | null;
+  deliveredAt: string | null;
+  cancelledAt: string | null;
+  items: OrderItem[];
 }
 
 export interface Order {
@@ -86,6 +126,8 @@ export interface Order {
   shippingFee: number;
   totalAmount: number;
   items: OrderItem[];
+  /** Đơn con theo nhà vườn */
+  vendorOrders?: VendorOrderPart[];
   createdAt: string;
   paymentStatus?: string;
   payment?: PaymentInfo | null;

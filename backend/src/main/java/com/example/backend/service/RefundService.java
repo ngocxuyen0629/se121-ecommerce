@@ -3,6 +3,7 @@ package com.example.backend.service;
 import com.example.backend.dto.payment.RefundDtos.RefundResponse;
 import com.example.backend.entity.Payment;
 import com.example.backend.entity.Refund;
+import com.example.backend.entity.VendorOrder;
 import com.example.backend.enums.PaymentStatus;
 import com.example.backend.enums.RefundReason;
 import com.example.backend.enums.RefundStatus;
@@ -66,6 +67,31 @@ public class RefundService {
             return null;
         }
         return record(payment, RefundReason.ORDER_CANCELLED, payment.getAmount(), payment.getTransactionCode(), null, null);
+    }
+
+    // Một đơn con (phần của một nhà vườn) bị hủy sau khi khách đã thanh toán: hoàn đúng số tiền của đơn con đó.
+    // Idempotent theo (giao dịch gốc + mã đơn con).
+    @Transactional
+    public Refund requestForCancelledVendorOrder(Payment payment, VendorOrder vendorOrder) {
+        if (payment == null || payment.getStatus() != PaymentStatus.SUCCESS || payment.getTransactionCode() == null
+                || vendorOrder.getTotalAmount() == null || vendorOrder.getTotalAmount().signum() <= 0) {
+            return null;
+        }
+        String key = RefundReason.ORDER_CANCELLED + ":" + payment.getTransactionCode() + ":" + vendorOrder.getCode();
+        Refund existing = refundRepository.findByIdempotencyKey(key).orElse(null);
+        if (existing != null) {
+            return existing;
+        }
+        checkWithinPaid(payment, vendorOrder.getTotalAmount());
+        Refund saved = refundRepository.save(Refund.builder()
+                .payment(payment).order(payment.getOrder()).amount(vendorOrder.getTotalAmount())
+                .reason(RefundReason.ORDER_CANCELLED).idempotencyKey(key)
+                .sourceTransactionCode(payment.getTransactionCode())
+                .note(trim("Hủy đơn " + vendorOrder.getCode()
+                        + (vendorOrder.getVendorName() != null ? " (" + vendorOrder.getVendorName() + ")" : ""), 500))
+                .build());
+        log.info("Tạo yêu cầu hoàn tiền {} đồng cho đơn con {} đã hủy", vendorOrder.getTotalAmount(), vendorOrder.getCode());
+        return saved;
     }
 
     // Admin chủ động hoàn một phần/toàn bộ tiền của đơn đã thanh toán (vd khách trả hàng). Idempotent theo khóa do client gửi.

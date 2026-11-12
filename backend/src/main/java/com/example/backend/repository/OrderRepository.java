@@ -17,9 +17,15 @@ public interface OrderRepository extends JpaRepository<Order, Long> {
 
     boolean existsByOrderCode(String orderCode);
 
-    // Đơn DELIVERED gần nhất của khách có chứa sản phẩm (căn cứ cho phép đánh giá)
-    @org.springframework.data.jpa.repository.Query("select o from Order o join o.items i "
+    @org.springframework.data.jpa.repository.Lock(jakarta.persistence.LockModeType.PESSIMISTIC_WRITE)
+    @org.springframework.data.jpa.repository.Query("select o from Order o where o.id = :id")
+    Optional<Order> findByIdForUpdate(Long id);
+
+    // Đơn gần nhất của khách có chứa sản phẩm và phần chứa sản phẩm đó đã giao (căn cứ cho phép đánh giá).
+    // Đơn đã tách theo nhà vườn xét trạng thái đơn con; đơn cũ chưa tách xét trạng thái cả đơn.
+    @org.springframework.data.jpa.repository.Query("select distinct o from Order o join o.items i left join i.vendorOrder vo "
             + "where o.customer.id = :customerId and i.product.id = :productId "
-            + "and o.status = com.example.backend.enums.OrderStatus.DELIVERED order by o.createdAt desc")
+            + "and (vo.status = com.example.backend.enums.OrderStatus.DELIVERED "
+            + "or (vo is null and o.status = com.example.backend.enums.OrderStatus.DELIVERED)) order by o.createdAt desc")
     List<Order> findDeliveredByCustomerAndProduct(Long customerId, Long productId);
 }
