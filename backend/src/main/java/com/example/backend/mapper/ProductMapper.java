@@ -3,6 +3,7 @@ package com.example.backend.mapper;
 import com.example.backend.dto.product.ProductResponse;
 import com.example.backend.entity.Product;
 import com.example.backend.entity.ProductBatch;
+import com.example.backend.entity.ProductCertification;
 import com.example.backend.entity.ProductMedia;
 import com.example.backend.enums.Certification;
 import com.example.backend.enums.MediaType;
@@ -40,8 +41,10 @@ public class ProductMapper {
 
         Set<Certification> certifications = new HashSet<>();
         if (product.getProductCertifications() != null) {
+            // Người mua chỉ thấy chứng nhận đã được admin xác minh cho đúng sản phẩm này
             certifications = product.getProductCertifications().stream()
-                    .filter(pc -> pc.getVendorCertification() != null && pc.getVendorCertification().getCertificationType() != null)
+                    .filter(ProductCertification::isPubliclyVisible)
+                    .filter(pc -> pc.getVendorCertification().getCertificationType() != null)
                     .map(pc -> pc.getVendorCertification().getCertificationType())
                     .collect(Collectors.toSet());
         }

@@ -8,6 +8,8 @@ import org.hibernate.annotations.CreationTimestamp;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.List;
 
 @Entity
 @Table(name = "vendor_certifications")
@@ -49,6 +51,18 @@ public class VendorCertification {
     @Column(name = "status", nullable = false)
     @Builder.Default
     private CertificationStatus status = CertificationStatus.PENDING;
+
+    @Column(name = "rejection_reason", columnDefinition = "TEXT")
+    private String rejectionReason;
+
+    // Các sản phẩm ghi trên giấy chứng nhận (vendor tự khai, admin đối chiếu khi duyệt)
+    @ElementCollection
+    @CollectionTable(name = "vendor_certification_scope_items",
+            joinColumns = @JoinColumn(name = "certification_id"))
+    @OrderColumn(name = "item_order")
+    @Column(name = "item_name", length = 100, nullable = false)
+    @Builder.Default
+    private List<String> scopeItems = new ArrayList<>();
 
     @CreationTimestamp
     @Column(name = "created_at", updatable = false)

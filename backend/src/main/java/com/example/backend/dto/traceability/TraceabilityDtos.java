@@ -10,6 +10,7 @@ import lombok.*;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.List;
 
 public class TraceabilityDtos {
@@ -90,6 +91,12 @@ public class TraceabilityDtos {
         private LocalDate expiryDate;
         private CertificationStatus status;
         private String documentUrl;
+        private String rejectionReason;
+        // Các sản phẩm ghi trên giấy chứng nhận
+        private List<String> scopeItems;
+        private Long vendorId;
+        private String vendorName;
+        private LocalDateTime createdAt;
     }
 
     // Danh sách lô của 1 sản phẩm (trang chi tiết sản phẩm)

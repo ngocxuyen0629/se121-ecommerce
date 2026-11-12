@@ -1,10 +1,11 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import './AdminPage.css';
 import { AdminHeader } from '../components/admin/AdminHeader';
 import { AdminSidebar, type AdminTabKey } from '../components/admin/AdminSidebar';
 import { AdminOverviewSection } from '../components/admin/AdminOverviewSection';
 import { AdminVendorSection } from '../components/admin/AdminVendorSection';
 import { AdminCertificationsSection } from '../components/admin/AdminCertificationsSection';
+import { AdminProductCertificationsSection } from '../components/admin/AdminProductCertificationsSection';
 import { AdminProductSection } from '../components/admin/AdminProductSection';
 import { AdminCategorySection } from '../components/admin/AdminCategorySection';
 import { AdminTraceabilitySection } from '../components/admin/AdminTraceabilitySection';
@@ -16,7 +17,6 @@ import { adminService } from '../services/adminService';
 import {
   mockDashboardMetrics,
   mockVendors,
-  mockCertifications,
   mockBatches,
   mockOrders,
   mockVouchers,
@@ -27,7 +27,7 @@ import type {
   VendorItem,
   VendorStatus,
   VendorCertificationItem,
-  CertStatus,
+  ProductCertLinkReviewItem,
   AdminProductItem,
   AdminCategoryItem,
   AdminOrderItem,
@@ -52,7 +52,12 @@ export const AdminPage: React.FC<AdminPageProps> = ({
 
   // States
   const [vendors, setVendors] = useState<VendorItem[]>(mockVendors);
-  const [certifications, setCertifications] = useState<VendorCertificationItem[]>(mockCertifications);
+  const [certifications, setCertifications] = useState<VendorCertificationItem[]>([]);
+  const [certsLoading, setCertsLoading] = useState(true);
+  const [certsError, setCertsError] = useState<string | null>(null);
+  const [certLinks, setCertLinks] = useState<ProductCertLinkReviewItem[]>([]);
+  const [certLinksLoading, setCertLinksLoading] = useState(true);
+  const [certLinksError, setCertLinksError] = useState<string | null>(null);
   const [categories, setCategories] = useState<AdminCategoryItem[]>([]);
   const [products, setProducts] = useState<AdminProductItem[]>([]);
   const [batches, setBatches] = useState<AdminProductBatchItem[]>(mockBatches);
@@ -69,6 +74,51 @@ export const AdminPage: React.FC<AdminPageProps> = ({
   // Counters for badges
   const pendingVendorsCount = vendors.filter((v) => v.status === 'PENDING_APPROVAL').length;
   const pendingCertsCount = certifications.filter((c) => c.status === 'PENDING').length;
+  const pendingCertLinksCount = certLinks.filter((l) => l.status === 'PENDING').length;
+
+  // Chứng nhận (bước 1) và xác minh chứng nhận sản phẩm (bước 2) — dữ liệu thật từ backend
+  const loadCertifications = useCallback(async () => {
+    setCertsLoading(true);
+    setCertsError(null);
+    try {
+      setCertifications(await adminService.getCertifications());
+    } catch (e) {
+      setCertsError(e instanceof Error ? e.message : 'Không tải được danh sách chứng nhận');
+    } finally {
+      setCertsLoading(false);
+    }
+  }, []);
+
+  const loadCertLinks = useCallback(async () => {
+    setCertLinksLoading(true);
+    setCertLinksError(null);
+    try {
+      setCertLinks(await adminService.getProductCertLinks());
+    } catch (e) {
+      setCertLinksError(e instanceof Error ? e.message : 'Không tải được danh sách cần xác minh');
+    } finally {
+      setCertLinksLoading(false);
+    }
+  }, []);
+
+  // Lần tải đầu (trạng thái loading khởi tạo = true); nút "Thử lại" dùng loadCertifications / loadCertLinks
+  useEffect(() => {
+    let active = true;
+    const message = (e: unknown, fallback: string) => (e instanceof Error ? e.message : fallback);
+    adminService
+      .getCertifications()
+      .then((data) => active && setCertifications(data))
+      .catch((e) => active && setCertsError(message(e, 'Không tải được danh sách chứng nhận')))
+      .finally(() => active && setCertsLoading(false));
+    adminService
+      .getProductCertLinks()
+      .then((data) => active && setCertLinks(data))
+      .catch((e) => active && setCertLinksError(message(e, 'Không tải được danh sách cần xác minh')))
+      .finally(() => active && setCertLinksLoading(false));
+    return () => {
+      active = false;
+    };
+  }, []);
   const pendingOrdersCount = orders.filter((o) => o.status === 'PENDING' || o.status === 'PROCESSING').length;
 
   useEffect(() => {
@@ -166,11 +216,20 @@ export const AdminPage: React.FC<AdminPageProps> = ({
     );
   };
 
-  // Handlers for Certification review
-  const handleUpdateCertStatus = (id: number, newStatus: CertStatus) => {
-    setCertifications((prev) =>
-      prev.map((c) => (c.id === id ? { ...c, status: newStatus } : c))
+  // Duyệt / từ chối giấy chứng nhận. Lỗi được ném lại để hộp thoại hiển thị.
+  const handleReviewCertification = async (id: number, approved: boolean, reason?: string) => {
+    const updated = await adminService.reviewCertification(id, approved, reason);
+    setCertifications((prev) => prev.map((c) => (c.id === id ? updated : c)));
+    // Trạng thái giấy ảnh hưởng tới khả năng xác minh các liên kết sản phẩm của nó
+    setCertLinks((prev) =>
+      prev.map((l) => (l.certification.id === id ? { ...l, certification: updated } : l))
     );
+  };
+
+  // Xác minh / từ chối chứng nhận gắn vào sản phẩm
+  const handleReviewCertLink = async (id: number, approved: boolean, reason?: string) => {
+    const updated = await adminService.reviewProductCertLink(id, approved, reason);
+    setCertLinks((prev) => prev.map((l) => (l.id === id ? updated : l)));
   };
 
   // Handlers for Product visibility toggle
@@ -310,7 +369,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({
         onNavigateHome={onNavigateHome}
         searchQuery={searchQuery}
         onSearchChange={setSearchQuery}
-        pendingCount={pendingVendorsCount + pendingCertsCount + pendingOrdersCount}
+        pendingCount={pendingVendorsCount + pendingCertsCount + pendingCertLinksCount + pendingOrdersCount}
       />
 
       <div className="admin-main-wrapper">
@@ -323,6 +382,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({
           }}
           pendingVendorsCount={pendingVendorsCount}
           pendingCertsCount={pendingCertsCount}
+          pendingCertLinksCount={pendingCertLinksCount}
           pendingOrdersCount={pendingOrdersCount}
         />
 
@@ -355,7 +415,20 @@ export const AdminPage: React.FC<AdminPageProps> = ({
           {activeTab === 'certifications' && (
             <AdminCertificationsSection
               certifications={certifications}
-              onUpdateCertStatus={handleUpdateCertStatus}
+              loading={certsLoading}
+              error={certsError}
+              onReload={() => void loadCertifications()}
+              onReview={handleReviewCertification}
+            />
+          )}
+
+          {activeTab === 'product_certifications' && (
+            <AdminProductCertificationsSection
+              links={certLinks}
+              loading={certLinksLoading}
+              error={certLinksError}
+              onReload={() => void loadCertLinks()}
+              onReview={handleReviewCertLink}
             />
           )}
 

@@ -28,7 +28,7 @@ export interface VendorItem {
 }
 
 export type CertificationType = 'VIETGAP' | 'GLOBALGAP' | 'OCOP' | 'ORGANIC';
-export type CertStatus = 'PENDING' | 'APPROVED' | 'REJECTED';
+export type CertStatus = 'PENDING' | 'APPROVED' | 'REJECTED' | 'EXPIRED';
 
 export interface VendorCertificationItem {
   id: number;
@@ -43,6 +43,30 @@ export interface VendorCertificationItem {
   status: CertStatus;
   createdAt: string;
   notes?: string;
+  /** Các sản phẩm vendor khai là có ghi trên giấy chứng nhận */
+  scopeItems?: string[];
+  rejectionReason?: string | null;
+}
+
+/** Trạng thái xác minh 1 chứng nhận gắn vào 1 sản phẩm (product_certifications) */
+export type ProductCertLinkStatus = 'PENDING' | 'APPROVED' | 'REJECTED';
+
+/** Hàng đợi xác minh: đối chiếu sản phẩm với giấy chứng nhận — khớp CertLinkReviewInfo */
+export interface ProductCertLinkReviewItem {
+  id: number;
+  productId: number;
+  productName: string;
+  productImageUrl?: string | null;
+  categoryName?: string | null;
+  vendorId?: number | null;
+  vendorName?: string | null;
+  certification: VendorCertificationItem;
+  /** Dòng trên giấy mà vendor khai là tương ứng với sản phẩm */
+  scopeItem?: string | null;
+  status: ProductCertLinkStatus;
+  rejectionReason?: string | null;
+  createdAt?: string | null;
+  reviewedAt?: string | null;
 }
 
 export type ProductStatus = 'ACTIVE' | 'INACTIVE' | 'PENDING' | 'OUT_OF_STOCK';

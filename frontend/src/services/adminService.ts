@@ -10,6 +10,11 @@ import type {
   PaymentStatus,
   DiscountType,
   ProductUnit,
+  CertificationType,
+  CertStatus,
+  VendorCertificationItem,
+  ProductCertLinkStatus,
+  ProductCertLinkReviewItem,
 } from '../types/admin';
 
 export interface BackendOrderResponse {
@@ -333,4 +338,95 @@ export const adminService = {
     });
     return mapBackendOrderToAdminItem(res.data);
   },
+
+  // ===== 6. CHỨNG NHẬN: bước 1 — duyệt giấy chứng nhận =====
+  /** GET /admin/certifications — không truyền status = tất cả (mới nhất trước) */
+  getCertifications: async (status?: CertStatus): Promise<VendorCertificationItem[]> => {
+    const query = status ? `?status=${status}` : '';
+    const res = await request<ApiResponse<BackendCertInfo[]>>(`/admin/certifications${query}`);
+    return (res.data || []).map(mapCertInfo);
+  },
+
+  /** PATCH /admin/certifications/{id}/review — từ chối bắt buộc có lý do */
+  reviewCertification: async (id: number, approved: boolean, reason?: string): Promise<VendorCertificationItem> => {
+    const res = await request<ApiResponse<BackendCertInfo>>(`/admin/certifications/${id}/review`, {
+      method: 'PATCH',
+      body: JSON.stringify({ approved, reason }),
+    });
+    return mapCertInfo(res.data);
+  },
+
+  // ===== 7. CHỨNG NHẬN: bước 2 — xác minh chứng nhận gắn vào sản phẩm =====
+  /** GET /admin/product-certifications */
+  getProductCertLinks: async (status?: ProductCertLinkStatus): Promise<ProductCertLinkReviewItem[]> => {
+    const query = status ? `?status=${status}` : '';
+    const res = await request<ApiResponse<BackendCertLinkReview[]>>(`/admin/product-certifications${query}`);
+    return (res.data || []).map(mapCertLinkReview);
+  },
+
+  /** PATCH /admin/product-certifications/{id}/review */
+  reviewProductCertLink: async (id: number, approved: boolean, reason?: string): Promise<ProductCertLinkReviewItem> => {
+    const res = await request<ApiResponse<BackendCertLinkReview>>(`/admin/product-certifications/${id}/review`, {
+      method: 'PATCH',
+      body: JSON.stringify({ approved, reason }),
+    });
+    return mapCertLinkReview(res.data);
+  },
 };
+
+// ===== Chứng nhận: kiểu dữ liệu backend + ánh xạ =====
+
+/** TraceabilityDtos.CertInfo */
+interface BackendCertInfo {
+  id: number;
+  type: CertificationType;
+  certificateCode: string;
+  issuer?: string | null;
+  issueDate?: string | null;
+  expiryDate?: string | null;
+  status: CertStatus;
+  documentUrl?: string | null;
+  rejectionReason?: string | null;
+  scopeItems?: string[] | null;
+  vendorId?: number | null;
+  vendorName?: string | null;
+  createdAt?: string | null;
+}
+
+/** CertificationDtos.CertLinkReviewInfo */
+interface BackendCertLinkReview {
+  id: number;
+  productId: number;
+  productName: string;
+  productImageUrl?: string | null;
+  categoryName?: string | null;
+  vendorId?: number | null;
+  vendorName?: string | null;
+  certification: BackendCertInfo;
+  scopeItem?: string | null;
+  status: ProductCertLinkStatus;
+  rejectionReason?: string | null;
+  createdAt?: string | null;
+  reviewedAt?: string | null;
+}
+
+const mapCertInfo = (c: BackendCertInfo): VendorCertificationItem => ({
+  id: c.id,
+  vendorId: c.vendorId ?? 0,
+  vendorName: c.vendorName || '—',
+  certificationType: c.type,
+  certificateCode: c.certificateCode,
+  issuer: c.issuer || '',
+  issueDate: c.issueDate || '',
+  expiryDate: c.expiryDate || '',
+  documentUrl: c.documentUrl || '',
+  status: c.status,
+  createdAt: c.createdAt || '',
+  scopeItems: c.scopeItems || [],
+  rejectionReason: c.rejectionReason ?? null,
+});
+
+const mapCertLinkReview = (l: BackendCertLinkReview): ProductCertLinkReviewItem => ({
+  ...l,
+  certification: mapCertInfo(l.certification),
+});

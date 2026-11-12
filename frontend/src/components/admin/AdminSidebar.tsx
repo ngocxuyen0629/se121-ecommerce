@@ -3,6 +3,7 @@ import {
   LayoutDashboard,
   UsersRound,
   Award,
+  BadgeCheck,
   Layers,
   Package,
   QrCode,
@@ -18,6 +19,7 @@ export type AdminTabKey =
   | 'overview'
   | 'vendors'
   | 'certifications'
+  | 'product_certifications'
   | 'categories'
   | 'products'
   | 'traceability'
@@ -30,6 +32,7 @@ interface AdminSidebarProps {
   onTabChange: (tab: AdminTabKey) => void;
   pendingVendorsCount: number;
   pendingCertsCount: number;
+  pendingCertLinksCount?: number;
   pendingOrdersCount: number;
 }
 
@@ -38,6 +41,7 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
   onTabChange,
   pendingVendorsCount,
   pendingCertsCount,
+  pendingCertLinksCount = 0,
   pendingOrdersCount,
 }) => {
   const menuItems: {
@@ -64,6 +68,13 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
         label: 'Chứng Nhận Nông Nghiệp',
         icon: <Award size={19} />,
         badge: pendingCertsCount,
+        badgeColor: 'amber',
+      },
+      {
+        key: 'product_certifications',
+        label: 'Xác Minh CN Sản Phẩm',
+        icon: <BadgeCheck size={19} />,
+        badge: pendingCertLinksCount,
         badgeColor: 'amber',
       },
       {

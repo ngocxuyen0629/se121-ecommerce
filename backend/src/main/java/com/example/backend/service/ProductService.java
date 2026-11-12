@@ -9,7 +9,9 @@ import com.example.backend.dto.product.ProductRequest;
 import com.example.backend.dto.product.ProductResponse;
 import com.example.backend.entity.*;
 import com.example.backend.enums.BatchStatus;
+import com.example.backend.enums.CertificationStatus;
 import com.example.backend.enums.MediaType;
+import com.example.backend.enums.ProductCertificationStatus;
 import com.example.backend.enums.ProductStatus;
 import com.example.backend.exception.ResourceNotFoundException;
 import com.example.backend.mapper.ProductMapper;
@@ -18,6 +20,7 @@ import com.example.backend.repository.ProductRepository;
 import com.example.backend.repository.VendorRepository;
 import com.example.backend.util.RegionResolver;
 import com.example.backend.util.SlugUtils;
+import jakarta.persistence.criteria.Join;
 import jakarta.persistence.criteria.Predicate;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.PageRequest;
@@ -251,12 +254,12 @@ public class ProductService {
                 if (query != null) {
                     query.distinct(true);
                 }
-                p.add(cb.equal(
-                        root.join("productCertifications")
-                                .join("vendorCertification")
-                                .get("certificationType"),
-                        f.getCertification()
-                ));
+                // Chỉ tính chứng nhận đã được xác minh cho sản phẩm và giấy chứng nhận còn được duyệt
+                Join<Product, ProductCertification> pc = root.join("productCertifications");
+                Join<ProductCertification, VendorCertification> vc = pc.join("vendorCertification");
+                p.add(cb.equal(vc.get("certificationType"), f.getCertification()));
+                p.add(cb.equal(vc.get("status"), CertificationStatus.APPROVED));
+                p.add(cb.equal(pc.get("status"), ProductCertificationStatus.APPROVED));
             }
             if (f.getStatus() != null) {
                 p.add(cb.equal(root.get("status"), f.getStatus()));

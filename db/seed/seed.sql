@@ -177,8 +177,8 @@ JOIN products p ON p.slug = v.slug
 WHERE NOT EXISTS (SELECT 1 FROM product_media m WHERE m.product_id = p.id);
 
 -- Gắn chứng nhận của nhà vườn cho sản phẩm
-INSERT INTO product_certifications (product_id, vendor_certification_id, created_at)
-SELECT p.id, vc.id, now()
+INSERT INTO product_certifications (product_id, vendor_certification_id, scope_item, status, reviewed_at, created_at)
+SELECT p.id, vc.id, left(p.name, 100), 'APPROVED', now(), now()
 FROM (VALUES
   ('ca-chua-bi-cherry-da-lat', 'VIETGAP'),
   ('bong-cai-xanh-baby',       'ORGANIC'),
@@ -199,6 +199,21 @@ JOIN vendor_certifications vc ON vc.vendor_id = p.vendor_id AND vc.certification
 WHERE NOT EXISTS (
   SELECT 1 FROM product_certifications pc WHERE pc.product_id = p.id AND pc.vendor_certification_id = vc.id
 );
+
+-- Danh sách sản phẩm ghi trên giấy chứng nhận = các sản phẩm đã gắn giấy đó
+INSERT INTO vendor_certification_scope_items (certification_id, item_order, item_name)
+SELECT x.certification_id,
+       x.base + row_number() OVER (PARTITION BY x.certification_id ORDER BY x.item_name) - 1,
+       x.item_name
+FROM (
+  SELECT DISTINCT pc.vendor_certification_id AS certification_id, left(p.name, 100) AS item_name,
+         COALESCE((SELECT max(s.item_order) + 1 FROM vendor_certification_scope_items s
+                   WHERE s.certification_id = pc.vendor_certification_id), 0) AS base
+  FROM product_certifications pc
+  JOIN products p ON p.id = pc.product_id
+  WHERE NOT EXISTS (SELECT 1 FROM vendor_certification_scope_items s
+                    WHERE s.certification_id = pc.vendor_certification_id AND s.item_name = left(p.name, 100))
+) x;
 
 -- Một lô hàng cho mỗi sản phẩm (ngày thu hoạch / hạn dùng tính theo ngày nạp dữ liệu)
 INSERT INTO product_batches (product_id, batch_code, production_date, harvest_date, expiry_date,
