@@ -37,4 +37,9 @@ public interface ProductRepository extends JpaRepository<Product, Long>, JpaSpec
             + "where p.deleted = false and p.status <> com.example.backend.enums.ProductStatus.HIDDEN "
             + "and p.region is not null order by p.region")
     List<String> findDistinctRegions();
+
+    // Tổng quan nhà vườn: số sản phẩm (chưa xóa) theo trạng thái — [ProductStatus, count]
+    @Query("select p.status, count(p) from Product p where p.vendor.id = :vendorId and p.deleted = false "
+            + "group by p.status")
+    List<Object[]> countByVendorGroupByStatus(Long vendorId);
 }

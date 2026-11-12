@@ -1,8 +1,12 @@
 package com.example.backend.repository;
 
 import com.example.backend.entity.ProductBatch;
+import com.example.backend.enums.BatchStatus;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
 
+import java.time.LocalDate;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 
@@ -18,4 +22,13 @@ public interface ProductBatchRepository extends JpaRepository<ProductBatch, Long
 
     List<ProductBatch> findByProductIdAndProductVendorIdAndProductDeletedFalseOrderByCreatedAtDescIdDesc(
             Long productId, Long vendorId);
+
+    // Tổng quan nhà vườn: số lô theo trạng thái (sản phẩm chưa xóa) — [BatchStatus, count]
+    @Query("select b.status, count(b) from ProductBatch b "
+            + "where b.product.vendor.id = :vendorId and b.product.deleted = false group by b.status")
+    List<Object[]> countByVendorGroupByStatus(Long vendorId);
+
+    // Lô sắp hết hạn: hạn dùng trong [from, to] và đang ở các trạng thái còn hàng
+    long countByProductVendorIdAndProductDeletedFalseAndStatusInAndExpiryDateBetween(Long vendorId,
+            Collection<BatchStatus> statuses, LocalDate from, LocalDate to);
 }

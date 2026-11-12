@@ -1,9 +1,10 @@
 import { useEffect, useState, type FC } from 'react';
-import { ArrowRight, Home, LoaderCircle, LogIn, MapPin, Sparkles, Store, UserPlus } from 'lucide-react';
+import { Home, LoaderCircle, LogIn, Store, UserPlus } from 'lucide-react';
 import { HomeHeader } from '../components/home/HomeHeader';
 import { ProfileBreadcrumb } from '../components/profile/ProfileBreadcrumb';
 import { ProfileFooter } from '../components/profile/ProfileFooter';
 import { VendorLayout } from '../components/vendor/VendorLayout';
+import { VendorOverviewSection } from '../components/vendor/VendorOverviewSection';
 import { VendorProductsSection } from '../components/vendor/VendorProductsSection';
 import { VendorCertificationsSection } from '../components/vendor/VendorCertificationsSection';
 import { VendorOrdersSection } from '../components/vendor/VendorOrdersSection';
@@ -11,7 +12,7 @@ import { VendorTraceabilitySection } from '../components/vendor/VendorTraceabili
 import { VENDOR_SECTIONS, type VendorSectionKey } from '../components/vendor/vendorSections';
 import { vendorService } from '../services/vendorService';
 import { getStoredCartCount, subscribeCartCount } from '../services/cartStorage';
-import type { BusinessType, VendorProfile } from '../types/vendor';
+import type { VendorProfile } from '../types/vendor';
 import { getStoredUser, hasRole } from '../utils/roles';
 import './VendorChannelPage.css';
 
@@ -28,19 +29,7 @@ interface VendorChannelPageProps {
   onLogout?: () => void;
 }
 
-const BUSINESS_TYPE_LABEL: Record<BusinessType, string> = {
-  INDIVIDUAL: 'Hộ cá nhân',
-  COOPERATIVE: 'Hợp tác xã',
-  ENTERPRISE: 'Doanh nghiệp',
-};
-
 const isLoggedIn = () => Boolean(localStorage.getItem('accessToken') || sessionStorage.getItem('accessToken'));
-
-const formatDate = (iso?: string | null) => {
-  if (!iso) return null;
-  const d = new Date(iso);
-  return Number.isNaN(d.getTime()) ? null : d.toLocaleDateString('vi-VN');
-};
 
 export const VendorChannelPage: FC<VendorChannelPageProps> = ({
   section = 'overview',
@@ -178,90 +167,13 @@ export const VendorChannelPage: FC<VendorChannelPageProps> = ({
   // ===== Giao diện Kênh người bán (vendor đã được duyệt) =====
 
   const current = VENDOR_SECTIONS.find((s) => s.key === section) ?? VENDOR_SECTIONS[0];
-  const tools = VENDOR_SECTIONS.filter((s) => s.key !== 'overview' && s.key !== 'settings');
-  const joinedAt = formatDate(vendor?.createdAt);
-  const location = [vendor?.district, vendor?.province].filter(Boolean).join(', ');
 
   const renderOverview = () => (
-    <>
-      <header className="vendor-channel__page-head">
-        <div>
-          <h1 className="vendor-channel__page-title">
-            {vendor?.name ? `Chào mừng, ${vendor.name}` : 'Chào mừng đến Kênh người bán'}
-          </h1>
-          <p className="vendor-channel__page-desc">
-            Đây là nơi bạn quản lý gian hàng trên Nông Sản Việt. Các công cụ đang được hoàn thiện và sẽ lần lượt mở.
-          </p>
-        </div>
-      </header>
-
-      <section className="vendor-channel__panel vendor-channel__store">
-        {vendor?.avatarUrl ? (
-          <img className="vendor-channel__store-avatar" src={vendor.avatarUrl} alt="" />
-        ) : (
-          <span className="vendor-channel__store-avatar" aria-hidden="true">
-            <Store size={26} />
-          </span>
-        )}
-        <div className="vendor-channel__store-body">
-          <div className="vendor-channel__store-name-row">
-            <h2 className="vendor-channel__store-name">{vendor?.name || 'Gian hàng của bạn'}</h2>
-            <span className="vendor-channel__status">Đang hoạt động</span>
-          </div>
-          <p className="vendor-channel__store-meta">
-            {[
-              vendor?.businessType ? BUSINESS_TYPE_LABEL[vendor.businessType] : null,
-              vendor?.representativeName ? `Đại diện: ${vendor.representativeName}` : null,
-              joinedAt ? `Tham gia ${joinedAt}` : null,
-            ]
-              .filter(Boolean)
-              .join(' · ')}
-          </p>
-          {location && (
-            <p className="vendor-channel__store-meta">
-              <MapPin size={14} /> {location}
-            </p>
-          )}
-        </div>
-        <button
-          type="button"
-          className="vendor-channel__btn vendor-channel__btn--ghost"
-          onClick={onNavigateVendorRegister}
-        >
-          Xem hồ sơ
-        </button>
-      </section>
-
-      <section aria-labelledby="vendor-tools-title">
-        <h2 id="vendor-tools-title" className="vendor-channel__section-title">
-          Công cụ quản lý
-        </h2>
-        <div className="vendor-channel__grid">
-          {tools.map((t) => (
-            <button
-              key={t.key}
-              type="button"
-              className="vendor-channel__feature"
-              onClick={() => onNavigateSection(t.key)}
-            >
-              <div className="vendor-channel__feature-top">
-                <span className="vendor-channel__feature-icon">{t.icon}</span>
-                {t.comingSoon && (
-                  <span className="vendor-channel__badge">
-                    <Sparkles size={12} /> Sắp ra mắt
-                  </span>
-                )}
-              </div>
-              <span className="vendor-channel__feature-title">{t.label}</span>
-              <span className="vendor-channel__feature-desc">{t.desc}</span>
-              <span className="vendor-channel__feature-link">
-                Mở <ArrowRight size={14} />
-              </span>
-            </button>
-          ))}
-        </div>
-      </section>
-    </>
+    <VendorOverviewSection
+      vendor={vendor}
+      onNavigateSection={onNavigateSection}
+      onOpenStoreProfile={onNavigateVendorRegister}
+    />
   );
 
   const renderComingSoon = () => (
