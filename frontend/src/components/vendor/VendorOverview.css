@@ -1,0 +1,466 @@
+/* ===== Tổng quan gian hàng (vover-) ===== */
+
+/* ----- Ô số liệu ----- */
+
+.vover-kpis {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.vover-kpi {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  min-width: 0;
+  padding: 18px;
+  background: #fff;
+  border: 1px solid #e3e8dd;
+  border-radius: 16px;
+  font-family: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: transform 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.vover-kpi:not(.vover-kpi--skeleton):hover {
+  transform: translateY(-2px);
+  border-color: var(--color-leaf);
+  box-shadow: 0 10px 24px rgba(56, 87, 35, 0.08);
+}
+
+.vover-kpi:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+}
+
+.vover-kpi--skeleton {
+  cursor: default;
+}
+
+.vover-kpi--alert {
+  border-color: #e9d9a6;
+  background: #fffbeb;
+}
+
+.vover-kpi__icon {
+  width: 40px;
+  height: 40px;
+  margin-bottom: 6px;
+  border-radius: 12px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--color-sage-light);
+  color: var(--color-primary);
+}
+
+.vover-kpi--alert .vover-kpi__icon {
+  background: #fef3c7;
+  color: #92400e;
+}
+
+.vover-kpi__value {
+  font-family: var(--font-display);
+  font-size: 30px;
+  font-weight: 700;
+  line-height: 1.1;
+  color: var(--color-forest);
+  font-variant-numeric: tabular-nums;
+}
+
+.vover-kpi__label {
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--color-ink);
+}
+
+.vover-kpi__sub {
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: #6b7a66;
+}
+
+.vover-inline-error {
+  margin-top: -8px;
+  font-size: 13px;
+  color: #b91c1c;
+}
+
+/* ----- Trạng thái lỗi ----- */
+
+.vover-error {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  padding: 36px 20px;
+  text-align: center;
+  font-size: 14px;
+  color: #5b6b57;
+}
+
+.vover-error svg:first-child {
+  color: #b91c1c;
+}
+
+.vover-error strong {
+  font-size: 16px;
+  color: var(--color-forest);
+}
+
+/* ----- Hai cột: việc cần làm + đơn gần đây ----- */
+
+.vover-columns {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  align-items: start;
+}
+
+.vover-panel {
+  min-width: 0;
+}
+
+.vover-panel__head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.vover-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0;
+  border: none;
+  background: none;
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--color-primary);
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.vover-link:hover {
+  text-decoration: underline;
+}
+
+.vover-muted {
+  padding: 16px 0;
+  font-size: 14px;
+  color: #6b7a66;
+}
+
+.vover-muted--error {
+  color: #b91c1c;
+}
+
+.vover-todos,
+.vover-orders {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* Một việc cần làm */
+.vover-todo {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+  border: 1px solid #e3e8dd;
+  border-left-width: 4px;
+  border-radius: 12px;
+  background: #fff;
+  font-family: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 0.2s ease, border-color 0.2s ease;
+}
+
+.vover-todo:hover {
+  background: #f7f9f5;
+}
+
+.vover-todo:focus-visible,
+.vover-order:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+}
+
+.vover-todo__icon {
+  width: 36px;
+  height: 36px;
+  flex-shrink: 0;
+  border-radius: 10px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.vover-todo--urgent {
+  border-left-color: #d97706;
+}
+
+.vover-todo--urgent .vover-todo__icon {
+  background: #fef3c7;
+  color: #92400e;
+}
+
+.vover-todo--warn {
+  border-left-color: #e9c46a;
+}
+
+.vover-todo--warn .vover-todo__icon {
+  background: #fdf6e3;
+  color: #8a6d1c;
+}
+
+.vover-todo--info {
+  border-left-color: var(--color-sage-light);
+}
+
+.vover-todo--info .vover-todo__icon {
+  background: #eef4e8;
+  color: var(--color-primary);
+}
+
+.vover-todo__body {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.vover-todo__title {
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--color-ink);
+}
+
+.vover-todo__hint {
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: #6b7a66;
+}
+
+.vover-todo__arrow {
+  flex-shrink: 0;
+  color: #9aa894;
+  transition: transform 0.2s ease, color 0.2s ease;
+}
+
+.vover-todo:hover .vover-todo__arrow {
+  transform: translateX(2px);
+  color: var(--color-primary);
+}
+
+/* Trạng thái "Mọi thứ đã ổn" / chưa có đơn */
+.vover-allgood {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 24px 12px;
+  text-align: center;
+  font-size: 13.5px;
+  color: #6b7a66;
+}
+
+.vover-allgood strong {
+  font-size: 15px;
+  color: var(--color-forest);
+}
+
+.vover-allgood__icon {
+  width: 52px;
+  height: 52px;
+  margin-bottom: 4px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: #e8f5e1;
+  color: var(--color-primary);
+}
+
+.vover-allgood__icon--muted {
+  background: #f1f3ee;
+  color: #6b7a66;
+}
+
+/* Một đơn gần đây */
+.vover-order {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 14px;
+  border: 1px solid #eef2ea;
+  border-radius: 12px;
+  background: #fff;
+  font-family: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 0.2s ease, border-color 0.2s ease;
+}
+
+.vover-order:hover {
+  background: #f7f9f5;
+  border-color: #e3e8dd;
+}
+
+.vover-order__main,
+.vover-order__side {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.vover-order__side {
+  flex-shrink: 0;
+  align-items: flex-end;
+}
+
+.vover-order__code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 13.5px;
+  color: var(--color-ink);
+  overflow-wrap: anywhere;
+}
+
+.vover-order__date {
+  font-size: 12.5px;
+  color: #6b7a66;
+}
+
+.vover-order__total {
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--color-ink);
+  font-variant-numeric: tabular-nums;
+}
+
+/* ----- Khung xương khi đang tải ----- */
+
+.vover-skel {
+  display: block;
+  border-radius: 8px;
+  background: linear-gradient(90deg, #eef2ea 25%, #f6f8f3 50%, #eef2ea 75%);
+  background-size: 200% 100%;
+  animation: vover-shimmer 1.4s ease-in-out infinite;
+}
+
+.vover-skel--icon {
+  width: 40px;
+  height: 40px;
+  margin-bottom: 6px;
+  border-radius: 12px;
+}
+
+.vover-skel--value {
+  width: 56px;
+  height: 30px;
+}
+
+.vover-skel--line {
+  width: 80%;
+  height: 12px;
+  margin-top: 6px;
+}
+
+.vover-skel--row {
+  height: 56px;
+  border-radius: 12px;
+}
+
+.vover-spin {
+  animation: vover-rotate 0.9s linear infinite;
+}
+
+@keyframes vover-shimmer {
+  from {
+    background-position: 200% 0;
+  }
+  to {
+    background-position: -200% 0;
+  }
+}
+
+@keyframes vover-rotate {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .vover-skel,
+  .vover-spin {
+    animation: none;
+  }
+
+  .vover-kpi,
+  .vover-todo__arrow {
+    transition: none;
+  }
+}
+
+/* ----- Responsive ----- */
+
+@media (max-width: 1100px) {
+  .vover-kpis {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .vover-columns {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 640px) {
+  .vover-kpis {
+    gap: 10px;
+  }
+
+  .vover-kpi {
+    padding: 14px;
+  }
+
+  .vover-kpi__value {
+    font-size: 24px;
+  }
+
+  .vover-kpi__icon,
+  .vover-skel--icon {
+    width: 34px;
+    height: 34px;
+  }
+
+  .vover-order {
+    flex-wrap: wrap;
+  }
+
+  .vover-order__side {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    width: 100%;
+  }
+}
+
+@media (max-width: 360px) {
+  .vover-kpis {
+    grid-template-columns: 1fr;
+  }
+}

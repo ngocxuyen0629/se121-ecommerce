@@ -20,4 +20,7 @@ public interface ProductCertificationRepository extends JpaRepository<ProductCer
 
     @EntityGraph(attributePaths = { "product", "product.vendor", "product.category", "vendorCertification" })
     List<ProductCertification> findByProductDeletedFalseOrderByCreatedAtDesc();
+
+    // Tổng quan nhà vườn: số liên kết sản phẩm–chứng nhận theo trạng thái (sản phẩm chưa xóa)
+    long countByProductVendorIdAndProductDeletedFalseAndStatus(Long vendorId, ProductCertificationStatus status);
 }

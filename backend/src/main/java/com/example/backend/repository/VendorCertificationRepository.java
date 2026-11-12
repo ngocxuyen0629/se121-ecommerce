@@ -4,7 +4,9 @@ import com.example.backend.entity.VendorCertification;
 import com.example.backend.enums.CertificationStatus;
 import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
 
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
 
@@ -23,4 +25,12 @@ public interface VendorCertificationRepository extends JpaRepository<VendorCerti
 
     @EntityGraph(attributePaths = { "vendor", "scopeItems" })
     List<VendorCertification> findAllByOrderByCreatedAtDesc();
+
+    // Tổng quan nhà vườn: số chứng nhận theo trạng thái — [CertificationStatus, count]
+    @Query("select c.status, count(c) from VendorCertification c where c.vendor.id = :vendorId group by c.status")
+    List<Object[]> countByVendorGroupByStatus(Long vendorId);
+
+    // Chứng nhận còn hiệu lực nhưng sắp hết hạn trong khoảng [from, to]
+    long countByVendorIdAndStatusAndExpiryDateBetween(Long vendorId, CertificationStatus status,
+            LocalDate from, LocalDate to);
 }
