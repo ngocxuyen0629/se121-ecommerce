@@ -8,6 +8,7 @@ import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
 
@@ -28,4 +29,25 @@ public interface VendorOrderRepository extends JpaRepository<VendorOrder, Long> 
     // Số đơn con theo trạng thái của một nhà vườn (cho các tab lọc)
     @Query("select vo.status, count(vo) from VendorOrder vo where vo.vendor.id = :vendorId group by vo.status")
     List<Object[]> countByStatus(Long vendorId);
+
+    // ===== Báo cáo doanh thu (VendorRevenueService) =====
+    // Doanh thu = subtotal - discountAmount của đơn con đã giao (DELIVERED), tính theo ngày giao deliveredAt; khoảng [start, end)
+
+    // Một dòng: [số đơn đã giao, tổng tiền hàng (subtotal), tổng voucher được chia (discountAmount)]
+    @Query("select count(vo), coalesce(sum(vo.subtotal), 0), coalesce(sum(vo.discountAmount), 0) from VendorOrder vo "
+            + "where vo.vendor.id = :vendorId and vo.status = com.example.backend.enums.OrderStatus.DELIVERED "
+            + "and vo.deliveredAt >= :start and vo.deliveredAt < :end")
+    List<Object[]> sumDelivered(Long vendorId, LocalDateTime start, LocalDateTime end);
+
+    // Từng đơn đã giao trong khoảng: [deliveredAt, subtotal - discountAmount]; gom nhóm theo ngày/tháng ở Java cho khỏi phụ thuộc hàm ngày của DB
+    @Query("select vo.deliveredAt, vo.subtotal - vo.discountAmount from VendorOrder vo "
+            + "where vo.vendor.id = :vendorId and vo.status = com.example.backend.enums.OrderStatus.DELIVERED "
+            + "and vo.deliveredAt >= :start and vo.deliveredAt < :end")
+    List<Object[]> findDeliveredRevenueRows(Long vendorId, LocalDateTime start, LocalDateTime end);
+
+    // Một dòng: [số đơn tạo trong khoảng (theo createdAt), số đơn trong đó đã bị hủy]
+    @Query("select count(vo), coalesce(sum(case when vo.status = com.example.backend.enums.OrderStatus.CANCELLED "
+            + "then 1 else 0 end), 0) from VendorOrder vo "
+            + "where vo.vendor.id = :vendorId and vo.createdAt >= :start and vo.createdAt < :end")
+    List<Object[]> countCreatedAndCancelled(Long vendorId, LocalDateTime start, LocalDateTime end);
 }

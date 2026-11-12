@@ -56,7 +56,6 @@ export const VENDOR_SECTIONS: VendorSection[] = [
     label: 'Doanh thu',
     icon: <BarChart3 size={18} />,
     desc: 'Báo cáo doanh thu, sản phẩm bán chạy và hiệu quả gian hàng theo thời gian.',
-    comingSoon: true,
   },
   {
     key: 'settings',
