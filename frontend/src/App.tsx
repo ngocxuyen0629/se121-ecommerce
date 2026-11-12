@@ -171,16 +171,9 @@ function App() {
   });
 
   const handleLogout = () => {
-    // Thu hồi refresh token ở server trước khi xóa khỏi trình duyệt, và xóa lịch sử chat của người dùng này
-    const refreshToken = localStorage.getItem('refreshToken') || sessionStorage.getItem('refreshToken');
-    void authService.logout(refreshToken);
+    // Thu hồi refresh token ở server rồi xóa phiên khỏi trình duyệt, và xóa lịch sử chat của người dùng này
+    authService.endSession();
     chatStore.reset();
-    localStorage.removeItem('accessToken');
-    localStorage.removeItem('refreshToken');
-    localStorage.removeItem('user');
-    sessionStorage.removeItem('accessToken');
-    sessionStorage.removeItem('refreshToken');
-    sessionStorage.removeItem('user');
     sessionStorage.setItem('is_logged_out', 'true');
     clearStoredCartItems();
     setCurrentUser(null);

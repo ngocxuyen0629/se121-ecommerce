@@ -13,6 +13,7 @@ import { VoucherPointsSection } from '../components/profile/vouchers/VoucherPoin
 import { PlaceholderSection } from '../components/profile/subviews/PlaceholderSection';
 import { ProfileFooter } from '../components/profile/ProfileFooter';
 import './ProfilePage.css';
+import { authService } from '../services/authService';
 
 interface ProfilePageProps {
   onNavigateHome: () => void;
@@ -171,10 +172,7 @@ export const ProfilePage: FC<ProfilePageProps> = ({
   };
 
   const handleLogout = () => {
-    localStorage.removeItem('accessToken');
-    sessionStorage.removeItem('accessToken');
-    localStorage.removeItem('user');
-    sessionStorage.removeItem('user');
+    authService.endSession();
     showToast('Đang đăng xuất khỏi tài khoản...');
     setTimeout(() => {
       if (onLogout) onLogout();
