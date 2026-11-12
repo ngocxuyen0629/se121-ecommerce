@@ -33,12 +33,17 @@ JOIN users u ON u.email = x.email
 WHERE v.id = u.id;
 
 -- ---------- 2. Thêm khách hàng ----------
-INSERT INTO users (email, password, phone_number, auth_provider, status, role, created_at, updated_at) VALUES
-  ('customer2@agrimarket.vn', '$2y$10$8Yt98gS2iuvmHKLmAkXHh.l0ifpT7PvNzkgSN0BuT/pfHUsEpGyAK', '0933111222', 'LOCAL', 'ACTIVE', 'CUSTOMER', now(), now()),
-  ('customer3@agrimarket.vn', '$2y$10$8Yt98gS2iuvmHKLmAkXHh.l0ifpT7PvNzkgSN0BuT/pfHUsEpGyAK', '0944222333', 'LOCAL', 'ACTIVE', 'CUSTOMER', now(), now()),
-  ('customer4@agrimarket.vn', '$2y$10$8Yt98gS2iuvmHKLmAkXHh.l0ifpT7PvNzkgSN0BuT/pfHUsEpGyAK', '0977333444', 'LOCAL', 'ACTIVE', 'CUSTOMER', now(), now()),
-  ('customer5@agrimarket.vn', '$2y$10$8Yt98gS2iuvmHKLmAkXHh.l0ifpT7PvNzkgSN0BuT/pfHUsEpGyAK', '0988444555', 'LOCAL', 'ACTIVE', 'CUSTOMER', now(), now())
+INSERT INTO users (email, password, phone_number, auth_provider, status, created_at, updated_at) VALUES
+  ('customer2@agrimarket.vn', '$2y$10$8Yt98gS2iuvmHKLmAkXHh.l0ifpT7PvNzkgSN0BuT/pfHUsEpGyAK', '0933111222', 'LOCAL', 'ACTIVE', now(), now()),
+  ('customer3@agrimarket.vn', '$2y$10$8Yt98gS2iuvmHKLmAkXHh.l0ifpT7PvNzkgSN0BuT/pfHUsEpGyAK', '0944222333', 'LOCAL', 'ACTIVE', now(), now()),
+  ('customer4@agrimarket.vn', '$2y$10$8Yt98gS2iuvmHKLmAkXHh.l0ifpT7PvNzkgSN0BuT/pfHUsEpGyAK', '0977333444', 'LOCAL', 'ACTIVE', now(), now()),
+  ('customer5@agrimarket.vn', '$2y$10$8Yt98gS2iuvmHKLmAkXHh.l0ifpT7PvNzkgSN0BuT/pfHUsEpGyAK', '0988444555', 'LOCAL', 'ACTIVE', now(), now())
 ON CONFLICT (email) DO NOTHING;
+
+INSERT INTO user_roles (user_id, role)
+SELECT id, 'CUSTOMER' FROM users
+WHERE email IN ('customer2@agrimarket.vn', 'customer3@agrimarket.vn', 'customer4@agrimarket.vn', 'customer5@agrimarket.vn')
+ON CONFLICT DO NOTHING;
 
 INSERT INTO customers (id, name, date_of_birth, gender, avatar_url, loyalty_points, tier, total_spent)
 SELECT u.id, v.name, v.dob, v.gender, v.avatar, v.points, v.tier, v.spent

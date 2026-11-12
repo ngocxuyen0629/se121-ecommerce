@@ -48,6 +48,7 @@ interface UserSession {
   fullName?: string;
   email?: string;
   role?: string;
+  roles?: string[];
 }
 
 export const ProductDetailPage: FC<ProductDetailPageProps> = ({
@@ -87,11 +88,13 @@ export const ProductDetailPage: FC<ProductDetailPageProps> = ({
             ...prev,
             fullName: profileName,
             email: profile.email || prev?.email,
+            role: profile.role || prev?.role,
+            roles: profile.roles ?? prev?.roles,
           }));
           try {
             const raw = localStorage.getItem('user') || sessionStorage.getItem('user');
             const prevObj = raw ? JSON.parse(raw) : {};
-            const merged = { ...prevObj, fullName: profileName, name: profileName, email: profile.email || prevObj.email };
+            const merged = { ...prevObj, fullName: profileName, name: profileName, email: profile.email || prevObj.email, role: profile.role || prevObj.role, roles: profile.roles ?? prevObj.roles };
             if (localStorage.getItem('accessToken')) {
               localStorage.setItem('user', JSON.stringify(merged));
             } else {

@@ -23,7 +23,8 @@ export interface BackendAuthResponse {
     userId: number;
     email: string;
     fullName: string;
-    role: string;
+    role: string; // role chính
+    roles: string[]; // tất cả vai trò
   };
   errorCode: string | null;
   timestamp: string;

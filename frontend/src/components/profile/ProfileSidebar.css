@@ -440,3 +440,22 @@
   background: #fff3c4;
   transform: translateY(-1px);
 }
+
+.profile-sidebar__seller-link {
+  align-self: center;
+  margin-top: -4px;
+  padding: 2px 4px;
+  border: none;
+  background: none;
+  color: rgba(255, 255, 255, 0.8);
+  font-size: 12px;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+  transition: color 0.2s ease;
+}
+
+.profile-sidebar__seller-link:hover {
+  color: #f9edb2;
+}

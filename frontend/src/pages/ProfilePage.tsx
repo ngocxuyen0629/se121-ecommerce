@@ -88,6 +88,7 @@ export const ProfilePage: FC<ProfilePageProps> = ({
           email: parsed.email || '',
           phone: parsed.phoneNumber || '',
           role: parsed.role || 'CUSTOMER',
+          roles: parsed.roles ?? [parsed.role || 'CUSTOMER'],
         };
       } catch {
         return emptyProfile;

@@ -30,6 +30,7 @@ import { ProfileBreadcrumb } from '../components/profile/ProfileBreadcrumb';
 import { ProfileFooter } from '../components/profile/ProfileFooter';
 import { FileUploadSlot, type DocValue } from '../components/vendor-register/FileUploadSlot';
 import { vendorService } from '../services/vendorService';
+import { navigateToVendorChannel } from '../utils/navigation';
 import { uploadService } from '../services/uploadService';
 import { getStoredCartCount, subscribeCartCount } from '../services/cartStorage';
 import type { BusinessType, VendorApplicationPayload, VendorProfile } from '../types/vendor';
@@ -507,7 +508,7 @@ export const VendorRegisterPage: FC<VendorRegisterPageProps> = ({
         icon: <BadgeCheck size={26} />,
         tone: 'approved',
         title: 'Gian hàng đã được duyệt',
-        desc: 'Chúc mừng! Bạn đã trở thành nhà cung cấp của Nông Sản Việt. Kênh người bán để đăng sản phẩm đang được hoàn thiện.',
+        desc: 'Chúc mừng! Bạn đã trở thành nhà cung cấp của Nông Sản Việt. Hãy vào Kênh người bán để bắt đầu đăng sản phẩm.',
       },
       LOCKED: {
         icon: <Lock size={26} />,
@@ -593,6 +594,11 @@ export const VendorRegisterPage: FC<VendorRegisterPageProps> = ({
               }}
             >
               Cập nhật hồ sơ
+            </button>
+          )}
+          {existing.status === 'APPROVED' && (
+            <button type="button" className="vreg-btn vreg-btn--primary" onClick={navigateToVendorChannel}>
+              <Store size={16} /> Vào kênh người bán
             </button>
           )}
           <button type="button" className="vreg-btn vreg-btn--ghost" onClick={() => onNavigateProfile('personal_info')}>

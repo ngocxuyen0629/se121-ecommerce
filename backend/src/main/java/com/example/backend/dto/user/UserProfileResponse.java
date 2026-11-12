@@ -12,6 +12,7 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Set;
 
 @Getter
 @Setter
@@ -22,7 +23,8 @@ public class UserProfileResponse {
     private Long id;
     private String email;
     private String phoneNumber;
-    private Role role;
+    private Role role; // role chính (tương thích ngược)
+    private Set<Role> roles; // tất cả vai trò
     private UserStatus status;
     private AuthProvider authProvider;
     private LocalDateTime createdAt;

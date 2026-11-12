@@ -17,6 +17,8 @@ import {
   ArrowRight,
 } from 'lucide-react';
 import type { UserProfile, ProfileNavItem } from '../../types/profile';
+import { navigateToVendorChannel } from '../../utils/navigation';
+import { hasRole } from '../../utils/roles';
 import './ProfileSidebar.css';
 
 interface ProfileSidebarProps {
@@ -36,6 +38,8 @@ export const ProfileSidebar: FC<ProfileSidebarProps> = ({
   onLogout,
   onStartSelling,
 }) => {
+  const isVendor = hasRole(user, 'VENDOR');
+
   // Calculate progress percentage for loyalty tier
   const totalTierRange = user.maxPointsForTier - user.minPointsForTier;
   const currentProgress = user.points - user.minPointsForTier;
@@ -188,8 +192,8 @@ export const ProfileSidebar: FC<ProfileSidebarProps> = ({
         </ul>
       </nav>
 
-      {/* 3. Kênh người bán: mở trang đăng ký nhà cung cấp */}
-      {onStartSelling && (
+      {/* 3. Kênh người bán: VENDOR vào kênh người bán, người khác mở trang đăng ký nhà cung cấp */}
+      {(isVendor || onStartSelling) && (
         <div className="profile-sidebar__seller-cta">
           <div className="profile-sidebar__seller-head">
             <span className="profile-sidebar__seller-icon">
@@ -197,19 +201,41 @@ export const ProfileSidebar: FC<ProfileSidebarProps> = ({
             </span>
             <div>
               <h4 className="profile-sidebar__seller-title">
-                {user.role === 'VENDOR' ? 'Gian hàng của bạn' : 'Bán hàng cùng Nông Sản Việt'}
+                {isVendor ? 'Gian hàng của bạn' : 'Bán hàng cùng Nông Sản Việt'}
               </h4>
               <p className="profile-sidebar__seller-desc">
-                {user.role === 'VENDOR'
-                  ? 'Xem hồ sơ và trạng thái gian hàng nhà vườn.'
+                {isVendor
+                  ? 'Quản lý sản phẩm và đơn hàng trong kênh người bán.'
                   : 'Đưa nông sản sạch của bạn đến tay người tiêu dùng.'}
               </p>
             </div>
           </div>
-          <button type="button" className="profile-sidebar__seller-btn" onClick={onStartSelling}>
-            {user.role === 'VENDOR' ? 'Xem hồ sơ gian hàng' : 'Bắt đầu bán hàng'}
-            <ArrowRight size={15} />
-          </button>
+          {isVendor ? (
+            <>
+              <button
+                type="button"
+                className="profile-sidebar__seller-btn"
+                onClick={navigateToVendorChannel}
+              >
+                Vào kênh người bán
+                <ArrowRight size={15} />
+              </button>
+              {onStartSelling && (
+                <button
+                  type="button"
+                  className="profile-sidebar__seller-link"
+                  onClick={onStartSelling}
+                >
+                  Xem hồ sơ gian hàng
+                </button>
+              )}
+            </>
+          ) : (
+            <button type="button" className="profile-sidebar__seller-btn" onClick={onStartSelling}>
+              Bắt đầu bán hàng
+              <ArrowRight size={15} />
+            </button>
+          )}
         </div>
       )}
 
