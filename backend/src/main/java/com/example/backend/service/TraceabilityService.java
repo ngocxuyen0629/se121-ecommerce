@@ -28,6 +28,7 @@ import java.time.LocalDateTime;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.Collectors;
 
 @Service
 @RequiredArgsConstructor
@@ -109,9 +110,20 @@ public class TraceabilityService {
 
     @Transactional(readOnly = true)
     public List<BatchSummary> adminBatches(Long productId) {
-        List<ProductBatch> list = productId != null ? batchRepository.findByProductId(productId)
-                : batchRepository.findAll();
-        return list.stream().map(this::toSummary).toList();
+        List<ProductBatch> list = productId != null ? batchRepository.findByProductIdWithProductAndVendor(productId)
+                : batchRepository.findAllWithProductAndVendor();
+        if (list.isEmpty()) return List.of();
+        List<Long> ids = list.stream().map(ProductBatch::getId).toList();
+        // Mã QR và số nhật ký của tất cả lô: mỗi loại 1 truy vấn thay vì từng lô
+        Map<Long, String> qrByBatch = recordRepository.findByBatchIdIn(ids).stream()
+                .filter(r -> r.getQrCode() != null)
+                .collect(Collectors.toMap(r -> r.getBatch().getId(), TraceabilityRecord::getQrCode, (a, b) -> a));
+        Map<Long, Long> logCounts = farmingLogRepository.countGroupByBatchIds(ids).stream()
+                .collect(Collectors.toMap(row -> (Long) row[0], row -> (Long) row[1]));
+        return list.stream()
+                .map(b -> toSummary(b, qrByBatch.getOrDefault(b.getId(), QR_PREFIX + b.getBatchCode()),
+                        logCounts.getOrDefault(b.getId(), 0L)))
+                .toList();
     }
 
     @Transactional
@@ -288,8 +300,19 @@ public class TraceabilityService {
     private BatchSummary toSummary(ProductBatch b) {
         String qr = recordRepository.findByBatchId(b.getId()).map(TraceabilityRecord::getQrCode)
                 .orElse(QR_PREFIX + b.getBatchCode());
+        return toSummary(b, qr, null);
+    }
+
+    private BatchSummary toSummary(ProductBatch b, String qr, Long farmingLogCount) {
+        Product p = b.getProduct();
+        Vendor v = p != null ? p.getVendor() : null;
         return BatchSummary.builder().id(b.getId()).batchCode(b.getBatchCode()).qrCode(qr)
-                .harvestDate(b.getHarvestDate()).expiryDate(b.getExpiryDate()).status(b.getStatus()).build();
+                .productId(p != null ? p.getId() : null).productName(p != null ? p.getName() : null)
+                .vendorId(v != null ? v.getId() : null).vendorName(v != null ? v.getName() : null)
+                .productionDate(b.getProductionDate()).harvestDate(b.getHarvestDate())
+                .expiryDate(b.getExpiryDate()).quantity(b.getQuantity())
+                .remainingQuantity(b.getRemainingQuantity()).status(b.getStatus())
+                .farmingLogCount(farmingLogCount).build();
     }
 
     // Dùng chung với VendorTraceabilityService

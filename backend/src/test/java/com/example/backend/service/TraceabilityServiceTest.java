@@ -163,6 +163,36 @@ class TraceabilityServiceTest {
     }
 
     @Test
+    void adminBatches_returnsProductVendorAndQuantities() {
+        batch.setProductionDate(LocalDate.of(2026, 8, 1));
+        batch.setQuantity(new java.math.BigDecimal("500"));
+        batch.setRemainingQuantity(new java.math.BigDecimal("120.5"));
+        ProductBatch noRecord = ProductBatch.builder().id(38L).product(product).batchCode("LOT-2")
+                .status(BatchStatus.GROWING).build();
+        when(batchRepository.findAllWithProductAndVendor()).thenReturn(List.of(batch, noRecord));
+        when(recordRepository.findByBatchIdIn(List.of(37L, 38L))).thenReturn(List.of(
+                TraceabilityRecord.builder().batch(batch).qrCode("TRACE-LOT-CACHUABI").build()));
+        when(farmingLogRepository.countGroupByBatchIds(List.of(37L, 38L)))
+                .thenReturn(List.<Object[]>of(new Object[] {37L, 4L}));
+
+        List<BatchSummary> res = service.adminBatches(null);
+
+        assertEquals(2, res.size());
+        BatchSummary first = res.get(0);
+        assertEquals(4L, first.getProductId());
+        assertEquals("Cà chua bi", first.getProductName());
+        assertEquals(3L, first.getVendorId());
+        assertEquals("HTX Rau sạch Đà Lạt", first.getVendorName());
+        assertEquals(LocalDate.of(2026, 8, 1), first.getProductionDate());
+        assertEquals(new java.math.BigDecimal("500"), first.getQuantity());
+        assertEquals(new java.math.BigDecimal("120.5"), first.getRemainingQuantity());
+        assertEquals("TRACE-LOT-CACHUABI", first.getQrCode());
+        assertEquals(4L, first.getFarmingLogCount());
+        assertEquals("TRACE-LOT-2", res.get(1).getQrCode());
+        assertEquals(0L, res.get(1).getFarmingLogCount());
+    }
+
+    @Test
     void createBatch_normalizesCodeAndCreatesQrRecord() {
         BatchRequest req = new BatchRequest();
         req.setProductId(4L);
