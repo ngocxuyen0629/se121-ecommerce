@@ -34,8 +34,8 @@ public class ReviewService {
         ensureProductVisible(productId);
         PageRequest pr = PageRequest.of(Math.max(page, 0), Math.max(1, Math.min(size, 50)));
         Page<Review> data = (rating != null && rating >= 1 && rating <= 5)
-                ? reviewRepository.findByProductIdAndRatingOrderByCreatedAtDesc(productId, rating, pr)
-                : reviewRepository.findByProductIdOrderByCreatedAtDesc(productId, pr);
+                ? reviewRepository.findVisibleByProductAndRating(productId, rating, pr)
+                : reviewRepository.findVisibleByProduct(productId, pr);
         return ReviewPage.builder().summary(summary(productId)).reviews(PageResponse.of(data, this::toResponse)).build();
     }
 

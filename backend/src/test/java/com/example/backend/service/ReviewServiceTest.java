@@ -169,4 +169,22 @@ class ReviewServiceTest {
         assertEquals(0, s.getTotal());
         assertEquals(0.0, s.getAverage());
     }
+
+    @Test
+    void list_usesVisibleOnlyQueries() {
+        when(productRepository.findByIdAndDeletedFalse(PRODUCT_ID)).thenReturn(Optional.of(product));
+        when(reviewRepository.findVisibleByProduct(org.mockito.ArgumentMatchers.eq(PRODUCT_ID), any()))
+                .thenReturn(org.springframework.data.domain.Page.empty());
+        when(reviewRepository.findVisibleByProductAndRating(org.mockito.ArgumentMatchers.eq(PRODUCT_ID),
+                org.mockito.ArgumentMatchers.eq(4), any()))
+                .thenReturn(org.springframework.data.domain.Page.empty());
+        when(reviewRepository.countByRating(PRODUCT_ID)).thenReturn(List.of());
+
+        assertEquals(0, service.list(PRODUCT_ID, null, 0, 5).getSummary().getTotal());
+        service.list(PRODUCT_ID, 4, 0, 5);
+
+        verify(reviewRepository).findVisibleByProduct(org.mockito.ArgumentMatchers.eq(PRODUCT_ID), any());
+        verify(reviewRepository).findVisibleByProductAndRating(org.mockito.ArgumentMatchers.eq(PRODUCT_ID),
+                org.mockito.ArgumentMatchers.eq(4), any());
+    }
 }

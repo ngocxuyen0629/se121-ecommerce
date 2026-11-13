@@ -1,5 +1,6 @@
 package com.example.backend.entity;
 
+import com.example.backend.enums.ReviewStatus;
 import jakarta.persistence.*;
 import lombok.*;
 import org.hibernate.annotations.CreationTimestamp;
@@ -42,4 +43,18 @@ public class Review {
     @CreationTimestamp
     @Column(name = "created_at", updatable = false)
     private LocalDateTime createdAt;
+
+    // Kiểm duyệt của admin. Cột cho phép NULL để Hibernate thêm được vào bảng đã có dữ liệu;
+    // V5__review_status.sql điền VISIBLE cho các dòng cũ. NULL vẫn được coi là VISIBLE.
+    @Enumerated(EnumType.STRING)
+    @Column(name = "status", length = 20)
+    @Builder.Default
+    private ReviewStatus status = ReviewStatus.VISIBLE;
+
+    // Lý do ẩn (không bắt buộc) và thời điểm ẩn; xóa khi hiện lại
+    @Column(name = "hidden_reason", length = 500)
+    private String hiddenReason;
+
+    @Column(name = "hidden_at")
+    private LocalDateTime hiddenAt;
 }
