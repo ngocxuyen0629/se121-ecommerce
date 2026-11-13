@@ -14,9 +14,6 @@ import { AdminVoucherSection } from '../components/admin/AdminVoucherSection';
 import { AdminUserReviewSection } from '../components/admin/AdminUserReviewSection';
 import { adminService } from '../services/adminService';
 
-import {
-  mockReviews,
-} from '../data/mockAdminData';
 import type {
   VendorItem,
   VendorAdminAction,
@@ -68,7 +65,9 @@ export const AdminPage: React.FC<AdminPageProps> = ({
   const [users, setUsers] = useState<AdminUserItem[]>([]);
   const [usersLoading, setUsersLoading] = useState(true);
   const [usersError, setUsersError] = useState<string | null>(null);
-  const [reviews, setReviews] = useState<AdminReviewItem[]>(mockReviews);
+  const [reviews, setReviews] = useState<AdminReviewItem[]>([]);
+  const [reviewsLoading, setReviewsLoading] = useState(true);
+  const [reviewsError, setReviewsError] = useState<string | null>(null);
   const [, setLoadingProducts] = useState<boolean>(false);
 
   // Tài khoản admin đang đăng nhập (để ẩn nút tự khóa chính mình)
@@ -115,6 +114,19 @@ export const AdminPage: React.FC<AdminPageProps> = ({
       setBatchesError(e instanceof Error ? e.message : 'Không tải được danh sách lô hàng');
     } finally {
       setBatchesLoading(false);
+    }
+  }, []);
+
+  // Kiểm duyệt đánh giá — dữ liệu thật từ backend
+  const loadReviews = useCallback(async () => {
+    setReviewsLoading(true);
+    setReviewsError(null);
+    try {
+      setReviews(await adminService.getReviews());
+    } catch (e) {
+      setReviewsError(e instanceof Error ? e.message : 'Không tải được danh sách đánh giá');
+    } finally {
+      setReviewsLoading(false);
     }
   }, []);
 
@@ -220,6 +232,11 @@ export const AdminPage: React.FC<AdminPageProps> = ({
       .then((data) => active && setUsers(data))
       .catch((e) => active && setUsersError(message(e, 'Không tải được danh sách người dùng')))
       .finally(() => active && setUsersLoading(false));
+    adminService
+      .getReviews()
+      .then((data) => active && setReviews(data))
+      .catch((e) => active && setReviewsError(message(e, 'Không tải được danh sách đánh giá')))
+      .finally(() => active && setReviewsLoading(false));
     return () => {
       active = false;
     };
@@ -407,14 +424,18 @@ export const AdminPage: React.FC<AdminPageProps> = ({
     }
   };
 
-  const handleToggleReviewStatus = (reviewId: number) => {
-    setReviews((prev) =>
-      prev.map((r) =>
-        r.id === reviewId
-          ? { ...r, status: r.status === 'VISIBLE' ? 'HIDDEN' : 'VISIBLE' }
-          : r
-      )
-    );
+  // Ẩn / hiện đánh giá: chỉ cập nhật giao diện theo phản hồi của backend
+  const handleToggleReviewStatus = async (reviewId: number) => {
+    const current = reviews.find((r) => r.id === reviewId);
+    if (!current) return;
+    const nextStatus = current.status === 'VISIBLE' ? 'HIDDEN' : 'VISIBLE';
+    try {
+      const updated = await adminService.updateReviewVisibility(reviewId, nextStatus);
+      setReviews((prev) => prev.map((r) => (r.id === reviewId ? updated : r)));
+    } catch (e) {
+      console.error('Lỗi khi cập nhật trạng thái đánh giá:', e);
+      alert(e instanceof Error && e.message ? e.message : 'Không thể cập nhật trạng thái đánh giá!');
+    }
   };
 
   return (
@@ -549,6 +570,9 @@ export const AdminPage: React.FC<AdminPageProps> = ({
               reviews={reviews}
               onToggleUserStatus={handleToggleUserStatus}
               onToggleReviewStatus={handleToggleReviewStatus}
+              reviewsLoading={reviewsLoading}
+              reviewsError={reviewsError}
+              onReloadReviews={() => void loadReviews()}
             />
           )}
         </main>

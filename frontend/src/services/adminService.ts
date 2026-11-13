@@ -24,6 +24,8 @@ import type {
   AdminUserItem,
   UserRole,
   UserStatus,
+  AdminReviewItem,
+  AdminReviewStatus,
 } from '../types/admin';
 import type { BatchStatus, FarmingLog } from '../types/vendorTraceability';
 
@@ -258,6 +260,44 @@ export const mapBackendOrderToAdminItem = (o: BackendOrderResponse): AdminOrderI
   })),
 });
 
+// ===== ĐÁNH GIÁ: khớp AdminReviewDtos.AdminReviewResponse =====
+interface BackendAdminReview {
+  id: number;
+  customerId: number;
+  customerName?: string | null;
+  customerAvatar?: string | null;
+  productId: number;
+  productName?: string | null;
+  vendorId?: number | null;
+  vendorName?: string | null;
+  orderId?: number | null;
+  rating: number;
+  comment?: string | null;
+  createdAt: string;
+  status?: AdminReviewStatus | null;
+  hiddenReason?: string | null;
+  hiddenAt?: string | null;
+}
+
+const mapAdminReview = (r: BackendAdminReview): AdminReviewItem => ({
+  id: r.id,
+  customerId: r.customerId,
+  customerName: r.customerName || 'Khách hàng',
+  customerAvatar: r.customerAvatar || undefined,
+  productId: r.productId,
+  productName: r.productName || `Sản phẩm #${r.productId}`,
+  vendorId: r.vendorId ?? null,
+  vendorName: r.vendorName ?? null,
+  orderId: r.orderId ?? null,
+  rating: Number(r.rating) || 0,
+  comment: r.comment ?? null,
+  createdAt: r.createdAt,
+  // Dữ liệu cũ chưa có trạng thái = đang hiển thị
+  status: r.status === 'HIDDEN' ? 'HIDDEN' : 'VISIBLE',
+  hiddenReason: r.hiddenReason ?? null,
+  hiddenAt: r.hiddenAt ?? null,
+});
+
 export const adminService = {
   // ===== 1. DANH MỤC (CATEGORIES) =====
   getCategories: async (): Promise<AdminCategoryItem[]> => {
@@ -403,6 +443,30 @@ export const adminService = {
   getBatchFarmingLogs: async (batchId: number): Promise<FarmingLog[]> => {
     const res = await request<ApiResponse<FarmingLog[]>>(`/admin/batches/${batchId}/farming-logs`);
     return res.data || [];
+  },
+
+  // ===== ĐÁNH GIÁ (REVIEWS) — kiểm duyệt ẩn / hiện =====
+  /** GET /admin/reviews — mới nhất trước; không truyền status / rating = tất cả */
+  getReviews: async (status?: AdminReviewStatus, rating?: number): Promise<AdminReviewItem[]> => {
+    const params = new URLSearchParams();
+    if (status) params.set('status', status);
+    if (rating) params.set('rating', String(rating));
+    const query = params.toString();
+    const res = await request<ApiResponse<BackendAdminReview[]>>(`/admin/reviews${query ? `?${query}` : ''}`);
+    return (res.data || []).map(mapAdminReview);
+  },
+
+  /** PATCH /admin/reviews/{id}/visibility — HIDDEN: ẩn khỏi trang sản phẩm và điểm trung bình */
+  updateReviewVisibility: async (
+    id: number,
+    status: AdminReviewStatus,
+    reason?: string
+  ): Promise<AdminReviewItem> => {
+    const res = await request<ApiResponse<BackendAdminReview>>(`/admin/reviews/${id}/visibility`, {
+      method: 'PATCH',
+      body: JSON.stringify({ status, reason }),
+    });
+    return mapAdminReview(res.data);
   },
 
   // ===== 5. ĐƠN HÀNG (ORDERS) =====

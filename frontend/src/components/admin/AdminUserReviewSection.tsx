@@ -40,7 +40,11 @@ interface AdminUserReviewSectionProps {
   usersCurrentUserId?: number | null;
   reviews: AdminReviewItem[];
   onToggleUserStatus: (userId: number) => void;
-  onToggleReviewStatus: (reviewId: number) => void;
+  onToggleReviewStatus: (reviewId: number) => void | Promise<void>;
+  /** Trạng thái tải danh sách đánh giá từ backend */
+  reviewsLoading?: boolean;
+  reviewsError?: string | null;
+  onReloadReviews?: () => void;
 }
 
 export const AdminUserReviewSection: React.FC<AdminUserReviewSectionProps> = ({
@@ -52,8 +56,23 @@ export const AdminUserReviewSection: React.FC<AdminUserReviewSectionProps> = ({
   reviews,
   onToggleUserStatus,
   onToggleReviewStatus,
+  reviewsLoading = false,
+  reviewsError = null,
+  onReloadReviews,
 }) => {
   const [subTab, setSubTab] = useState<'users' | 'reviews'>('users');
+  // Đánh giá đang gửi yêu cầu ẩn / hiện (chặn bấm lặp)
+  const [togglingReviewId, setTogglingReviewId] = useState<number | null>(null);
+
+  const handleToggleReview = async (reviewId: number) => {
+    if (togglingReviewId !== null) return;
+    setTogglingReviewId(reviewId);
+    try {
+      await onToggleReviewStatus(reviewId);
+    } finally {
+      setTogglingReviewId(null);
+    }
+  };
 
   return (
     <div className="admin-section-container">
@@ -203,73 +222,107 @@ export const AdminUserReviewSection: React.FC<AdminUserReviewSectionProps> = ({
           </div>
         ))}
 
-      {subTab === 'reviews' && (
-        <div className="admin-reviews-list space-y-3">
-          {reviews.map((r) => (
-            <div key={r.id} className="admin-card p-4">
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-3">
-                  {r.customerAvatar ? (
-                    <img
-                      src={r.customerAvatar}
-                      alt={r.customerName}
-                      className="w-10 h-10 rounded-full object-cover"
-                    />
-                  ) : (
-                    <div className="w-10 h-10 rounded-full bg-sand-light flex items-center justify-center font-bold text-sm">
-                      {r.customerName.charAt(0)}
-                    </div>
-                  )}
-                  <div>
-                    <div className="font-semibold text-ink text-sm">{r.customerName}</div>
-                    <div className="text-xs text-muted">
-                      Đánh giá cho sản phẩm: <span className="font-medium text-leaf">{r.productName}</span> ({r.vendorName})
-                    </div>
-                  </div>
-                </div>
-
-                <div className="flex items-center gap-2">
-                  <div className="flex items-center text-amber-500">
-                    {Array.from({ length: 5 }).map((_, idx) => (
-                      <Star
-                        key={idx}
-                        size={14}
-                        fill={idx < r.rating ? 'currentColor' : 'none'}
-                        className={idx < r.rating ? 'text-amber-500' : 'text-slate-300'}
+      {subTab === 'reviews' &&
+        (reviewsLoading ? (
+          <div className="acr-state">Đang tải danh sách đánh giá...</div>
+        ) : reviewsError ? (
+          <div className="acr-state acr-state--error">
+            {reviewsError}
+            {onReloadReviews && (
+              <div>
+                <button type="button" className="admin-btn admin-btn-outline admin-btn-sm" onClick={onReloadReviews}>
+                  Thử lại
+                </button>
+              </div>
+            )}
+          </div>
+        ) : reviews.length === 0 ? (
+          <div className="acr-state">Chưa có đánh giá nào.</div>
+        ) : (
+          <div className="admin-reviews-list space-y-3">
+            {reviews.map((r) => (
+              <div key={r.id} className={`admin-card p-4 ${r.status === 'HIDDEN' ? 'opacity-70' : ''}`}>
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-3">
+                    {r.customerAvatar ? (
+                      <img
+                        src={r.customerAvatar}
+                        alt={r.customerName}
+                        className="w-10 h-10 rounded-full object-cover"
                       />
-                    ))}
-                    <span className="text-xs font-bold text-ink ml-1">{r.rating}/5</span>
+                    ) : (
+                      <div className="w-10 h-10 rounded-full bg-sand-light flex items-center justify-center font-bold text-sm">
+                        {r.customerName.charAt(0)}
+                      </div>
+                    )}
+                    <div>
+                      <div className="font-semibold text-ink text-sm">
+                        {r.customerName}
+                        {r.status === 'HIDDEN' && (
+                          <span className="admin-status-badge badge-red ml-2">Đã ẩn</span>
+                        )}
+                      </div>
+                      <div className="text-xs text-muted">
+                        Đánh giá cho sản phẩm: <span className="font-medium text-leaf">{r.productName}</span>
+                        {r.vendorName ? ` (${r.vendorName})` : ''}
+                      </div>
+                    </div>
                   </div>
 
-                  <button
-                    className="admin-btn admin-btn-outline admin-btn-xs"
-                    onClick={() => onToggleReviewStatus(r.id)}
-                  >
-                    {r.status === 'VISIBLE' ? (
-                      <>
-                        <EyeOff size={13} className="mr-1" />
-                        Ẩn đánh giá
-                      </>
-                    ) : (
-                      <>
-                        <Eye size={13} className="mr-1" />
-                        Hiện đánh giá
-                      </>
-                    )}
-                  </button>
+                  <div className="flex items-center gap-2">
+                    <div className="flex items-center text-amber-500">
+                      {Array.from({ length: 5 }).map((_, idx) => (
+                        <Star
+                          key={idx}
+                          size={14}
+                          fill={idx < r.rating ? 'currentColor' : 'none'}
+                          className={idx < r.rating ? 'text-amber-500' : 'text-slate-300'}
+                        />
+                      ))}
+                      <span className="text-xs font-bold text-ink ml-1">{r.rating}/5</span>
+                    </div>
+
+                    <button
+                      className="admin-btn admin-btn-outline admin-btn-xs"
+                      disabled={togglingReviewId !== null}
+                      onClick={() => void handleToggleReview(r.id)}
+                    >
+                      {togglingReviewId === r.id ? (
+                        'Đang lưu...'
+                      ) : r.status === 'VISIBLE' ? (
+                        <>
+                          <EyeOff size={13} className="mr-1" />
+                          Ẩn đánh giá
+                        </>
+                      ) : (
+                        <>
+                          <Eye size={13} className="mr-1" />
+                          Hiện đánh giá
+                        </>
+                      )}
+                    </button>
+                  </div>
+                </div>
+
+                {r.comment ? (
+                  <p className="mt-2 text-sm text-ink bg-sand-light p-3 rounded">"{r.comment}"</p>
+                ) : (
+                  <p className="mt-2 text-sm text-muted italic bg-sand-light p-3 rounded">(Không có nhận xét)</p>
+                )}
+                {r.status === 'HIDDEN' && (
+                  <div className="text-xs text-red-600 mt-1">
+                    Đang ẩn khỏi trang sản phẩm và không tính vào điểm trung bình
+                    {r.hiddenAt ? ` · từ ${new Date(r.hiddenAt).toLocaleString('vi-VN')}` : ''}
+                    {r.hiddenReason ? ` · Lý do: ${r.hiddenReason}` : ''}
+                  </div>
+                )}
+                <div className="text-xs text-muted mt-1 text-right">
+                  {new Date(r.createdAt).toLocaleString('vi-VN')}
                 </div>
               </div>
-
-              <p className="mt-2 text-sm text-ink bg-sand-light p-3 rounded">
-                "{r.comment}"
-              </p>
-              <div className="text-xs text-muted mt-1 text-right">
-                {new Date(r.createdAt).toLocaleString('vi-VN')}
-              </div>
-            </div>
-          ))}
-        </div>
-      )}
+            ))}
+          </div>
+        ))}
     </div>
   );
 };
