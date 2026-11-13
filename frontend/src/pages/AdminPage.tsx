@@ -546,11 +546,12 @@ export const AdminPage: React.FC<AdminPageProps> = ({
   const handleDeleteVoucher = async (voucherId: number) => {
     const v = vouchers.find((x) => x.id === voucherId);
     if (!v) return;
-    // Voucher đã dùng: gợi ý tạm dừng thay vì xóa để giữ lịch sử
-    const warning = v.usedCount > 0
-      ? `Voucher ${v.code} đã được dùng ${v.usedCount} lần. Nên "Tạm Dừng Mã" thay vì xóa. Vẫn xóa?`
-      : `Xóa voucher ${v.code}? Thao tác này không thể hoàn tác.`;
-    if (!window.confirm(warning)) return;
+    // Voucher đã dùng: không cho xóa để giữ lịch sử đơn hàng, gợi ý tạm dừng
+    if (v.usedCount > 0) {
+      alert(`Voucher ${v.code} đã được dùng ${v.usedCount} lần nên không thể xóa. Hãy dùng "Tạm Dừng Mã" thay vì xóa.`);
+      return;
+    }
+    if (!window.confirm(`Xóa voucher ${v.code}? Thao tác này không thể hoàn tác.`)) return;
     try {
       await adminService.deleteVoucher(voucherId);
       setVouchers((prev) => prev.filter((item) => item.id !== voucherId));
