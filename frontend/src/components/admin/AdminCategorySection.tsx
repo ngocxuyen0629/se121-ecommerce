@@ -10,6 +10,7 @@ import {
   X,
   Sparkles,
   Search,
+  Trash2,
 } from 'lucide-react';
 import type { AdminCategoryItem, AdminProductItem } from '../../types/admin';
 
@@ -19,6 +20,7 @@ interface AdminCategorySectionProps {
   onCreateCategory: (cat: Omit<AdminCategoryItem, 'id' | 'productsCount'>) => void;
   onUpdateCategory: (id: number, updated: Partial<AdminCategoryItem>) => void;
   onToggleCategoryStatus: (categoryId: number) => void;
+  onDeleteCategory: (categoryId: number) => void;
 }
 
 export const AdminCategorySection: React.FC<AdminCategorySectionProps> = ({
@@ -27,6 +29,7 @@ export const AdminCategorySection: React.FC<AdminCategorySectionProps> = ({
   onCreateCategory,
   onUpdateCategory,
   onToggleCategoryStatus,
+  onDeleteCategory,
 }) => {
   const [searchQuery, setSearchQuery] = useState('');
   const [filterStatus, setFilterStatus] = useState<string>('ALL');
@@ -266,6 +269,14 @@ export const AdminCategorySection: React.FC<AdminCategorySectionProps> = ({
                           onClick={() => onToggleCategoryStatus(cat.id)}
                         >
                           {cat.status === 'ACTIVE' ? 'Tạm Ẩn' : 'Kích Hoạt'}
+                        </button>
+                        <button
+                          className="admin-btn admin-btn-outline admin-btn-xs text-red-600"
+                          onClick={() => onDeleteCategory(cat.id)}
+                          title="Xóa danh mục"
+                        >
+                          <Trash2 size={12} className="mr-1" />
+                          Xóa
                         </button>
                       </div>
                     </td>
