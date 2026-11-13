@@ -10,6 +10,8 @@ import {
   Sparkles,
   ExternalLink,
 } from 'lucide-react';
+import { VendorAvatar } from './VendorAvatar';
+import { getBusinessTypeLabel } from './vendorLabels';
 import type {
   AdminDashboardMetrics,
   AdminOrderItem,
@@ -328,18 +330,14 @@ export const AdminOverviewSection: React.FC<AdminOverviewSectionProps> = ({
           <div className="admin-pending-vendors-list">
             {pendingVendors.map((vendor) => (
               <div key={vendor.id} className="admin-pending-vendor-item">
-                <img
-                  src={vendor.avatarUrl}
-                  alt={vendor.name}
-                  className="admin-vendor-thumb"
-                />
+                <VendorAvatar vendor={vendor} className="admin-vendor-thumb" />
                 <div className="admin-vendor-summary">
                   <div className="font-semibold text-ink line-clamp-1">{vendor.name}</div>
                   <div className="text-xs text-muted">
                     {vendor.representativeName} • {vendor.phoneNumber}
                   </div>
                   <div className="admin-vendor-tags">
-                    <span className="admin-tag-pill">{vendor.businessType}</span>
+                    <span className="admin-tag-pill">{getBusinessTypeLabel(vendor.businessType)}</span>
                     <span className="admin-tag-pill">{vendor.province}</span>
                   </div>
                 </div>

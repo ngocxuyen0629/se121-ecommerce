@@ -1,8 +1,14 @@
 export type VendorBusinessType = 'INDIVIDUAL' | 'COOPERATIVE' | 'ENTERPRISE';
-export type VendorStatus = 'PENDING_APPROVAL' | 'VERIFIED' | 'APPROVED' | 'REJECTED';
+/** Khớp enum VendorStatus của backend */
+export type VendorStatus = 'PENDING_APPROVAL' | 'APPROVED' | 'REJECTED' | 'LOCKED';
 
+/** Thao tác admin trên hồ sơ nhà vườn: PATCH /admin/vendors/{id}/{action} */
+export type VendorAdminAction = 'approve' | 'reject' | 'lock' | 'unlock';
+
+/** Khớp VendorResponse của backend */
 export interface VendorItem {
   id: number; // 1-1 với users.id
+  email: string;
   representativeName: string;
   phoneNumber: string;
   businessType: VendorBusinessType;
@@ -11,20 +17,17 @@ export interface VendorItem {
   district: string;
   ward: string;
   address: string;
-  latitude: number;
-  longitude: number;
-  businessLicenseUrl: string;
-  idCardFrontUrl: string;
-  idCardBackUrl: string;
-  landUseCertUrl: string;
+  latitude: number | null;
+  longitude: number | null;
+  businessLicenseUrl: string | null;
+  idCardFrontUrl: string | null;
+  idCardBackUrl: string | null;
+  landUseCertUrl: string | null;
   description: string;
-  avatarUrl: string;
+  avatarUrl: string | null;
   status: VendorStatus;
   createdAt: string;
-  updatedAt?: string;
-  rejectionReason?: string;
-  certificationsCount?: number;
-  productsCount?: number;
+  rejectionReason: string | null;
 }
 
 export type CertificationType = 'VIETGAP' | 'GLOBALGAP' | 'OCOP' | 'ORGANIC';

@@ -16,7 +16,6 @@ import { adminService } from '../services/adminService';
 
 import {
   mockDashboardMetrics,
-  mockVendors,
   mockBatches,
   mockOrders,
   mockVouchers,
@@ -25,7 +24,7 @@ import {
 } from '../data/mockAdminData';
 import type {
   VendorItem,
-  VendorStatus,
+  VendorAdminAction,
   VendorCertificationItem,
   ProductCertLinkReviewItem,
   AdminProductItem,
@@ -51,7 +50,9 @@ export const AdminPage: React.FC<AdminPageProps> = ({
   const [searchQuery, setSearchQuery] = useState('');
 
   // States
-  const [vendors, setVendors] = useState<VendorItem[]>(mockVendors);
+  const [vendors, setVendors] = useState<VendorItem[]>([]);
+  const [vendorsLoading, setVendorsLoading] = useState(true);
+  const [vendorsError, setVendorsError] = useState<string | null>(null);
   const [certifications, setCertifications] = useState<VendorCertificationItem[]>([]);
   const [certsLoading, setCertsLoading] = useState(true);
   const [certsError, setCertsError] = useState<string | null>(null);
@@ -75,6 +76,19 @@ export const AdminPage: React.FC<AdminPageProps> = ({
   const pendingVendorsCount = vendors.filter((v) => v.status === 'PENDING_APPROVAL').length;
   const pendingCertsCount = certifications.filter((c) => c.status === 'PENDING').length;
   const pendingCertLinksCount = certLinks.filter((l) => l.status === 'PENDING').length;
+
+  // Hồ sơ nhà vườn (nông hộ / HTX) — dữ liệu thật từ backend
+  const loadVendors = useCallback(async () => {
+    setVendorsLoading(true);
+    setVendorsError(null);
+    try {
+      setVendors(await adminService.getVendors());
+    } catch (e) {
+      setVendorsError(e instanceof Error ? e.message : 'Không tải được danh sách nhà vườn');
+    } finally {
+      setVendorsLoading(false);
+    }
+  }, []);
 
   // Chứng nhận (bước 1) và xác minh chứng nhận sản phẩm (bước 2) — dữ liệu thật từ backend
   const loadCertifications = useCallback(async () => {
@@ -105,6 +119,11 @@ export const AdminPage: React.FC<AdminPageProps> = ({
   useEffect(() => {
     let active = true;
     const message = (e: unknown, fallback: string) => (e instanceof Error ? e.message : fallback);
+    adminService
+      .getVendors()
+      .then((data) => active && setVendors(data))
+      .catch((e) => active && setVendorsError(message(e, 'Không tải được danh sách nhà vườn')))
+      .finally(() => active && setVendorsLoading(false));
     adminService
       .getCertifications()
       .then((data) => active && setCertifications(data))
@@ -196,24 +215,11 @@ export const AdminPage: React.FC<AdminPageProps> = ({
     fetchInitialData();
   }, []); // 👉 Bắt buộc có dấu [], để chỉ chạy 1 lần khi mở trang
 
-  // Handlers for Vendor approval
-  const handleUpdateVendorStatus = (
-    vendorId: number,
-    newStatus: VendorStatus,
-    reason?: string
-  ) => {
-    setVendors((prev) =>
-      prev.map((v) =>
-        v.id === vendorId
-          ? {
-              ...v,
-              status: newStatus,
-              rejectionReason: reason || v.rejectionReason,
-              updatedAt: new Date().toISOString(),
-            }
-          : v
-      )
-    );
+  // Duyệt / từ chối / khóa / mở khóa nhà vườn. Lỗi được ném lại để hộp thoại hiển thị.
+  const handleUpdateVendorStatus = async (vendorId: number, action: VendorAdminAction, reason?: string) => {
+    const updated = await adminService.updateVendorStatus(vendorId, action, reason);
+    setVendors((prev) => prev.map((v) => (v.id === vendorId ? updated : v)));
+    setSelectedVendor((prev) => (prev && prev.id === vendorId ? updated : prev));
   };
 
   // Duyệt / từ chối giấy chứng nhận. Lỗi được ném lại để hộp thoại hiển thị.
@@ -405,6 +411,9 @@ export const AdminPage: React.FC<AdminPageProps> = ({
           {activeTab === 'vendors' && (
             <AdminVendorSection
               vendors={vendors}
+              loading={vendorsLoading}
+              error={vendorsError}
+              onReload={() => void loadVendors()}
               certifications={certifications}
               onUpdateVendorStatus={handleUpdateVendorStatus}
               selectedVendor={selectedVendor}
