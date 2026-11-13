@@ -45,42 +45,61 @@ export const ProductReviewsTab: FC<ProductReviewsTabProps> = ({
   const [comment, setComment] = useState('');
   const [submitting, setSubmitting] = useState(false);
 
-  const load = useCallback(
-    async (nextPage: number, nextFilter: number | null) => {
-      setLoading(true);
-      setError(null);
-      try {
-        const res = await reviewService.list(productId, {
+  // Chỉ gọi API và cập nhật state khi có kết quả (không set state đồng bộ)
+  const fetchReviews = useCallback(
+    (nextPage: number, nextFilter: number | null) =>
+      reviewService
+        .list(productId, {
           rating: nextFilter ?? undefined,
           page: nextPage,
           size: PAGE_SIZE,
-        });
-        setReviews(res.reviews.content);
-        setTotalPages(Math.max(1, res.reviews.totalPages));
-        setSummary(res.summary);
-        onReviewSummaryChange?.(res.summary.average, res.summary.total);
-      } catch (e) {
-        setError(e instanceof Error ? e.message : 'Không thể tải đánh giá');
-      } finally {
-        setLoading(false);
-      }
-    },
+        })
+        .then((res) => {
+          setReviews(res.reviews.content);
+          setTotalPages(Math.max(1, res.reviews.totalPages));
+          setSummary(res.summary);
+          onReviewSummaryChange?.(res.summary.average, res.summary.total);
+        })
+        .catch((e: unknown) => {
+          setError(e instanceof Error ? e.message : 'Không thể tải đánh giá');
+        })
+        .finally(() => {
+          setLoading(false);
+        }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [productId],
   );
 
-  useEffect(() => {
+  const load = (nextPage: number, nextFilter: number | null) => {
+    setLoading(true);
+    setError(null);
+    return fetchReviews(nextPage, nextFilter);
+  };
+
+  // Đổi sản phẩm: reset bộ lọc, trang và form ngay trong lúc render
+  const [prevProductId, setPrevProductId] = useState(productId);
+  if (productId !== prevProductId) {
+    setPrevProductId(productId);
     setFilter(null);
     setPage(0);
     setShowForm(false);
-    load(0, null);
-  }, [productId, load]);
+    setLoading(true);
+    setError(null);
+  }
 
   useEffect(() => {
-    if (!isLoggedIn()) {
-      setEligibility(null);
-      return;
-    }
+    fetchReviews(0, null);
+  }, [fetchReviews]);
+
+  // Chưa đăng nhập thì bỏ quyền đánh giá cũ (điều chỉnh state ngay trong lúc render)
+  const [eligibilitySource, setEligibilitySource] = useState({ productId, currentUser });
+  if (eligibilitySource.productId !== productId || eligibilitySource.currentUser !== currentUser) {
+    setEligibilitySource({ productId, currentUser });
+    if (!isLoggedIn()) setEligibility(null);
+  }
+
+  useEffect(() => {
+    if (!isLoggedIn()) return;
     reviewService
       .eligibility(productId)
       .then(setEligibility)

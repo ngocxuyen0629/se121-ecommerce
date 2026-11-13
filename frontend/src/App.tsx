@@ -195,8 +195,10 @@ function App() {
     return () => window.removeEventListener('popstate', handlePopState);
   }, []);
 
-  // Đồng bộ lại currentUser và cập nhật profile mới nhất từ DB khi đã đăng nhập
-  useEffect(() => {
+  // Đồng bộ lại currentUser từ storage mỗi khi đổi trang (điều chỉnh state ngay trong lúc render)
+  const [syncedPage, setSyncedPage] = useState<RouteInfo['page'] | null>(null);
+  if (syncedPage !== routeInfo.page) {
+    setSyncedPage(routeInfo.page);
     const token = localStorage.getItem('accessToken') || sessionStorage.getItem('accessToken');
     const savedUserStr = localStorage.getItem('user') || sessionStorage.getItem('user');
 
@@ -220,7 +222,11 @@ function App() {
         // ignore
       }
     }
+  }
 
+  // Cập nhật profile mới nhất từ DB khi đã đăng nhập
+  useEffect(() => {
+    const token = localStorage.getItem('accessToken') || sessionStorage.getItem('accessToken');
     if (token) {
       userService.getMyProfile().then((profile) => {
         if (profile) {

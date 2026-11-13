@@ -48,7 +48,7 @@ export async function request<T>(endpoint: string, options: RequestInit = {}, re
 
   // Đọc text trước để tránh lỗi "Unexpected end of JSON input" nếu Backend trả về rỗng (VD: 401 Unauthorized, 204 No Content)
   const text = await response.text();
-  let resData: any = null;
+  let resData: unknown = null;
   if (text) {
     try {
       resData = JSON.parse(text);
@@ -56,6 +56,8 @@ export async function request<T>(endpoint: string, options: RequestInit = {}, re
       resData = { message: text };
     }
   }
+
+  const errorMessage = (resData as { message?: string } | null)?.message;
 
   // Token hết hạn: thử làm mới một lần rồi gọi lại (bỏ qua các endpoint /auth)
   if (response.status === 401 && token && !retried && !endpoint.startsWith('/auth/')) {
@@ -67,12 +69,12 @@ export async function request<T>(endpoint: string, options: RequestInit = {}, re
   if (response.status === 401) {
     localStorage.removeItem('accessToken');
     sessionStorage.removeItem('accessToken');
-    throw new Error(resData?.message || 'Phiên đăng nhập đã hết hạn hoặc không hợp lệ. Vui lòng đăng nhập lại!');
+    throw new Error(errorMessage || 'Phiên đăng nhập đã hết hạn hoặc không hợp lệ. Vui lòng đăng nhập lại!');
   }
 
   if (!response.ok) {
-    throw new Error(resData?.message || `Yêu cầu thất bại với mã lỗi HTTP ${response.status}`);
+    throw new Error(errorMessage || `Yêu cầu thất bại với mã lỗi HTTP ${response.status}`);
   }
 
-  return resData;
+  return resData as T;
 }

@@ -29,7 +29,10 @@ export const AddressBookSection: FC<AddressBookSectionProps> = ({
   onNavigateAuth,
 }) => {
   const [addresses, setAddresses] = useState<AddressItem[]>(initialAddresses || []);
-  const [isLoading, setIsLoading] = useState<boolean>(true);
+  // Chỉ ở trạng thái tải ban đầu khi đã có token (chưa đăng nhập thì không gọi API)
+  const [isLoading, setIsLoading] = useState<boolean>(
+    () => Boolean(localStorage.getItem('accessToken') || sessionStorage.getItem('accessToken'))
+  );
   const [isRefreshing, setIsRefreshing] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -50,12 +53,35 @@ export const AddressBookSection: FC<AddressBookSectionProps> = ({
   );
   const isAuthenticated = Boolean(authToken);
 
-  // Đồng bộ ban đầu nếu initialAddresses có dữ liệu
-  useEffect(() => {
+  // Đồng bộ ban đầu nếu initialAddresses có dữ liệu (điều chỉnh state ngay trong lúc render)
+  const [prevInitialAddresses, setPrevInitialAddresses] = useState(initialAddresses);
+  if (initialAddresses !== prevInitialAddresses) {
+    setPrevInitialAddresses(initialAddresses);
     if (initialAddresses && initialAddresses.length > 0 && addresses.length === 0) {
       setAddresses(initialAddresses);
     }
-  }, [initialAddresses]);
+  }
+
+  // Chỉ cập nhật state sau khi có kết quả từ BE
+  const loadAddresses = useCallback(
+    () =>
+      addressService
+        .getMyAddresses()
+        .then((data) => {
+          setAddresses(data || []);
+        })
+        .catch((err: unknown) => {
+          console.error('Lỗi khi tải địa chỉ:', err);
+          const updatedToken = localStorage.getItem('accessToken') || sessionStorage.getItem('accessToken');
+          setAuthToken(updatedToken);
+          setError((err instanceof Error && err.message) || 'Không thể kết nối đến máy chủ. Vui lòng thử lại sau.');
+        })
+        .finally(() => {
+          setIsLoading(false);
+          setIsRefreshing(false);
+        }),
+    []
+  );
 
   // Fetch addresses from BE
   const fetchAddresses = useCallback(async (showRefreshIndicator = false) => {
@@ -73,24 +99,15 @@ export const AddressBookSection: FC<AddressBookSectionProps> = ({
       setIsLoading(true);
     }
     setError(null);
+    await loadAddresses();
+  }, [loadAddresses]);
 
-    try {
-      const data = await addressService.getMyAddresses();
-      setAddresses(data || []);
-    } catch (err: any) {
-      console.error('Lỗi khi tải địa chỉ:', err);
-      const updatedToken = localStorage.getItem('accessToken') || sessionStorage.getItem('accessToken');
-      setAuthToken(updatedToken);
-      setError(err.message || 'Không thể kết nối đến máy chủ. Vui lòng thử lại sau.');
-    } finally {
-      setIsLoading(false);
-      setIsRefreshing(false);
-    }
-  }, []);
-
+  // Lần tải đầu: authToken và isLoading đã được khởi tạo từ storage nên chỉ cần gọi API
   useEffect(() => {
-    fetchAddresses();
-  }, [fetchAddresses]);
+    if (localStorage.getItem('accessToken') || sessionStorage.getItem('accessToken')) {
+      loadAddresses();
+    }
+  }, [loadAddresses]);
 
   // Open modal for adding new address
   const handleOpenAddModal = () => {
@@ -133,9 +150,9 @@ export const AddressBookSection: FC<AddressBookSectionProps> = ({
         }))
       );
       onShowToast('Đã đặt làm địa chỉ giao hàng mặc định!');
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error('Lỗi thiết lập địa chỉ mặc định:', err);
-      onShowToast(err.message || 'Không thể đặt địa chỉ mặc định.');
+      onShowToast((err instanceof Error && err.message) || 'Không thể đặt địa chỉ mặc định.');
     }
   };
 
@@ -154,9 +171,9 @@ export const AddressBookSection: FC<AddressBookSectionProps> = ({
       await addressService.deleteAddress(id);
       onShowToast('Đã xóa địa chỉ thành công!');
       await fetchAddresses(false);
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error('Lỗi khi xóa địa chỉ:', err);
-      onShowToast(err.message || 'Không thể xóa địa chỉ.');
+      onShowToast((err instanceof Error && err.message) || 'Không thể xóa địa chỉ.');
     }
   };
 
@@ -224,9 +241,9 @@ export const AddressBookSection: FC<AddressBookSectionProps> = ({
       }
 
       handleCloseModal();
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error('Lỗi khi lưu địa chỉ:', err);
-      setFormError(err.message || 'Không thể lưu địa chỉ. Vui lòng thử lại.');
+      setFormError((err instanceof Error && err.message) || 'Không thể lưu địa chỉ. Vui lòng thử lại.');
     } finally {
       setIsSubmitting(false);
     }
@@ -245,9 +262,9 @@ export const AddressBookSection: FC<AddressBookSectionProps> = ({
       setAuthToken(res.data.accessToken);
       onShowToast(`Đã kết nối tài khoản: ${res.data.fullName || res.data.email}`);
       await fetchAddresses(false);
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error('Không thể đăng nhập tài khoản mẫu:', err);
-      onShowToast(err.message || 'Tài khoản mẫu chưa sẵn sàng. Vui lòng đăng ký hoặc đăng nhập tài khoản của bạn.');
+      onShowToast((err instanceof Error && err.message) || 'Tài khoản mẫu chưa sẵn sàng. Vui lòng đăng ký hoặc đăng nhập tài khoản của bạn.');
     } finally {
       setIsLoggingInDemo(false);
     }

@@ -70,11 +70,14 @@ export const HomeHeader: FC<HomeHeaderProps> = ({
     return '';
   });
 
-  useEffect(() => {
+  // Đồng bộ khi initialSearchQuery thay đổi (điều chỉnh state ngay trong lúc render)
+  const [prevInitialSearchQuery, setPrevInitialSearchQuery] = useState(initialSearchQuery);
+  if (initialSearchQuery !== prevInitialSearchQuery) {
+    setPrevInitialSearchQuery(initialSearchQuery);
     if (initialSearchQuery !== undefined) {
       setSearchQuery(initialSearchQuery);
     }
-  }, [initialSearchQuery]);
+  }
 
   const handleSearchSubmit = (e?: React.FormEvent, customKeyword?: string) => {
     if (e) e.preventDefault();
@@ -121,6 +124,16 @@ export const HomeHeader: FC<HomeHeaderProps> = ({
   const notifWrapperRef = useRef<HTMLDivElement>(null);
   const locationWrapperRef = useRef<HTMLDivElement>(null);
 
+  // Đăng xuất thì xóa danh sách địa chỉ (điều chỉnh state ngay trong lúc render)
+  const [prevCurrentUser, setPrevCurrentUser] = useState(currentUser);
+  if (currentUser !== prevCurrentUser) {
+    setPrevCurrentUser(currentUser);
+    if (!currentUser) {
+      setAddresses([]);
+      setSelectedAddress(null);
+    }
+  }
+
   // Fetch addresses when logged in
   useEffect(() => {
     if (currentUser) {
@@ -140,9 +153,6 @@ export const HomeHeader: FC<HomeHeaderProps> = ({
           setAddresses([]);
           setSelectedAddress(null);
         });
-    } else {
-      setAddresses([]);
-      setSelectedAddress(null);
     }
   }, [currentUser]);
 
@@ -202,17 +212,21 @@ export const HomeHeader: FC<HomeHeaderProps> = ({
   });
   const lockUntil = useRef(0);
 
-  useEffect(() => {
+  // Trang chỉ định activeNavId hoặc không phải trang chủ: cập nhật mục active ngay trong lúc render
+  const [navSource, setNavSource] = useState({ activeNavId, isHomePage });
+  if (navSource.activeNavId !== activeNavId || navSource.isHomePage !== isHomePage) {
+    setNavSource({ activeNavId, isHomePage });
     if (activeNavId !== undefined) {
       setActiveNav(activeNavId);
-      return;
-    }
-
-    // Nếu không phải trang chủ, không chạy scroll-spy gạch chân 'home'
-    if (!isHomePage) {
+    } else if (!isHomePage) {
+      // Nếu không phải trang chủ, không chạy scroll-spy gạch chân 'home'
       setActiveNav('');
-      return;
     }
+  }
+
+  useEffect(() => {
+    // Chỉ chạy scroll-spy trên trang chủ khi không có activeNavId
+    if (activeNavId !== undefined || !isHomePage) return;
 
     const onScroll = () => {
       if (performance.now() < lockUntil.current) return;

@@ -1,4 +1,4 @@
-import { useState, useEffect, type FC } from 'react';
+import { useState, type FC } from 'react';
 import {
   ShieldCheck,
   CheckCircle2,
@@ -55,7 +55,10 @@ export const PersonalInfoSection: FC<PersonalInfoSectionProps> = ({
   });
 
   // Đồng bộ lại state khi dữ liệu user từ Backend thay đổi (nếu không đang trong chế độ chỉnh sửa)
-  useEffect(() => {
+  // Điều chỉnh state ngay trong lúc render thay vì dùng effect
+  const [syncSource, setSyncSource] = useState({ user, isEditing });
+  if (syncSource.user !== user || syncSource.isEditing !== isEditing) {
+    setSyncSource({ user, isEditing });
     if (!isEditing) {
       setCustomerName(user.name || '');
       setAvatarUrl(user.avatarUrl || '');
@@ -74,7 +77,7 @@ export const PersonalInfoSection: FC<PersonalInfoSectionProps> = ({
         email: user.email || '',
       });
     }
-  }, [user, isEditing]);
+  }
 
   // Avatar edit input toggle
   const [isEditingAvatarInput, setIsEditingAvatarInput] = useState(false);
@@ -133,9 +136,9 @@ export const PersonalInfoSection: FC<PersonalInfoSectionProps> = ({
         onUserUpdated(updatedFull);
       }
       onShowToast(`Đã lưu thay đổi hồ sơ "${customerName}" vào Cơ sở dữ liệu thành công!`);
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error('Lỗi cập nhật hồ sơ:', err);
-      onShowToast(err.message || 'Lỗi khi lưu thông tin người dùng vào máy chủ.');
+      onShowToast((err instanceof Error && err.message) || 'Lỗi khi lưu thông tin người dùng vào máy chủ.');
     } finally {
       setIsSaving(false);
     }

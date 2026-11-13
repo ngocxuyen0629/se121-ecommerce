@@ -366,9 +366,9 @@ export const AdminPage: React.FC<AdminPageProps> = ({
             : p
         )
       );
-    } catch (e: any) {
+    } catch (e: unknown) {
       console.error('Lỗi khi đổi trạng thái sản phẩm:', e);
-      alert(e.message || 'Không thể đổi trạng thái sản phẩm!');
+      alert((e instanceof Error && e.message) || 'Không thể đổi trạng thái sản phẩm!');
     }
   };
 
@@ -396,9 +396,9 @@ export const AdminPage: React.FC<AdminPageProps> = ({
       });
       setCategories((prev) => [...prev, createdCat]);
       alert('Thêm danh mục thành công!');
-    } catch (error: any) {
+    } catch (error: unknown) {
       console.error('Lỗi khi tạo danh mục:', error);
-      alert(error.message || 'Không thể tạo danh mục. Vui lòng thử lại!');
+      alert((error instanceof Error && error.message) || 'Không thể tạo danh mục. Vui lòng thử lại!');
     }
   };
 
@@ -409,9 +409,9 @@ export const AdminPage: React.FC<AdminPageProps> = ({
         prev.map((c) => (c.id === id ? { ...c, ...updatedCat } : c))
       );
       alert('Cập nhật danh mục thành công!');
-    } catch (error: any) {
+    } catch (error: unknown) {
       console.error('Lỗi khi cập nhật danh mục:', error);
-      alert(error.message || 'Không thể cập nhật danh mục!');
+      alert((error instanceof Error && error.message) || 'Không thể cập nhật danh mục!');
     }
   };
 
@@ -509,9 +509,9 @@ export const AdminPage: React.FC<AdminPageProps> = ({
       const created = await adminService.createVoucher(newVoucherData);
       setVouchers((prev) => [created, ...prev]);
       alert('Tạo voucher thành công!');
-    } catch (error: any) {
+    } catch (error: unknown) {
       console.error('Lỗi khi tạo voucher:', error);
-      alert(error.message || 'Không thể tạo voucher. Vui lòng thử lại!');
+      alert((error instanceof Error && error.message) || 'Không thể tạo voucher. Vui lòng thử lại!');
     }
   };
 
@@ -524,9 +524,9 @@ export const AdminPage: React.FC<AdminPageProps> = ({
       setVouchers((prev) =>
         prev.map((item) => (item.id === voucherId ? updated : item))
       );
-    } catch (error: any) {
+    } catch (error: unknown) {
       console.error('Lỗi khi cập nhật voucher:', error);
-      alert(error.message || 'Không thể đổi trạng thái voucher!');
+      alert((error instanceof Error && error.message) || 'Không thể đổi trạng thái voucher!');
     }
   };
 

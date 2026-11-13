@@ -116,7 +116,9 @@ export const ProductListPage: FC<ProductListPageProps> = ({
           } else {
             sessionStorage.setItem('user', JSON.stringify(merged));
           }
-        } catch {}
+        } catch {
+          // Bỏ qua: dữ liệu user trong storage hỏng thì giữ nguyên
+        }
       }
     }).catch(() => { });
   }, []);
@@ -148,12 +150,15 @@ export const ProductListPage: FC<ProductListPageProps> = ({
     return '';
   });
 
-  useEffect(() => {
+  // Đồng bộ khi initialKeyword từ bên ngoài thay đổi (điều chỉnh state ngay trong lúc render)
+  const [prevInitialKeyword, setPrevInitialKeyword] = useState(initialKeyword);
+  if (initialKeyword !== prevInitialKeyword) {
+    setPrevInitialKeyword(initialKeyword);
     if (initialKeyword !== undefined) {
       setSearchKeyword(initialKeyword);
       setCurrentPage(1);
     }
-  }, [initialKeyword]);
+  }
 
   // 3. Category selection (derived state with override support)
   const [prevCategoryId, setPrevCategoryId] = useState(categoryId);

@@ -212,27 +212,33 @@ export const OrderManagementSection: FC<OrderManagementSectionProps> = ({
   const [showExportModal, setShowExportModal] = useState(false);
 
   // Fetch real orders from Backend
-  const fetchOrders = async (isManual = false) => {
+  // Chỉ cập nhật state sau khi có kết quả; lần tải đầu đã có isLoading = true sẵn
+  const loadOrders = () =>
+    shoppingService
+      .getMyOrders()
+      .then((data) => {
+        const mapped = (data || []).map(mapBackendOrderToProfileOrder);
+        setOrders(mapped);
+      })
+      .catch((err: unknown) => {
+        console.warn('Không thể tải đơn hàng từ API:', err);
+        setOrders([]);
+        setError((err instanceof Error && err.message) || 'Không thể kết nối đến máy chủ để lấy lịch sử đơn hàng.');
+      })
+      .finally(() => {
+        setIsLoading(false);
+        setIsRefreshing(false);
+      });
+
+  const fetchOrders = (isManual = false) => {
     if (isManual) setIsRefreshing(true);
     else setIsLoading(true);
     setError(null);
-
-    try {
-      const data = await shoppingService.getMyOrders();
-      const mapped = (data || []).map(mapBackendOrderToProfileOrder);
-      setOrders(mapped);
-    } catch (err: any) {
-      console.warn('Không thể tải đơn hàng từ API:', err);
-      setOrders([]);
-      setError(err.message || 'Không thể kết nối đến máy chủ để lấy lịch sử đơn hàng.');
-    } finally {
-      setIsLoading(false);
-      setIsRefreshing(false);
-    }
+    return loadOrders();
   };
 
   useEffect(() => {
-    fetchOrders();
+    loadOrders();
   }, []);
 
   // Compute dynamic 4 Metric Cards
