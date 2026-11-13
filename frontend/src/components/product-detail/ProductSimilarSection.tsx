@@ -1,5 +1,5 @@
 import type { FC } from 'react';
-import { Sparkles, Leaf, Store } from 'lucide-react';
+import { Sparkles, Leaf, Store, ImageOff } from 'lucide-react';
 import {
   CERT_LABELS,
   UNIT_LABELS,
@@ -48,15 +48,18 @@ export const ProductSimilarSection: FC<ProductSimilarSectionProps> = ({
               onClick={select}
             >
               <div className="pdetail-sim-card__img-wrap">
-                <img
-                  src={
-                    item.imageUrls?.[0] ||
-                    'https://images.unsplash.com/photo-1592924357228-91a4daadcfea?w=500&q=80'
-                  }
-                  alt={item.name}
-                  className="pdetail-sim-card__img"
-                  loading="lazy"
-                />
+                {item.imageUrls?.[0] ? (
+                  <img
+                    src={item.imageUrls[0]}
+                    alt={item.name}
+                    className="pdetail-sim-card__img"
+                    loading="lazy"
+                  />
+                ) : (
+                  <div className="pdetail-img-placeholder" role="img" aria-label={`${item.name} - chưa có ảnh`}>
+                    <ImageOff size={28} />
+                  </div>
+                )}
                 {cert && (
                   <span className="pdetail-sim-card__cert">
                     <Leaf size={11} /> {CERT_LABELS[cert] ?? cert}

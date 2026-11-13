@@ -9,7 +9,6 @@ import { ProfileSidebar } from '../components/profile/ProfileSidebar';
 import { PersonalInfoSection } from '../components/profile/PersonalInfoSection';
 import { OrderManagementSection } from '../components/profile/OrderManagementSection';
 import { AddressBookSection } from '../components/profile/subviews/AddressBookSection';
-import { VoucherPointsSection } from '../components/profile/vouchers/VoucherPointsSection';
 import { PlaceholderSection } from '../components/profile/subviews/PlaceholderSection';
 import { ProfileFooter } from '../components/profile/ProfileFooter';
 import './ProfilePage.css';
@@ -28,16 +27,25 @@ interface ProfilePageProps {
   onNavigateVendorRegister?: () => void;
 }
 
-const getTabFromUrl = (fallback: string = 'personal_info'): string => {
+// Tab "Ví voucher & Điểm thưởng" (hạng VIP, điểm, nhiệm vụ, quà) đang tạm ẩn vì toàn bộ là dữ liệu mẫu:
+// chưa có backend tích điểm / loyalty. Giữ lại component trong components/profile/vouchers,
+// khi có backend thì thêm lại mục điều hướng và case render. Link cũ trỏ tới tab này được chuyển về tab mặc định.
+const HIDDEN_PROFILE_TABS = ['vouchers'];
+const DEFAULT_PROFILE_TAB = 'personal_info';
+
+const resolveTab = (tab: string): string =>
+  HIDDEN_PROFILE_TABS.includes(tab) ? DEFAULT_PROFILE_TAB : tab;
+
+const getTabFromUrl = (fallback: string = DEFAULT_PROFILE_TAB): string => {
   const params = new URLSearchParams(window.location.search);
   const tab = params.get('tab');
-  if (tab) return tab;
+  if (tab) return resolveTab(tab);
   const path = window.location.pathname.toLowerCase();
   if (path.startsWith('/profile/')) {
     const sub = path.replace('/profile/', '').replace('/', '');
-    if (sub) return sub === 'personal-info' ? 'personal_info' : sub;
+    if (sub) return resolveTab(sub === 'personal-info' ? 'personal_info' : sub);
   }
-  return fallback;
+  return resolveTab(fallback);
 };
 
 export const ProfilePage: FC<ProfilePageProps> = ({
@@ -127,7 +135,8 @@ export const ProfilePage: FC<ProfilePageProps> = ({
   }, []);
 
   // Switch tab and immediately sync browser URL
-  const handleSelectTab = (id: string, replace = false) => {
+  const handleSelectTab = (tabId: string, replace = false) => {
+    const id = resolveTab(tabId);
     setActiveNavId(id);
     const newUrl = `/profile?tab=${id}`;
     if (replace) {
@@ -152,10 +161,11 @@ export const ProfilePage: FC<ProfilePageProps> = ({
     return () => window.removeEventListener('popstate', handlePopState);
   }, [initialTab, onTabChange]);
 
-  // Ensure current URL reflects the active tab
+  // Ensure current URL reflects the active tab (kể cả khi link trỏ tới tab đang ẩn)
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
-    if (!params.get('tab')) {
+    const urlTab = params.get('tab');
+    if (!urlTab || HIDDEN_PROFILE_TABS.includes(urlTab)) {
       window.history.replaceState(
         { page: 'profile', tab: activeNavId },
         '',
@@ -200,15 +210,7 @@ export const ProfilePage: FC<ProfilePageProps> = ({
           ? { text: `${user.addresses.length} địa chỉ`, variant: 'tag-gray' }
           : undefined,
       },
-      {
-        id: 'vouchers',
-        label: 'Ví voucher & Điểm thưởng',
-        icon: 'ticket',
-        badge:
-          user.points > 0
-            ? { text: `${user.points.toLocaleString('vi-VN')} điểm`, variant: 'count-green' }
-            : undefined,
-      },
+      // Mục 'vouchers' (Ví voucher & Điểm thưởng) tạm ẩn cho tới khi có backend loyalty — xem HIDDEN_PROFILE_TABS
       {
         id: 'farms',
         label: 'Yêu thích',
@@ -234,7 +236,6 @@ export const ProfilePage: FC<ProfilePageProps> = ({
     personal_info: 'Thông tin cá nhân',
     orders: 'Đơn hàng',
     addresses: 'Địa chỉ',
-    vouchers: 'Ví voucher & Điểm thưởng',
     farms: 'Yêu thích',
     traceability: 'Nhật ký truy xuất đã lưu',
   };
@@ -264,13 +265,6 @@ export const ProfilePage: FC<ProfilePageProps> = ({
             initialAddresses={user.addresses}
             onShowToast={showToast}
             onNavigateAuth={onNavigateAuth}
-          />
-        );
-      case 'vouchers':
-        return (
-          <VoucherPointsSection
-            user={user}
-            onShowToast={showToast}
           />
         );
       default:

@@ -26,18 +26,26 @@ export const ProductBreadcrumb: FC<ProductBreadcrumbProps> = ({
       >
         Trang chủ
       </button>
-      <span className="pdetail-breadcrumb__sep">&gt;</span>
-      <button
-        type="button"
-        className="pdetail-breadcrumb__link"
-        onClick={() => onNavigateProducts && onNavigateProducts(categoryId)}
-      >
-        {categoryName}
-      </button>
-      <span className="pdetail-breadcrumb__sep">&gt;</span>
-      <span className="pdetail-breadcrumb__brand">
-        {brandName}
-      </span>
+      {categoryName && (
+        <>
+          <span className="pdetail-breadcrumb__sep">&gt;</span>
+          <button
+            type="button"
+            className="pdetail-breadcrumb__link"
+            onClick={() => onNavigateProducts && onNavigateProducts(categoryId)}
+          >
+            {categoryName}
+          </button>
+        </>
+      )}
+      {brandName && (
+        <>
+          <span className="pdetail-breadcrumb__sep">&gt;</span>
+          <span className="pdetail-breadcrumb__brand">
+            {brandName}
+          </span>
+        </>
+      )}
       <span className="pdetail-breadcrumb__sep">&gt;</span>
       <span className="pdetail-breadcrumb__current" title={productName}>
         {productName}

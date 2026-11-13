@@ -62,17 +62,19 @@ export const ProductPurchaseSection: FC<ProductPurchaseSectionProps> = ({
   return (
     <section className="pdetail-info" aria-label="Thông tin sản phẩm">
       {/* THƯƠNG HIỆU */}
-      <div className="pdetail-info__brand-row">
-        <span className="pdetail-info__brand-tag">
-          <Store size={14} /> Thương hiệu:
-        </span>
-        <span className="pdetail-info__brand-name">{product.brandName}</span>
-        {product.brandOrigin && (
-          <span className="pdetail-info__brand-origin">
-            ({product.brandOrigin})
+      {product.brandName && (
+        <div className="pdetail-info__brand-row">
+          <span className="pdetail-info__brand-tag">
+            <Store size={14} /> Thương hiệu:
           </span>
-        )}
-      </div>
+          <span className="pdetail-info__brand-name">{product.brandName}</span>
+          {product.brandOrigin && (
+            <span className="pdetail-info__brand-origin">
+              ({product.brandOrigin})
+            </span>
+          )}
+        </div>
+      )}
 
       {/* TÊN SẢN PHẨM */}
       <h1 className="pdetail-info__title">{product.name}</h1>
@@ -92,22 +94,24 @@ export const ProductPurchaseSection: FC<ProductPurchaseSectionProps> = ({
           <strong>{product.averageRating.toFixed(1)}/5</strong>
         </button>
 
-        <div className="pdetail-stat-divider">|</div>
+        {/* Backend chưa có số đã bán / lượt xem: chỉ hiện khi có số liệu thật */}
+        {product.soldCount > 0 && (
+          <>
+            <div className="pdetail-stat-divider">|</div>
+            <span className="pdetail-stat-item">
+              Đã bán: <strong>{product.soldCount.toLocaleString('vi-VN')}</strong>
+            </span>
+          </>
+        )}
 
-        <span className="pdetail-stat-item">
-          Đã bán:{' '}
-          <strong>
-            {product.soldCount
-              ? product.soldCount.toLocaleString('vi-VN')
-              : '142'}
-          </strong>
-        </span>
-
-        <div className="pdetail-stat-divider">|</div>
-
-        <span className="pdetail-stat-item">
-          <strong>{product.viewsCount.toLocaleString('vi-VN')}</strong> lượt xem
-        </span>
+        {product.viewsCount > 0 && (
+          <>
+            <div className="pdetail-stat-divider">|</div>
+            <span className="pdetail-stat-item">
+              <strong>{product.viewsCount.toLocaleString('vi-VN')}</strong> lượt xem
+            </span>
+          </>
+        )}
 
         <div className="pdetail-stat-divider">|</div>
 
@@ -126,7 +130,7 @@ export const ProductPurchaseSection: FC<ProductPurchaseSectionProps> = ({
       <div className="pdetail-info__price-box">
         <div className="pdetail-price-main">
           <span className="pdetail-price-amount">{formatVnd(currentPrice)}</span>
-          <span className="pdetail-price-unit">/ {product.unit}</span>
+          {product.unit && <span className="pdetail-price-unit">/ {product.unit}</span>}
         </div>
 
         {currentOriginalPrice && currentOriginalPrice > currentPrice && (
