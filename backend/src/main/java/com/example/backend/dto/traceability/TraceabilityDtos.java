@@ -108,9 +108,19 @@ public class TraceabilityDtos {
         private Long id;
         private String batchCode;
         private String qrCode;
+        private Long productId;
+        private String productName;
+        private Long vendorId;
+        // Tên nhà vườn / gian hàng (Vendor.name)
+        private String vendorName;
+        private LocalDate productionDate;
         private LocalDate harvestDate;
         private LocalDate expiryDate;
+        private BigDecimal quantity;
+        private BigDecimal remainingQuantity;
         private BatchStatus status;
+        // Chỉ có ở danh sách lô của admin (null ở API công khai)
+        private Long farmingLogCount;
     }
 
     // ===== Admin requests =====
