@@ -331,6 +331,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({
       const createdCat = await adminService.createCategory({
         name: newCat.name,
         description: newCat.description,
+        status: newCat.status,
       });
       setCategories((prev) => [...prev, createdCat]);
       alert('Thêm danh mục thành công!');
@@ -353,14 +354,22 @@ export const AdminPage: React.FC<AdminPageProps> = ({
     }
   };
 
-  const handleToggleCategoryStatus = (categoryId: number) => {
-    setCategories((prev) =>
-      prev.map((c) =>
-        c.id === categoryId
-          ? { ...c, status: c.status === 'ACTIVE' ? 'INACTIVE' : 'ACTIVE' }
-          : c
-      )
-    );
+  const handleToggleCategoryStatus = async (categoryId: number) => {
+    const current = categories.find((c) => c.id === categoryId);
+    if (!current) return;
+    try {
+      const updated = await adminService.updateCategoryStatus(
+        categoryId,
+        current.status === 'ACTIVE' ? 'INACTIVE' : 'ACTIVE'
+      );
+      // Giữ số sản phẩm hiện có (API đổi trạng thái không trả về số lượng)
+      setCategories((prev) =>
+        prev.map((c) => (c.id === categoryId ? { ...c, status: updated.status } : c))
+      );
+    } catch (error) {
+      console.error('Lỗi khi đổi trạng thái danh mục:', error);
+      alert((error instanceof Error && error.message) || 'Không thể đổi trạng thái danh mục!');
+    }
   };
 
   // Handlers for Order status update

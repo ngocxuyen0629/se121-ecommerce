@@ -1,5 +1,6 @@
 package com.example.backend.entity;
 
+import com.example.backend.enums.CategoryStatus;
 import jakarta.persistence.*;
 import lombok.*;
 import org.hibernate.annotations.CreationTimestamp;
@@ -31,6 +32,13 @@ public class Category {
 
     @Column(name = "image_url")
     private String imageUrl;
+
+    // Cột cho phép NULL để Hibernate thêm được vào bảng đã có dữ liệu;
+    // V6__category_status.sql điền ACTIVE cho dòng cũ rồi đặt NOT NULL.
+    @Enumerated(EnumType.STRING)
+    @Column(name = "status", length = 20)
+    @Builder.Default
+    private CategoryStatus status = CategoryStatus.ACTIVE;
 
     @CreationTimestamp
     @Column(name = "created_at", updatable = false)

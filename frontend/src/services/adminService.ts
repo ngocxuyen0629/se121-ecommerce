@@ -97,6 +97,7 @@ export interface BackendCategoryResponse {
   slug: string;
   description: string;
   imageUrl?: string;
+  status?: 'ACTIVE' | 'INACTIVE';
   productCount?: number;
 }
 
@@ -301,22 +302,24 @@ const mapAdminReview = (r: BackendAdminReview): AdminReviewItem => ({
 export const adminService = {
   // ===== 1. DANH MỤC (CATEGORIES) =====
   getCategories: async (): Promise<AdminCategoryItem[]> => {
-    const res = await request<ApiResponse<BackendCategoryResponse[]>>('/categories');
+    // Danh sách admin: gồm cả danh mục tạm ẩn
+    const res = await request<ApiResponse<BackendCategoryResponse[]>>('/admin/categories');
     return (res.data || []).map((c) => ({
       id: c.id,
       name: c.name,
       description: c.description || '',
-      status: 'ACTIVE',
+      status: c.status === 'INACTIVE' ? 'INACTIVE' : 'ACTIVE',
       productsCount: c.productCount || 0,
     }));
   },
 
-  createCategory: async (data: { name: string; description?: string }): Promise<AdminCategoryItem> => {
+  createCategory: async (data: { name: string; description?: string; status?: AdminCategoryItem['status'] }): Promise<AdminCategoryItem> => {
     const res = await request<ApiResponse<BackendCategoryResponse>>('/categories', {
       method: 'POST',
       body: JSON.stringify({
         name: data.name,
         description: data.description,
+        status: data.status,
       }),
     });
     const c = res.data;
@@ -324,7 +327,7 @@ export const adminService = {
       id: c.id,
       name: c.name,
       description: c.description || '',
-      status: 'ACTIVE',
+      status: c.status === 'INACTIVE' ? 'INACTIVE' : 'ACTIVE',
       productsCount: 0,
     };
   },
@@ -335,6 +338,7 @@ export const adminService = {
       body: JSON.stringify({
         name: data.name,
         description: data.description,
+        status: data.status,
       }),
     });
     const c = res.data;
@@ -342,7 +346,23 @@ export const adminService = {
       id: c.id,
       name: c.name,
       description: c.description || '',
-      status: 'ACTIVE',
+      status: c.status === 'INACTIVE' ? 'INACTIVE' : 'ACTIVE',
+      productsCount: c.productCount || 0,
+    };
+  },
+
+  // Bật / tắt danh mục (admin)
+  updateCategoryStatus: async (id: number, status: AdminCategoryItem['status']): Promise<AdminCategoryItem> => {
+    const res = await request<ApiResponse<BackendCategoryResponse>>(`/admin/categories/${id}/status`, {
+      method: 'PATCH',
+      body: JSON.stringify({ status }),
+    });
+    const c = res.data;
+    return {
+      id: c.id,
+      name: c.name,
+      description: c.description || '',
+      status: c.status === 'INACTIVE' ? 'INACTIVE' : 'ACTIVE',
       productsCount: c.productCount || 0,
     };
   },
