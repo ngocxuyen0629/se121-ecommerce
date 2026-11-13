@@ -129,6 +129,10 @@ public class AuthService {
                 .map(refreshTokenService::verifyExpiration)
                 .map(RefreshToken::getUser)
                 .map(user -> {
+                    // Tài khoản bị khóa / chưa kích hoạt không được cấp access token mới
+                    if (user.getStatus() != UserStatus.ACTIVE) {
+                        throw new IllegalStateException("Tài khoản của bạn đã bị khóa hoặc chưa được kích hoạt");
+                    }
                     String newAccessToken = jwtUtils.generateToken(user);
                     return AuthResponse.builder()
                             .accessToken(newAccessToken)

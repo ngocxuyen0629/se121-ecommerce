@@ -7,6 +7,7 @@ import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.userdetails.UserDetails;
 
 import com.example.backend.entity.User;
+import com.example.backend.enums.UserStatus;
 
 public class CustomUserDetails implements UserDetails {
 
@@ -54,6 +55,7 @@ public class CustomUserDetails implements UserDetails {
 
     @Override
     public boolean isEnabled() {
-        return true;
+        // Chỉ tài khoản ACTIVE được dùng (đăng nhập cũng yêu cầu ACTIVE); bị khóa thì JWT filter bỏ qua token
+        return user.getStatus() == UserStatus.ACTIVE;
     }
 }
