@@ -57,16 +57,14 @@ public class ProductService {
     @Transactional(readOnly = true)
     @Cacheable(cacheNames = CacheConfig.REGIONS, sync = true)
     public java.util.List<String> getRegions() {
-        return productRepository.findDistinctRegions();
+        return productRepository.findDistinctPublicRegions();
     }
 
     @Transactional(readOnly = true)
     @Cacheable(cacheNames = CacheConfig.PRODUCTS, key = "T(com.example.backend.service.ProductService).searchKey(#filter, #sort, #page, #size)", sync = true)
     public PageResponse<ProductResponse> search(ProductFilter filter, String sort, int page, int size) {
-        // Khách hàng không thấy sản phẩm đã ẩn hoặc thuộc danh mục tạm ngưng
-        Specification<Product> spec = buildSpec(filter).and((root, query, cb) -> cb.and(
-                cb.notEqual(root.get("status"), ProductStatus.HIDDEN),
-                cb.notEqual(root.get("category").get("status"), CategoryStatus.INACTIVE)));
+        // Khách hàng không thấy sản phẩm đã ẩn, thuộc danh mục tạm ngưng hoặc của nhà vườn chưa duyệt / bị khóa
+        Specification<Product> spec = buildSpec(filter).and(ProductVisibility.publicSpec());
         return PageResponse.of(productRepository.findAll(spec, pageable(sort, page, size)), productMapper::toResponse);
     }
 
@@ -74,8 +72,7 @@ public class ProductService {
     @Cacheable(cacheNames = CacheConfig.PRODUCT, key = "#id", sync = true)
     public ProductResponse getPublicById(Long id) {
         Product product = findOrThrow(id);
-        if (product.getStatus() == ProductStatus.HIDDEN
-                || (product.getCategory() != null && product.getCategory().getStatus() == CategoryStatus.INACTIVE)) {
+        if (!ProductVisibility.isPubliclyVisible(product)) {
             throw new ResourceNotFoundException("Không tìm thấy sản phẩm với id: " + id);
         }
         return productMapper.toResponse(product);

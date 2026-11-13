@@ -76,13 +76,6 @@ public class OrderService {
             throw new AccessDeniedException("Bạn không có quyền sử dụng địa chỉ này!");
         }
 
-        // Từ chối nếu giỏ có sản phẩm không còn bán, để khách tự xử lý thay vì âm thầm bỏ qua
-        for (CartItem i : cart.getItems()) {
-            if (!cartService.isPurchasable(i)) {
-                throw new IllegalArgumentException(
-                        "Sản phẩm \"" + i.getProduct().getName() + "\" hiện không còn bán, vui lòng xóa khỏi giỏ hàng");
-            }
-        }
         BigDecimal subtotal = requireSubtotal(cart);
 
         // Validate lại voucher ở backend (khóa dòng để usedCount chính xác khi đặt đồng thời)
@@ -232,9 +225,17 @@ public class OrderService {
                 .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy đơn hàng"));
     }
 
+    // Dùng cho cả xem trước và đặt hàng: giỏ không được trống và mọi dòng phải còn mua được
+    // (sản phẩm còn bán, danh mục còn hoạt động, nhà vườn chưa bị khóa) — từ chối để khách tự xử lý thay vì âm thầm bỏ qua
     private BigDecimal requireSubtotal(Cart cart) {
         if (cart.getItems().isEmpty()) {
             throw new IllegalArgumentException("Giỏ hàng đang trống");
+        }
+        for (CartItem i : cart.getItems()) {
+            if (!cartService.isPurchasable(i)) {
+                throw new IllegalArgumentException(
+                        "Sản phẩm \"" + i.getProduct().getName() + "\" hiện không còn bán, vui lòng xóa khỏi giỏ hàng");
+            }
         }
         return cart.getItems().stream()
                 .map(i -> cartService.unitPrice(i).multiply(i.getQuantity()))
