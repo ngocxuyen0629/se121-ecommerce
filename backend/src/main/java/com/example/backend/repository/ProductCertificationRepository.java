@@ -23,4 +23,7 @@ public interface ProductCertificationRepository extends JpaRepository<ProductCer
 
     // Tổng quan nhà vườn: số liên kết sản phẩm–chứng nhận theo trạng thái (sản phẩm chưa xóa)
     long countByProductVendorIdAndProductDeletedFalseAndStatus(Long vendorId, ProductCertificationStatus status);
+
+    // Tổng quan toàn sàn: số liên kết sản phẩm–chứng nhận chờ xác minh (sản phẩm chưa xóa)
+    long countByProductDeletedFalseAndStatus(ProductCertificationStatus status);
 }

@@ -33,4 +33,7 @@ public interface VendorCertificationRepository extends JpaRepository<VendorCerti
     // Chứng nhận còn hiệu lực nhưng sắp hết hạn trong khoảng [from, to]
     long countByVendorIdAndStatusAndExpiryDateBetween(Long vendorId, CertificationStatus status,
             LocalDate from, LocalDate to);
+
+    // Tổng quan toàn sàn: số giấy chứng nhận chờ duyệt
+    long countByStatus(CertificationStatus status);
 }

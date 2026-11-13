@@ -1,5 +1,4 @@
 import type {
-  AdminDashboardMetrics,
   VendorCertificationItem,
   AdminProductItem,
   AdminCategoryItem,
@@ -9,17 +8,6 @@ import type {
   AdminUserItem,
   AdminReviewItem,
 } from '../types/admin';
-
-export const mockDashboardMetrics: AdminDashboardMetrics = {
-  totalRevenue: 348920000,
-  revenueGrowthPercent: 18.5,
-  totalOrders: 1420,
-  pendingOrdersCount: 24,
-  pendingVendorsCount: 4,
-  pendingCertificationsCount: 6,
-  activeProductsCount: 186,
-  activeBatchesCount: 42,
-};
 
 export const mockCertifications: VendorCertificationItem[] = [
   {
