@@ -13,11 +13,11 @@ import {
   ProductLightboxModal,
 } from '../components/product-detail';
 import type { DetailedProduct, ProductSku } from '../types/productDetail';
-import { getDetailedProduct } from '../data/productDetailData';
 import {
   shoppingService,
   isLoggedIn,
   CERT_LABELS,
+  SEASON_LABELS,
   type ProductSummary,
 } from '../services/shoppingService';
 import { aiService } from '../services/aiService';
@@ -37,6 +37,97 @@ import { authService } from '../services/authService';
 const VARIANT_ATTR = 'Phân loại';
 // Backend chưa quản lý tồn kho: chỉ giới hạn số lượng mỗi lần thêm như giỏ hàng (CartService.MAX_QUANTITY)
 const MAX_ORDER_QTY = 1000;
+
+// Sản phẩm rỗng: chỉ dùng làm giá trị ban đầu trước khi API trả về (lúc đó trang đang hiện trạng thái tải)
+const EMPTY_PRODUCT: DetailedProduct = {
+  id: 0,
+  name: '',
+  slug: '',
+  brandName: '',
+  categoryId: 0,
+  categoryName: '',
+  categorySlug: '',
+  viewsCount: 0,
+  soldCount: 0,
+  averageRating: 0,
+  totalReviews: 0,
+  originalPrice: 0,
+  price: 0,
+  unit: '',
+  images: [],
+  attributes: [],
+  skus: [],
+  coupons: [],
+  stockQuantity: 0,
+  certBadge: '',
+  certType: 'VIETGAP',
+  coopName: '',
+  qrCode: '',
+  region: '',
+  season: '',
+  cultivationProcess: '',
+  freshnessNote: '',
+  packaging: '',
+  description: '',
+  reviews: [],
+};
+
+/** Dựng dữ liệu hiển thị hoàn toàn từ API; trường nào API bỏ trống thì để rỗng (UI tự ẩn / hiện "Chưa có thông tin") */
+const toDetailedProduct = (apiProduct: ProductSummary): DetailedProduct => {
+  const images = (apiProduct.imageUrls ?? []).filter(Boolean).map((url, idx) => ({
+    id: idx + 1,
+    imageUrl: url,
+    isPrimary: idx === 0,
+    order: idx + 1,
+    altText: `${apiProduct.name} - ảnh ${idx + 1}`,
+  }));
+  const certs = (apiProduct.certifications ?? []).filter(Boolean);
+  const certBadge = certs.map((c) => CERT_LABELS[c] ?? c).join(' · ');
+
+  // Giá, phân loại, trạng thái còn hàng lấy hoàn toàn từ API
+  const variants = apiProduct.variants ?? [];
+  const purchasable = apiProduct.status === 'AVAILABLE' || apiProduct.status === 'SEASONAL';
+  const stock = purchasable ? MAX_ORDER_QTY : 0;
+
+  return {
+    ...EMPTY_PRODUCT,
+    id: Number(apiProduct.id),
+    name: apiProduct.name,
+    price: Number(apiProduct.price),
+    stockQuantity: stock,
+    attributes:
+      variants.length > 0
+        ? [
+            {
+              id: 'variant',
+              name: VARIANT_ATTR,
+              type: 'button' as const,
+              options: variants.map((v) => ({ name: v.name, value: String(v.id) })),
+            },
+          ]
+        : [],
+    skus: variants.map((v) => ({
+      id: v.id,
+      skuCode: String(v.id),
+      price: Number(v.price),
+      originalPrice: v.originalPrice != null ? Number(v.originalPrice) : 0,
+      stockQuantity: stock,
+      attributes: { [VARIANT_ATTR]: String(v.id) },
+    })),
+    images,
+    certBadge,
+    description: apiProduct.description ?? '',
+    region: apiProduct.region ?? '',
+    season: apiProduct.season ? SEASON_LABELS[apiProduct.season] ?? apiProduct.season : '',
+    unit: apiProduct.unit ?? '',
+    brandName: apiProduct.vendorName ?? '',
+    coopName: apiProduct.vendorName ?? '',
+    categoryId: apiProduct.categoryId ?? 0,
+    categoryName: apiProduct.categoryName ?? '',
+    cultivationProcess: apiProduct.cultivationProcess ?? '',
+    freshnessNote: apiProduct.freshnessNote ?? '',
+  };
+};
 
 interface ProductDetailPageProps {
   productId?: number;
@@ -131,22 +222,9 @@ export const ProductDetailPage: FC<ProductDetailPageProps> = ({
   };
 
   // 2. Load Product Detail Data
-  // Mã QR, điểm và số đánh giá lấy từ API thật; dữ liệu mẫu chỉ là giá trị rỗng ban đầu
-  const withoutMockMeta = (p: DetailedProduct): DetailedProduct => ({
-    ...p,
-    qrCode: '',
-    averageRating: 0,
-    totalReviews: 0,
-    reviews: [],
-  });
-
-  // Chưa có dữ liệu thật thì không hiển thị sản phẩm mẫu (id lạ bị rơi về sản phẩm mẫu đầu tiên => hiện nhầm trang)
+  // Chỉ hiển thị dữ liệu thật từ API; chưa tải xong thì hiện trạng thái tải, lỗi thì báo lỗi (không dùng dữ liệu mẫu)
   const [loadState, setLoadState] = useState<'loading' | 'ready' | 'error'>('loading');
-  // true: dữ liệu thật từ API (phân loại thật, không có số tồn kho); false: đang hiển thị dữ liệu mẫu
-  const [isLiveData, setIsLiveData] = useState(false);
-  const [baseProduct, setProduct] = useState<DetailedProduct>(() =>
-    withoutMockMeta(getDetailedProduct(productId)),
-  );
+  const [baseProduct, setProduct] = useState<DetailedProduct>(EMPTY_PRODUCT);
   // Dữ liệu thật theo từng sản phẩm; đổi sản phẩm thì meta cũ tự bị bỏ qua
   const [meta, setMeta] = useState<{
     productId: number;
@@ -173,79 +251,11 @@ export const ProductDetailPage: FC<ProductDetailPageProps> = ({
       .getProductById(productId)
       .then((apiProduct) => {
         if (!isMounted) return;
+        setProduct(toDetailedProduct(apiProduct));
         setLoadState('ready');
-        const mockDetail = getDetailedProduct(productId);
-        const images =
-          apiProduct.imageUrls && apiProduct.imageUrls.length > 0
-            ? apiProduct.imageUrls.map((url, idx) => ({
-                id: idx + 1,
-                imageUrl: url,
-                isPrimary: idx === 0,
-                order: idx + 1,
-                altText: `${apiProduct.name} - ảnh ${idx + 1}`,
-              }))
-            : mockDetail.images;
-
-        const cert =
-          apiProduct.certifications && apiProduct.certifications.length > 0
-            ? CERT_LABELS[apiProduct.certifications[0]] ??
-              apiProduct.certifications[0]
-            : mockDetail.certBadge;
-
-        // Giá, phân loại, trạng thái còn hàng lấy hoàn toàn từ API (không dùng SKU/giá mẫu)
-        const variants = apiProduct.variants ?? [];
-        const purchasable = apiProduct.status === 'AVAILABLE' || apiProduct.status === 'SEASONAL';
-        const stock = purchasable ? MAX_ORDER_QTY : 0;
-        setIsLiveData(true);
-        setProduct(() => ({
-          ...withoutMockMeta(mockDetail),
-          id: Number(apiProduct.id),
-          name: apiProduct.name,
-          price: Number(apiProduct.price),
-          originalPrice: 0,
-          stockQuantity: stock,
-          attributes:
-            variants.length > 0
-              ? [
-                  {
-                    id: 'variant',
-                    name: VARIANT_ATTR,
-                    type: 'button' as const,
-                    options: variants.map((v) => ({ name: v.name, value: String(v.id) })),
-                  },
-                ]
-              : [],
-          skus: variants.map((v) => ({
-            id: v.id,
-            skuCode: String(v.id),
-            price: Number(v.price),
-            originalPrice: v.originalPrice != null ? Number(v.originalPrice) : 0,
-            stockQuantity: stock,
-            attributes: { [VARIANT_ATTR]: String(v.id) },
-          })),
-          images,
-          certBadge: cert,
-          description: apiProduct.description || mockDetail.description,
-          region: apiProduct.region || mockDetail.region,
-          unit: apiProduct.unit || mockDetail.unit,
-          brandName: apiProduct.vendorName || mockDetail.brandName,
-          categoryName: apiProduct.categoryName || mockDetail.categoryName,
-          cultivationProcess:
-            apiProduct.cultivationProcess || mockDetail.cultivationProcess,
-          freshnessNote:
-            apiProduct.freshnessNote || mockDetail.freshnessNote,
-        }));
       })
       .catch(() => {
-        if (!isMounted) return;
-        // Chỉ dùng dữ liệu mẫu khi thật sự có mẫu cho id này, còn lại báo lỗi thay vì hiện sản phẩm khác
-        if (getDetailedProduct(productId).id === productId) {
-          setIsLiveData(false);
-          setProduct(withoutMockMeta(getDetailedProduct(productId)));
-          setLoadState('ready');
-        } else {
-          setLoadState('error');
-        }
+        if (isMounted) setLoadState('error');
       });
 
     return () => {
@@ -342,11 +352,7 @@ export const ProductDetailPage: FC<ProductDetailPageProps> = ({
     if (quantity < currentStock) {
       setQuantity((prev) => prev + 1);
     } else {
-      showToast(
-        isLiveData
-          ? `Mỗi lần đặt tối đa ${currentStock} ${product.unit}.`
-          : `Kho chỉ còn ${currentStock} sản phẩm khả dụng.`,
-      );
+      showToast(`Mỗi lần đặt tối đa ${currentStock}${product.unit ? ` ${product.unit}` : ''}.`);
     }
   };
 
@@ -398,8 +404,8 @@ export const ProductDetailPage: FC<ProductDetailPageProps> = ({
   const similarProducts = similar.productId === productId ? similar.list : [];
 
   // 9. Add To Cart & Buy Now Handlers
-  // Phân loại đang chọn (chỉ với dữ liệu thật; dữ liệu mẫu không có phân loại trên backend)
-  const selectedVariantId = isLiveData && currentSku ? currentSku.id : null;
+  // Phân loại đang chọn (rỗng khi sản phẩm bán theo giá chung)
+  const selectedVariantId = currentSku ? currentSku.id : null;
   const selectedVariantName = selectedVariantId != null
     ? product.attributes[0]?.options.find((o) => o.value === String(selectedVariantId))?.name ?? null
     : null;
@@ -548,7 +554,7 @@ export const ProductDetailPage: FC<ProductDetailPageProps> = ({
             currentOriginalPrice={currentOriginalPrice}
             discountPercent={discountPercent}
             currentStock={currentStock}
-            showStockCount={!isLiveData}
+            showStockCount={false}
             quantity={quantity}
             onQtyDecrease={handleQtyDecrease}
             onQtyIncrease={handleQtyIncrease}
@@ -611,13 +617,7 @@ export const ProductDetailPage: FC<ProductDetailPageProps> = ({
         {/* 5. Bottom Section: Gợi ý sản phẩm tương tự */}
         <ProductSimilarSection
           similarProducts={similarProducts}
-          onSelectProduct={(id) => {
-            if (onNavigateProductDetail) {
-              onNavigateProductDetail(id);
-            } else {
-              setProduct(withoutMockMeta(getDetailedProduct(id)));
-            }
-          }}
+          onSelectProduct={(id) => onNavigateProductDetail?.(id)}
         />
       </main>
 

@@ -6,6 +6,7 @@ import {
   ChevronRight,
   Share2,
   QrCode,
+  ImageOff,
 } from 'lucide-react';
 import type { ProductImage } from '../../types/productDetail';
 
@@ -41,28 +42,30 @@ export const ProductImageGallery: FC<ProductImageGalleryProps> = ({
     setActiveImageIndex(0);
   }, [images]);
 
-  const activeImage = useMemo<ProductImage>(() => {
+  // Sản phẩm chưa có ảnh: hiện khung trống trung tính, không dùng ảnh minh họa của sản phẩm khác
+  const activeImage = useMemo<ProductImage | null>(() => {
     if (images && images.length > 0) {
       return images[activeImageIndex] || images[0];
     }
-    return {
-      id: 0,
-      imageUrl: 'https://images.unsplash.com/photo-1592924357228-91a4daadcfea?w=800&q=85',
-      isPrimary: true,
-      order: 1,
-      altText: productName,
-    };
-  }, [images, activeImageIndex, productName]);
+    return null;
+  }, [images, activeImageIndex]);
 
   return (
     <section className="pdetail-gallery" aria-label="Hình ảnh sản phẩm">
       <div className="pdetail-gallery__main-wrap">
-        <img
-          src={activeImage.imageUrl}
-          alt={activeImage.altText || productName}
-          className="pdetail-gallery__main-img"
-          onClick={() => onOpenLightbox(activeImage.imageUrl)}
-        />
+        {activeImage ? (
+          <img
+            src={activeImage.imageUrl}
+            alt={activeImage.altText || productName}
+            className="pdetail-gallery__main-img"
+            onClick={() => onOpenLightbox(activeImage.imageUrl)}
+          />
+        ) : (
+          <div className="pdetail-img-placeholder" role="img" aria-label={`${productName} - chưa có ảnh`}>
+            <ImageOff size={40} />
+            <span>Chưa có ảnh sản phẩm</span>
+          </div>
+        )}
 
         {/* Badges Overlay */}
         <div className="pdetail-gallery__badges">
@@ -87,14 +90,16 @@ export const ProductImageGallery: FC<ProductImageGalleryProps> = ({
         )}
 
         {/* Zoom hint button */}
-        <button
-          type="button"
-          className="pdetail-gallery__zoom-btn"
-          title="Phóng to ảnh"
-          onClick={() => onOpenLightbox(activeImage.imageUrl)}
-        >
-          <Sparkles size={16} /> Phóng to
-        </button>
+        {activeImage && (
+          <button
+            type="button"
+            className="pdetail-gallery__zoom-btn"
+            title="Phóng to ảnh"
+            onClick={() => onOpenLightbox(activeImage.imageUrl)}
+          >
+            <Sparkles size={16} /> Phóng to
+          </button>
+        )}
       </div>
 
       {/* Thumbnail Strip: [Thumb 1] [Thumb 2] [Thumb 3] [Thumb 4] (Order) */}

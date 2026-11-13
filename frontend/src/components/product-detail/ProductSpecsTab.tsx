@@ -2,6 +2,12 @@ import type { FC } from 'react';
 import { Award, Leaf, MessageSquare } from 'lucide-react';
 import type { DetailedProduct } from '../../types/productDetail';
 
+const EMPTY_TEXT = 'Chưa có thông tin';
+
+/** Trường nào nhà vườn chưa khai thì hiện chữ mờ "Chưa có thông tin" */
+const orEmpty = (value?: string) =>
+  value && value.trim() ? value : <span className="pdetail-empty-value">{EMPTY_TEXT}</span>;
+
 interface ProductSpecsTabProps {
   product: DetailedProduct;
   onOpenTrace?: () => void;
@@ -20,33 +26,49 @@ export const ProductSpecsTab: FC<ProductSpecsTabProps> = ({ product, onOpenTrace
             <tr>
               <th>Xuất xứ / Thương hiệu</th>
               <td>
-                <strong>{product.brandName}</strong>
-                {product.brandOrigin && ` - ${product.brandOrigin}`}
+                {product.brandName ? (
+                  <>
+                    <strong>{product.brandName}</strong>
+                    {product.brandOrigin && ` - ${product.brandOrigin}`}
+                  </>
+                ) : (
+                  orEmpty('')
+                )}
               </td>
             </tr>
             <tr>
               <th>Danh mục</th>
-              <td>{product.categoryName}</td>
+              <td>{orEmpty(product.categoryName)}</td>
             </tr>
             <tr>
               <th>Vùng miền canh tác</th>
-              <td>{product.region}</td>
+              <td>{orEmpty(product.region)}</td>
             </tr>
             <tr>
               <th>Mùa vụ thu hoạch</th>
-              <td>{product.season}</td>
+              <td>{orEmpty(product.season)}</td>
             </tr>
             <tr>
               <th>Tiêu chuẩn chứng nhận</th>
               <td>
-                <span className="pdetail-spec-badge">
-                  <Leaf size={12} /> {product.certBadge}
-                </span>
+                {product.certBadge ? (
+                  <span className="pdetail-spec-badge">
+                    <Leaf size={12} /> {product.certBadge}
+                  </span>
+                ) : (
+                  <span className="pdetail-empty-value">Chưa có chứng nhận</span>
+                )}
               </td>
             </tr>
+            {product.packaging && (
+              <tr>
+                <th>Quy cách đóng gói</th>
+                <td>{product.packaging}</td>
+              </tr>
+            )}
             <tr>
-              <th>Quy cách đóng gói</th>
-              <td>{product.packaging}</td>
+              <th>Quy trình canh tác</th>
+              <td>{orEmpty(product.cultivationProcess)}</td>
             </tr>
             <tr>
               <th>Mã định danh vùng trồng</th>
@@ -62,7 +84,7 @@ export const ProductSpecsTab: FC<ProductSpecsTabProps> = ({ product, onOpenTrace
             </tr>
             <tr>
               <th>Độ tươi &amp; Bảo quản</th>
-              <td>{product.freshnessNote}</td>
+              <td>{orEmpty(product.freshnessNote)}</td>
             </tr>
           </tbody>
         </table>
@@ -74,7 +96,11 @@ export const ProductSpecsTab: FC<ProductSpecsTabProps> = ({ product, onOpenTrace
           <MessageSquare size={18} /> Mô tả chi tiết sản phẩm
         </h3>
         <div className="pdetail-desc-body">
-          <p className="pdetail-desc-lead">{product.description}</p>
+          {product.description ? (
+            <p className="pdetail-desc-lead">{product.description}</p>
+          ) : (
+            <p className="pdetail-empty-value">Nhà vườn chưa cập nhật mô tả cho sản phẩm này.</p>
+          )}
           {product.longDescription && (
             <div className="pdetail-desc-paragraphs">
               {product.longDescription.split('\n\n').map((para, i) => (
