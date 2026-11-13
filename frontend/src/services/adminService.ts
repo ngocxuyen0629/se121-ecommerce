@@ -21,6 +21,9 @@ import type {
   AdminDashboard,
   AdminProductBatchItem,
   AdminBatchStatus,
+  AdminUserItem,
+  UserRole,
+  UserStatus,
 } from '../types/admin';
 import type { BatchStatus, FarmingLog } from '../types/vendorTraceability';
 
@@ -481,6 +484,25 @@ export const adminService = {
     const res = await request<ApiResponse<AdminDashboard>>(`/admin/dashboard${query ? `?${query}` : ''}`);
     return normalizeDashboard(res.data);
   },
+
+  // ===== Người dùng =====
+  /** GET /admin/users — mọi tài khoản, mới nhất trước, kèm số đơn và tổng chi tiêu */
+  getUsers: async (): Promise<AdminUserItem[]> => {
+    const res = await request<ApiResponse<BackendAdminUserResponse[]>>('/admin/users');
+    return (res.data || []).map(mapAdminUser);
+  },
+
+  /**
+   * PATCH /admin/users/{id}/status — khóa (BANNED) / mở khóa (ACTIVE).
+   * Backend chặn tự khóa chính mình và khóa tài khoản quản trị viên (400 kèm thông báo).
+   */
+  updateUserStatus: async (id: number, status: 'ACTIVE' | 'BANNED'): Promise<AdminUserItem> => {
+    const res = await request<ApiResponse<BackendAdminUserResponse>>(`/admin/users/${id}/status`, {
+      method: 'PATCH',
+      body: JSON.stringify({ status }),
+    });
+    return mapAdminUser(res.data);
+  },
 };
 
 // BigDecimal của backend có thể về dạng chuỗi tùy cấu hình Jackson: ép về number cho chắc
@@ -624,3 +646,44 @@ const mapCertLinkReview = (l: BackendCertLinkReview): ProductCertLinkReviewItem 
   ...l,
   certification: mapCertInfo(l.certification),
 });
+
+// ===== Người dùng: kiểu dữ liệu backend + ánh xạ =====
+
+/** AdminUserDtos.AdminUserResponse */
+interface BackendAdminUserResponse {
+  id: number;
+  email?: string | null;
+  phoneNumber?: string | null;
+  fullName?: string | null;
+  avatarUrl?: string | null;
+  vendorName?: string | null;
+  authProvider?: AdminUserItem['authProvider'];
+  roles?: UserRole[] | null;
+  primaryRole?: UserRole | null;
+  status: UserStatus;
+  createdAt?: string | null;
+  updatedAt?: string | null;
+  ordersCount?: number | null;
+  totalSpent?: number | string | null;
+}
+
+const mapAdminUser = (u: BackendAdminUserResponse): AdminUserItem => {
+  const roles: UserRole[] = u.roles && u.roles.length > 0 ? u.roles : [u.primaryRole || 'CUSTOMER'];
+  return {
+    id: u.id,
+    email: u.email || '',
+    phoneNumber: u.phoneNumber || null,
+    name: u.fullName || u.vendorName || u.email || `Người dùng #${u.id}`,
+    avatarUrl: u.avatarUrl || null,
+    vendorName: u.vendorName || null,
+    authProvider: u.authProvider ?? null,
+    roles,
+    role: u.primaryRole || roles[0],
+    status: u.status,
+    createdAt: u.createdAt || '',
+    updatedAt: u.updatedAt ?? null,
+    ordersCount: Number(u.ordersCount) || 0,
+    // BigDecimal có thể về dạng chuỗi
+    totalSpent: Number(u.totalSpent) || 0,
+  };
+};

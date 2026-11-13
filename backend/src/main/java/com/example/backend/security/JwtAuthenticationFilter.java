@@ -34,7 +34,8 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
             // Nạp UserDetails thông qua service chuẩn
             UserDetails userDetails = userDetailsService.loadUserByUsername(email);
 
-            if (userDetails != null) {
+            // Tài khoản bị khóa: không xác thực => các API cần đăng nhập trả 401
+            if (userDetails != null && userDetails.isEnabled()) {
                 // Tự động lấy quyền hạn (authorities) từ chính UserDetails đã cấu hình
                 UsernamePasswordAuthenticationToken authentication = new UsernamePasswordAuthenticationToken(
                         userDetails, null, userDetails.getAuthorities());
