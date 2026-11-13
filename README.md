@@ -172,6 +172,8 @@ cd ai && npm install && npm start     # cần backend đang chạy; điền OPEN
 
 Bộ test E2E (khách, admin, AI), bảo mật, hiệu năng và UI nằm trong [tests/](tests/), chạy trên DB Postgres cục bộ tách biệt: xem [tests/README.md](tests/README.md). Kết quả, danh sách lỗi đã sửa và khoảng trống còn lại: [docs/SPRINT8_TEST_REPORT.md](docs/SPRINT8_TEST_REPORT.md).
 
+Test backend (`cd backend && ./mvnw test`) dùng mock nên không cần DB; riêng `BackendApplicationTests` (nạp context) chỉ chạy khi đã đặt biến môi trường DB (`DB_PASSWORD`, ...), không thì bị bỏ qua.
+
 Biến môi trường mới của backend (đều có mặc định, xem [.env.example](.env.example)):
 
 - `JWT_SECRET` phải là chuỗi **Base64** (≥ 32 byte).
