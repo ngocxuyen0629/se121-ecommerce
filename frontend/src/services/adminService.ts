@@ -366,16 +366,10 @@ export const adminService = {
 
   toggleProductStatus: async (id: number, currentProduct: AdminProductItem): Promise<void> => {
     const nextStatus = currentProduct.status === 'ACTIVE' ? 'HIDDEN' : 'AVAILABLE';
-    await request<ApiResponse<BackendProductResponse>>(`/admin/products/${id}`, {
-      method: 'PUT',
-      body: JSON.stringify({
-        name: currentProduct.name,
-        description: currentProduct.description,
-        categoryId: currentProduct.categoryId,
-        price: currentProduct.price,
-        unit: 'KG',
-        status: nextStatus,
-      }),
+    // Chỉ gửi trạng thái để không ghi đè nhà vườn, đơn vị, vùng... của sản phẩm
+    await request<ApiResponse<BackendProductResponse>>(`/admin/products/${id}/status`, {
+      method: 'PATCH',
+      body: JSON.stringify({ status: nextStatus }),
     });
   },
 
