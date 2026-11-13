@@ -325,6 +325,20 @@ export const AdminPage: React.FC<AdminPageProps> = ({
     }
   };
 
+  // Xóa mềm sản phẩm; thành công thì bỏ khỏi danh sách
+  const handleDeleteProduct = async (productId: number) => {
+    const current = products.find((p) => p.id === productId);
+    if (!current) return;
+    if (!window.confirm(`Xóa sản phẩm "${current.name}"? Sản phẩm sẽ không còn hiển thị trên sàn.`)) return;
+    try {
+      await adminService.deleteProduct(productId);
+      setProducts((prev) => prev.filter((p) => p.id !== productId));
+    } catch (e) {
+      console.error('Lỗi khi xóa sản phẩm:', e);
+      alert(e instanceof Error && e.message ? e.message : 'Không thể xóa sản phẩm!');
+    }
+  };
+
   // Handlers for Category
   const handleCreateCategory = async (newCat: Omit<AdminCategoryItem, 'id' | 'productsCount'>) => {
     try {
@@ -350,6 +364,20 @@ export const AdminPage: React.FC<AdminPageProps> = ({
     } catch (error: any) {
       console.error('Lỗi khi cập nhật danh mục:', error);
       alert(error.message || 'Không thể cập nhật danh mục!');
+    }
+  };
+
+  // Backend từ chối xóa khi danh mục còn sản phẩm — hiển thị nguyên thông báo đó
+  const handleDeleteCategory = async (categoryId: number) => {
+    const current = categories.find((c) => c.id === categoryId);
+    if (!current) return;
+    if (!window.confirm(`Xóa danh mục "${current.name}"? Thao tác này không thể hoàn tác.`)) return;
+    try {
+      await adminService.deleteCategory(categoryId);
+      setCategories((prev) => prev.filter((c) => c.id !== categoryId));
+    } catch (e) {
+      console.error('Lỗi khi xóa danh mục:', e);
+      alert(e instanceof Error && e.message ? e.message : 'Không thể xóa danh mục!');
     }
   };
 
@@ -404,6 +432,36 @@ export const AdminPage: React.FC<AdminPageProps> = ({
     } catch (error: any) {
       console.error('Lỗi khi cập nhật voucher:', error);
       alert(error.message || 'Không thể đổi trạng thái voucher!');
+    }
+  };
+
+  const handleUpdateVoucher = async (voucherId: number, data: Omit<AdminVoucherItem, 'id' | 'usedCount'>) => {
+    const v = vouchers.find((x) => x.id === voucherId);
+    if (!v) return;
+    try {
+      const updated = await adminService.updateVoucher(voucherId, data, v);
+      setVouchers((prev) => prev.map((item) => (item.id === voucherId ? updated : item)));
+      alert('Cập nhật voucher thành công!');
+    } catch (e) {
+      console.error('Lỗi khi cập nhật voucher:', e);
+      alert(e instanceof Error && e.message ? e.message : 'Không thể cập nhật voucher!');
+    }
+  };
+
+  const handleDeleteVoucher = async (voucherId: number) => {
+    const v = vouchers.find((x) => x.id === voucherId);
+    if (!v) return;
+    // Voucher đã dùng: gợi ý tạm dừng thay vì xóa để giữ lịch sử
+    const warning = v.usedCount > 0
+      ? `Voucher ${v.code} đã được dùng ${v.usedCount} lần. Nên "Tạm Dừng Mã" thay vì xóa. Vẫn xóa?`
+      : `Xóa voucher ${v.code}? Thao tác này không thể hoàn tác.`;
+    if (!window.confirm(warning)) return;
+    try {
+      await adminService.deleteVoucher(voucherId);
+      setVouchers((prev) => prev.filter((item) => item.id !== voucherId));
+    } catch (e) {
+      console.error('Lỗi khi xóa voucher:', e);
+      alert(e instanceof Error && e.message ? e.message : 'Không thể xóa voucher!');
     }
   };
 
@@ -517,6 +575,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({
               onCreateCategory={handleCreateCategory}
               onUpdateCategory={handleUpdateCategory}
               onToggleCategoryStatus={handleToggleCategoryStatus}
+              onDeleteCategory={handleDeleteCategory}
             />
           )}
 
@@ -525,6 +584,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({
               products={products}
               categories={categories}
               onToggleProductStatus={handleToggleProductStatus}
+              onDeleteProduct={handleDeleteProduct}
             />
           )}
 
@@ -557,6 +617,8 @@ export const AdminPage: React.FC<AdminPageProps> = ({
               onReload={() => void loadVouchers()}
               onCreateVoucher={handleCreateVoucher}
               onToggleVoucherStatus={handleToggleVoucherStatus}
+              onUpdateVoucher={handleUpdateVoucher}
+              onDeleteVoucher={handleDeleteVoucher}
             />
           )}
 
