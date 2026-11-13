@@ -7,6 +7,7 @@ import com.example.backend.entity.*;
 import com.example.backend.enums.PaymentMethod;
 import com.example.backend.enums.ProductStatus;
 import com.example.backend.enums.ProductUnit;
+import com.example.backend.enums.VendorStatus;
 import com.example.backend.repository.*;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -61,8 +62,8 @@ class OrderCartSelectionTest {
 
         Customer customer = Customer.builder().id(CUSTOMER_ID).name("Khách").build();
         cart = Cart.builder().id(1L).customer(customer).items(new ArrayList<>()).build();
-        Vendor garden1 = Vendor.builder().id(100L).name("Vườn 1").build();
-        Vendor garden2 = Vendor.builder().id(200L).name("Vườn 2").build();
+        Vendor garden1 = Vendor.builder().id(100L).name("Vườn 1").status(VendorStatus.APPROVED).build();
+        Vendor garden2 = Vendor.builder().id(200L).name("Vườn 2").status(VendorStatus.APPROVED).build();
         lineA = line(11L, product(1L, "Cà chua", "50000", garden1), "2");
         lineB = line(12L, product(2L, "Dưa leo", "20000", garden1), "1");
         lineC = line(13L, product(3L, "Bơ sáp", "400000", garden2), "1");

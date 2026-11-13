@@ -33,6 +33,22 @@ public interface ProductRepository extends JpaRepository<Product, Long>, JpaSpec
             + "group by p.category.id")
     List<Object[]> countVisibleByCategory();
 
+    // Số sản phẩm khách hàng nhìn thấy theo danh mục (loại sản phẩm của nhà vườn chưa duyệt / bị khóa)
+    @Query("select p.category.id, count(p) from Product p left join p.vendor v "
+            + "where p.deleted = false and p.status <> com.example.backend.enums.ProductStatus.HIDDEN "
+            + "and (v is null or v.status = com.example.backend.enums.VendorStatus.APPROVED) "
+            + "group by p.category.id")
+    List<Object[]> countPublicByCategory();
+
+    // Vùng trồng hiển thị cho khách hàng: cùng điều kiện với tìm kiếm công khai
+    @Query("select distinct p.region from Product p join p.category c left join p.vendor v "
+            + "where p.deleted = false and p.status <> com.example.backend.enums.ProductStatus.HIDDEN "
+            + "and c.status <> com.example.backend.enums.CategoryStatus.INACTIVE "
+            + "and (v is null or v.status = com.example.backend.enums.VendorStatus.APPROVED) "
+            + "and p.region is not null order by p.region")
+    List<String> findDistinctPublicRegions();
+
+    // Mọi vùng trồng của sản phẩm chưa ẩn (dùng để ánh xạ địa danh khi lọc)
     @Query("select distinct p.region from Product p "
             + "where p.deleted = false and p.status <> com.example.backend.enums.ProductStatus.HIDDEN "
             + "and p.region is not null order by p.region")

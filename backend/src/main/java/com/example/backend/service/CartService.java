@@ -102,8 +102,11 @@ public class CartService {
     }
 
     public boolean isPurchasable(Product product) {
+        // Còn bán + danh mục còn hoạt động + nhà vườn đang mở bán (sản phẩm của sàn không có nhà vườn)
         return !product.isDeleted()
-                && (product.getStatus() == ProductStatus.AVAILABLE || product.getStatus() == ProductStatus.SEASONAL);
+                && (product.getStatus() == ProductStatus.AVAILABLE || product.getStatus() == ProductStatus.SEASONAL)
+                && ProductVisibility.categoryActive(product)
+                && ProductVisibility.vendorActive(product);
     }
 
     /**

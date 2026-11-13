@@ -17,6 +17,9 @@ public interface OrderRepository extends JpaRepository<Order, Long> {
 
     boolean existsByOrderCode(String orderCode);
 
+    // Có đơn nào đã áp dụng mã voucher này chưa (voucher_code lưu dạng chuỗi, không có FK)
+    boolean existsByVoucherCodeIgnoreCase(String voucherCode);
+
     @org.springframework.data.jpa.repository.Lock(jakarta.persistence.LockModeType.PESSIMISTIC_WRITE)
     @org.springframework.data.jpa.repository.Query("select o from Order o where o.id = :id")
     Optional<Order> findByIdForUpdate(Long id);

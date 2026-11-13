@@ -79,14 +79,6 @@ public class OrderService {
 
         // Chỉ đặt các dòng khách đã chọn (không gửi = cả giỏ)
         List<CartItem> lines = selectLines(cart, request.getCartItemIds());
-
-        // Từ chối nếu có sản phẩm không còn bán, để khách tự xử lý thay vì âm thầm bỏ qua
-        for (CartItem i : lines) {
-            if (!cartService.isPurchasable(i)) {
-                throw new IllegalArgumentException(
-                        "Sản phẩm \"" + i.getProduct().getName() + "\" hiện không còn bán, vui lòng xóa khỏi giỏ hàng");
-            }
-        }
         BigDecimal subtotal = requireSubtotal(lines);
 
         // Validate lại voucher ở backend (khóa dòng để usedCount chính xác khi đặt đồng thời)
@@ -260,9 +252,17 @@ public class OrderService {
         return lines;
     }
 
+    // Dùng cho cả xem trước và đặt hàng, chỉ xét các dòng được chọn: không được trống và mọi dòng phải còn mua được
+    // (sản phẩm còn bán, danh mục còn hoạt động, nhà vườn chưa bị khóa) — từ chối để khách tự xử lý thay vì âm thầm bỏ qua
     private BigDecimal requireSubtotal(List<CartItem> lines) {
         if (lines.isEmpty()) {
             throw new IllegalArgumentException("Giỏ hàng đang trống");
+        }
+        for (CartItem i : lines) {
+            if (!cartService.isPurchasable(i)) {
+                throw new IllegalArgumentException(
+                        "Sản phẩm \"" + i.getProduct().getName() + "\" hiện không còn bán, vui lòng xóa khỏi giỏ hàng");
+            }
         }
         return lines.stream()
                 .map(i -> cartService.unitPrice(i).multiply(i.getQuantity()))

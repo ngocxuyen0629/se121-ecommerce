@@ -1,5 +1,6 @@
 package com.example.backend.service;
 
+import com.example.backend.config.EvictPublicCaches;
 import com.example.backend.dto.vendor.VendorRegisterRequest;
 import com.example.backend.dto.vendor.VendorResponse;
 import com.example.backend.dto.vendor.VendorUpdateRequest;
@@ -126,6 +127,7 @@ public class VendorService {
     }
 
     @Transactional
+    @EvictPublicCaches
     public VendorResponse approve(Long vendorId) {
         Vendor vendor = getVendor(vendorId);
         if (vendor.getStatus() != VendorStatus.PENDING_APPROVAL) {
@@ -141,6 +143,7 @@ public class VendorService {
     }
 
     @Transactional
+    @EvictPublicCaches
     public VendorResponse reject(Long vendorId, String reason) {
         Vendor vendor = getVendor(vendorId);
         if (vendor.getStatus() != VendorStatus.PENDING_APPROVAL) {
@@ -152,6 +155,7 @@ public class VendorService {
     }
 
     @Transactional
+    @EvictPublicCaches
     public VendorResponse lock(Long vendorId) {
         Vendor vendor = getVendor(vendorId);
         if (vendor.getStatus() != VendorStatus.APPROVED) {
@@ -162,6 +166,7 @@ public class VendorService {
     }
 
     @Transactional
+    @EvictPublicCaches
     public VendorResponse unlock(Long vendorId) {
         Vendor vendor = getVendor(vendorId);
         if (vendor.getStatus() != VendorStatus.LOCKED) {

@@ -29,7 +29,7 @@ public class CategoryService {
     @Transactional(readOnly = true)
     @Cacheable(cacheNames = CacheConfig.CATEGORIES, key = "'all'", sync = true)
     public List<CategoryResponse> getAll() {
-        java.util.Map<Long, Long> counts = visibleCounts();
+        java.util.Map<Long, Long> counts = toCountMap(productRepository.countPublicByCategory());
         // Khách hàng không thấy danh mục tạm ngưng
         return categoryRepository.findAll(Sort.by("name")).stream()
                 .filter(c -> c.getStatus() != CategoryStatus.INACTIVE)
@@ -124,8 +124,12 @@ public class CategoryService {
 
     // Số sản phẩm đang bán theo danh mục
     private java.util.Map<Long, Long> visibleCounts() {
+        return toCountMap(productRepository.countVisibleByCategory());
+    }
+
+    private static java.util.Map<Long, Long> toCountMap(List<Object[]> rows) {
         java.util.Map<Long, Long> counts = new java.util.HashMap<>();
-        for (Object[] row : productRepository.countVisibleByCategory()) {
+        for (Object[] row : rows) {
             counts.put((Long) row[0], (Long) row[1]);
         }
         return counts;
