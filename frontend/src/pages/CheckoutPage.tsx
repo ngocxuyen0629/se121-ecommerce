@@ -26,6 +26,8 @@ import {
 import {
   getStoredCartCount,
   subscribeCartCount,
+  setCartFromServer,
+  refreshCartFromServer,
 } from '../services/cartStorage';
 import type { AddressItem } from '../types/profile';
 import './CheckoutPage.css';
@@ -41,6 +43,10 @@ interface CheckoutPageProps {
   currentUser?: { fullName?: string; email?: string } | null;
   onLogout?: () => void;
 }
+
+// Backend báo một số dòng đã chọn không còn trong giỏ (vd đã đặt ở tab khác)
+const isStaleCartError = (err: unknown) =>
+  err instanceof Error && err.message.includes('không còn trong giỏ hàng');
 
 export interface CheckoutItem extends CartItem {
   coopName?: string;
@@ -112,6 +118,11 @@ export const CheckoutPage: FC<CheckoutPageProps> = ({
   // Status
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // Danh sách đang thanh toán đã lệch với giỏ trên server: gợi ý quay lại giỏ hàng
+  const [staleCart, setStaleCart] = useState(false);
+
+  // Chỉ tính tiền / đặt hàng các dòng giỏ đang thanh toán
+  const cartItemIds = items.map((i) => i.id);
 
   const loggedIn = isLoggedIn();
 
@@ -279,6 +290,11 @@ export const CheckoutPage: FC<CheckoutPageProps> = ({
   };
 
   const handlePreviewError = (err: unknown, vCode?: string) => {
+    if (isStaleCartError(err)) {
+      setStaleCart(true);
+      setError((err as Error).message);
+      return;
+    }
     if (vCode) {
       setVoucherApplied(false);
       setAppliedVoucherCode('');
@@ -291,7 +307,7 @@ export const CheckoutPage: FC<CheckoutPageProps> = ({
   const refreshPreview = async (vCode?: string) => {
     if (!loggedIn || items.length === 0) return;
     try {
-      applyPreview(await shoppingService.previewCheckout(vCode || undefined));
+      applyPreview(await shoppingService.previewCheckout(vCode || undefined, cartItemIds));
     } catch (err) {
       handlePreviewError(err, vCode);
     }
@@ -299,6 +315,7 @@ export const CheckoutPage: FC<CheckoutPageProps> = ({
 
   // Effect event: dùng mã voucher mới nhất nhưng không chạy lại effect khi mã voucher đổi
   const getAppliedVoucherCode = useEffectEvent(() => appliedVoucherCode || undefined);
+  const getCartItemIds = useEffectEvent(() => cartItemIds);
   const onPreviewLoaded = useEffectEvent((preview: CheckoutPreview) => applyPreview(preview));
   const onPreviewFailed = useEffectEvent((err: unknown, vCode?: string) => handlePreviewError(err, vCode));
 
@@ -306,7 +323,7 @@ export const CheckoutPage: FC<CheckoutPageProps> = ({
     if (!loggedIn || items.length === 0) return;
     const vCode = getAppliedVoucherCode();
     shoppingService
-      .previewCheckout(vCode)
+      .previewCheckout(vCode, getCartItemIds())
       .then(onPreviewLoaded)
       .catch((err) => onPreviewFailed(err, vCode));
   }, [items.length, loggedIn]);
@@ -321,13 +338,12 @@ export const CheckoutPage: FC<CheckoutPageProps> = ({
     );
     setItems(updated);
     sessionStorage.setItem('checkout_selected_items', JSON.stringify(updated));
-    if (loggedIn) {
-      try {
-        await shoppingService.updateQuantity(itemId, newQty);
-        refreshPreview(appliedVoucherCode);
-      } catch {
-        // silent fail
-      }
+    try {
+      setCartFromServer(await shoppingService.updateQuantity(itemId, newQty));
+      refreshPreview(appliedVoucherCode);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Không thể cập nhật số lượng, vui lòng thử lại.');
+      setStaleCart(true);
     }
   };
 
@@ -336,13 +352,12 @@ export const CheckoutPage: FC<CheckoutPageProps> = ({
     const updated = items.filter((i) => i.id !== itemId);
     setItems(updated);
     sessionStorage.setItem('checkout_selected_items', JSON.stringify(updated));
-    if (loggedIn) {
-      try {
-        await shoppingService.removeItem(itemId);
-        refreshPreview(appliedVoucherCode);
-      } catch {
-        // silent fail
-      }
+    try {
+      setCartFromServer(await shoppingService.removeItem(itemId));
+      // Preview tự chạy lại khi số dòng thay đổi
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Không thể xóa sản phẩm, vui lòng thử lại.');
+      setStaleCart(true);
     }
   };
 
@@ -365,7 +380,7 @@ export const CheckoutPage: FC<CheckoutPageProps> = ({
     setIsValidatingVoucher(true);
     setVoucherError(null);
     try {
-      const preview = await shoppingService.previewCheckout(code);
+      const preview = await shoppingService.previewCheckout(code, cartItemIds);
       setVoucherApplied(true);
       setAppliedVoucherCode(code);
       setVoucherDiscount(preview.discountAmount);
@@ -378,7 +393,12 @@ export const CheckoutPage: FC<CheckoutPageProps> = ({
       setVoucherApplied(false);
       setAppliedVoucherCode('');
       setVoucherDiscount(0);
-      setVoucherError(err instanceof Error ? err.message : 'Mã giảm giá không hợp lệ hoặc đã hết hạn');
+      if (isStaleCartError(err)) {
+        setStaleCart(true);
+        setError((err as Error).message);
+      } else {
+        setVoucherError(err instanceof Error ? err.message : 'Mã giảm giá không hợp lệ hoặc đã hết hạn');
+      }
     } finally {
       setIsValidatingVoucher(false);
     }
@@ -392,7 +412,7 @@ export const CheckoutPage: FC<CheckoutPageProps> = ({
     setVoucherError(null);
     if (loggedIn && items.length > 0) {
       try {
-        const preview = await shoppingService.previewCheckout();
+        const preview = await shoppingService.previewCheckout(undefined, cartItemIds);
         setServerSubtotal(preview.subtotal);
         setServerShipping(preview.shippingFee);
         setShipGroups(preview.groups ?? []);
@@ -442,6 +462,7 @@ export const CheckoutPage: FC<CheckoutPageProps> = ({
         paymentMethod,
         voucherCode: voucherApplied && appliedVoucherCode ? appliedVoucherCode : undefined,
         note: driverNote,
+        cartItemIds,
       };
       const signature = JSON.stringify(payload);
       if (idempotencyRef.current?.signature !== signature) {
@@ -449,8 +470,11 @@ export const CheckoutPage: FC<CheckoutPageProps> = ({
       }
       const order = await shoppingService.createOrder(payload, idempotencyRef.current.key);
       sessionStorage.removeItem('checkout_selected_items');
+      // Server chỉ bỏ các dòng vừa đặt: tải lại để giỏ còn đúng các sản phẩm chưa đặt
+      await refreshCartFromServer();
       onOrderCreated(order);
     } catch (e) {
+      if (isStaleCartError(e)) setStaleCart(true);
       setError(e instanceof Error ? e.message : 'Đặt hàng thất bại. Vui lòng kiểm tra lại thông tin.');
     } finally {
       setSubmitting(false);
@@ -484,7 +508,31 @@ export const CheckoutPage: FC<CheckoutPageProps> = ({
           <h1 className="checkout-header__title">Đặt hàng & Thanh toán</h1>
         </div>
 
-        {error && <div className="shop-error" style={{ marginBottom: 20 }}>{error}</div>}
+        {error && (
+          <div className="shop-error" style={{ marginBottom: 20 }}>
+            {error}
+            {staleCart && (
+              <>
+                {' '}
+                <button
+                  type="button"
+                  onClick={onNavigateCart}
+                  style={{
+                    background: 'none',
+                    border: 'none',
+                    padding: 0,
+                    color: 'inherit',
+                    fontWeight: 600,
+                    textDecoration: 'underline',
+                    cursor: 'pointer',
+                  }}
+                >
+                  Quay lại giỏ hàng
+                </button>
+              </>
+            )}
+          </div>
+        )}
 
         {/* 2. Main 2-Column Layout */}
         <div className="checkout-layout">

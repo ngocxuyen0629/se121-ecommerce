@@ -15,8 +15,8 @@ import { shoppingService, isLoggedIn } from '../services/shoppingService';
 import {
   getStoredCartCount,
   subscribeCartCount,
-  addStoredCartItem,
-  saveStoredCartItems,
+  addToServerCart,
+  refreshCartFromServer,
   clearStoredCartItems,
 } from '../services/cartStorage';
 import { consumePendingSection } from '../utils/scrollToSection';
@@ -105,15 +105,9 @@ export const HomePage: FC<HomePageProps> = ({
       setCartCount(count);
     });
 
+    // Giỏ trên server là nguồn chính: luôn ghi đè bản lưu tạm
     if (isLoggedIn()) {
-      shoppingService
-        .getCart()
-        .then((c) => {
-          if (c && c.items && c.items.length > 0) {
-            saveStoredCartItems(c.items);
-          }
-        })
-        .catch(() => { });
+      void refreshCartFromServer();
     }
 
     return unsubscribe;
@@ -136,28 +130,19 @@ export const HomePage: FC<HomePageProps> = ({
     showToast('Đã đăng xuất thành công!');
   };
 
-  const handleAddToCart = async (productName: string, productId?: number, imageUrl?: string, price?: number, unit?: string) => {
+  const handleAddToCart = async (productName: string, productId?: number) => {
     if (!isLoggedIn()) {
       onNavigateAuth('login');
       return;
     }
 
     try {
-      const id = productId ?? (await shoppingService.findProductIdByName(productName)) ?? Date.now();
-      addStoredCartItem(
-        {
-          id,
-          name: productName,
-          price: price ?? 35000,
-          imageUrl: imageUrl,
-          unit: unit ?? 'Hộp / Túi',
-        },
-        1,
-      );
-
-      if (productId) {
-        shoppingService.addToCart(productId, 1).catch(() => { });
+      const id = productId ?? (await shoppingService.findProductIdByName(productName));
+      if (id == null) {
+        showToast('Không tìm thấy sản phẩm, vui lòng thử lại sau.');
+        return;
       }
+      await addToServerCart(id, 1);
       showToast(`Đã thêm "${productName}" vào giỏ hàng!`);
     } catch (e) {
       showToast(e instanceof Error ? e.message : 'Không thể thêm vào giỏ hàng');

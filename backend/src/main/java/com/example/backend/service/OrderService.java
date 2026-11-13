@@ -43,9 +43,10 @@ public class OrderService {
     static final String PLATFORM_STORE_NAME = "Nông Sản Việt";
 
     @Transactional
-    public PreviewResponse preview(Long customerId, String voucherCode) {
+    public PreviewResponse preview(Long customerId, String voucherCode, List<Long> cartItemIds) {
         Cart cart = cartService.getOrCreateCart(customerId);
-        BigDecimal subtotal = requireSubtotal(cart);
+        List<CartItem> lines = selectLines(cart, cartItemIds);
+        BigDecimal subtotal = requireSubtotal(lines);
         BigDecimal discount = BigDecimal.ZERO;
         String code = null;
         if (voucherCode != null && !voucherCode.isBlank()) {
@@ -54,7 +55,7 @@ public class OrderService {
             discount = voucherService.calculateDiscount(v, subtotal);
             code = v.getCode();
         }
-        List<OrderSplit.Group> groups = split(cart, discount);
+        List<OrderSplit.Group> groups = split(lines, discount);
         BigDecimal shipping = totalShipping(groups);
         return PreviewResponse.builder()
                 .subtotal(subtotal).voucherCode(code).discountAmount(discount)
@@ -76,14 +77,17 @@ public class OrderService {
             throw new AccessDeniedException("Bạn không có quyền sử dụng địa chỉ này!");
         }
 
-        // Từ chối nếu giỏ có sản phẩm không còn bán, để khách tự xử lý thay vì âm thầm bỏ qua
-        for (CartItem i : cart.getItems()) {
+        // Chỉ đặt các dòng khách đã chọn (không gửi = cả giỏ)
+        List<CartItem> lines = selectLines(cart, request.getCartItemIds());
+
+        // Từ chối nếu có sản phẩm không còn bán, để khách tự xử lý thay vì âm thầm bỏ qua
+        for (CartItem i : lines) {
             if (!cartService.isPurchasable(i)) {
                 throw new IllegalArgumentException(
                         "Sản phẩm \"" + i.getProduct().getName() + "\" hiện không còn bán, vui lòng xóa khỏi giỏ hàng");
             }
         }
-        BigDecimal subtotal = requireSubtotal(cart);
+        BigDecimal subtotal = requireSubtotal(lines);
 
         // Validate lại voucher ở backend (khóa dòng để usedCount chính xác khi đặt đồng thời)
         BigDecimal discount = BigDecimal.ZERO;
@@ -96,7 +100,7 @@ public class OrderService {
             voucherRepository.save(v);
             voucherCode = v.getCode();
         }
-        List<OrderSplit.Group> groups = split(cart, discount);
+        List<OrderSplit.Group> groups = split(lines, discount);
         BigDecimal shipping = totalShipping(groups);
 
         Order order = Order.builder()
@@ -163,7 +167,8 @@ public class OrderService {
         paymentRepository.save(payment);
         saved.setPayment(payment);
 
-        cartService.clear(customerId);
+        // Chỉ bỏ các dòng đã đặt, các dòng khác vẫn nằm trong giỏ
+        cartService.removeLines(cart, lines);
         return toResponse(saved, true);
     }
 
@@ -195,11 +200,16 @@ public class OrderService {
         return key.trim();
     }
 
-    // Dấu vân tay nội dung đặt hàng (không gồm giỏ hàng, vì giỏ đã bị dọn sau lần đặt đầu)
+    // Dấu vân tay nội dung đặt hàng (không gồm nội dung giỏ, vì các dòng đã đặt bị bỏ khỏi giỏ sau lần đặt đầu;
+    // có gồm danh sách id dòng được chọn). Không chọn dòng nào thì giữ nguyên chuỗi cũ để khớp đơn đã lưu.
     static String fingerprint(CreateRequest r) {
         String canonical = r.getAddressId() + "|" + r.getPaymentMethod() + "|"
                 + (r.getVoucherCode() == null ? "" : r.getVoucherCode().trim().toUpperCase()) + "|"
                 + (r.getNote() == null ? "" : r.getNote().trim());
+        if (r.getCartItemIds() != null && !r.getCartItemIds().isEmpty()) {
+            canonical += "|" + r.getCartItemIds().stream().filter(java.util.Objects::nonNull).distinct().sorted()
+                    .map(String::valueOf).collect(java.util.stream.Collectors.joining(","));
+        }
         try {
             byte[] hash = java.security.MessageDigest.getInstance("SHA-256")
                     .digest(canonical.getBytes(java.nio.charset.StandardCharsets.UTF_8));
@@ -232,11 +242,29 @@ public class OrderService {
                 .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy đơn hàng"));
     }
 
-    private BigDecimal requireSubtotal(Cart cart) {
-        if (cart.getItems().isEmpty()) {
+    static final String STALE_CART_MESSAGE = "Một số sản phẩm không còn trong giỏ hàng, vui lòng tải lại giỏ hàng";
+
+    // Các dòng giỏ sẽ đặt: theo cartItemIds nếu có (mọi id phải thuộc giỏ của khách), ngược lại cả giỏ
+    static List<CartItem> selectLines(Cart cart, List<Long> cartItemIds) {
+        if (cartItemIds == null || cartItemIds.isEmpty()) {
+            return List.copyOf(cart.getItems());
+        }
+        java.util.Set<Long> wanted = new java.util.HashSet<>(cartItemIds);
+        if (wanted.contains(null)) {
+            throw new IllegalArgumentException(STALE_CART_MESSAGE);
+        }
+        List<CartItem> lines = cart.getItems().stream().filter(i -> wanted.contains(i.getId())).toList();
+        if (lines.size() != wanted.size()) {
+            throw new IllegalArgumentException(STALE_CART_MESSAGE);
+        }
+        return lines;
+    }
+
+    private BigDecimal requireSubtotal(List<CartItem> lines) {
+        if (lines.isEmpty()) {
             throw new IllegalArgumentException("Giỏ hàng đang trống");
         }
-        return cart.getItems().stream()
+        return lines.stream()
                 .map(i -> cartService.unitPrice(i).multiply(i.getQuantity()))
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
     }
@@ -245,8 +273,8 @@ public class OrderService {
         return subtotal.compareTo(FREE_SHIPPING_THRESHOLD) >= 0 ? BigDecimal.ZERO : SHIPPING_FEE;
     }
 
-    private List<OrderSplit.Group> split(Cart cart, BigDecimal discount) {
-        return OrderSplit.split(cart.getItems(), i -> cartService.unitPrice(i).multiply(i.getQuantity()), discount,
+    private List<OrderSplit.Group> split(List<CartItem> lines, BigDecimal discount) {
+        return OrderSplit.split(lines, i -> cartService.unitPrice(i).multiply(i.getQuantity()), discount,
                 OrderService::shippingFee);
     }
 

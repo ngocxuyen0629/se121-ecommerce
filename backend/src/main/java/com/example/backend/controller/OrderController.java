@@ -29,7 +29,8 @@ public class OrderController {
     public ResponseEntity<ApiResponse<PreviewResponse>> preview(@AuthenticationPrincipal CustomUserDetails user,
             @RequestBody(required = false) PreviewRequest request) {
         String code = request != null ? request.getVoucherCode() : null;
-        return ApiResponse.success(orderService.preview(user.getId(), code), "Tính tiền thành công");
+        List<Long> cartItemIds = request != null ? request.getCartItemIds() : null;
+        return ApiResponse.success(orderService.preview(user.getId(), code, cartItemIds), "Tính tiền thành công");
     }
 
     // Header Idempotency-Key (không bắt buộc): gửi lại cùng khóa trả về đúng đơn đã tạo, không tạo thêm đơn

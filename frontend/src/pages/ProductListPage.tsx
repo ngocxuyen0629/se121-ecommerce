@@ -16,7 +16,7 @@ import { toProductCard } from '../utils/productCard';
 import {
   getStoredCartCount,
   subscribeCartCount,
-  addStoredCartItem,
+  addToServerCart,
   clearStoredCartItems,
 } from '../services/cartStorage';
 import { userService } from '../services/userService';
@@ -262,23 +262,17 @@ export const ProductListPage: FC<ProductListPageProps> = ({
       return;
     }
 
+    try {
+      await addToServerCart(product.id, quantity);
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Không thể thêm vào giỏ hàng, vui lòng thử lại.');
+      return;
+    }
+
     setAddedItems((prev) => ({ ...prev, [product.id]: true }));
     setTimeout(() => {
       setAddedItems((prev) => ({ ...prev, [product.id]: false }));
     }, 1500);
-
-    addStoredCartItem(
-      {
-        id: product.id,
-        name: product.name,
-        price: product.price,
-        imageUrl: product.imageUrl,
-        unit: product.unit,
-      },
-      quantity,
-    );
-
-    shoppingService.addToCart(product.id, quantity).catch(() => { });
     showToast(`Đã thêm ${quantity} × "${product.name}" vào giỏ hàng!`);
   };
 

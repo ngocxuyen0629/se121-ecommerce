@@ -24,7 +24,7 @@ import { aiService } from '../services/aiService';
 import {
   getStoredCartCount,
   subscribeCartCount,
-  addStoredCartItem,
+  addToServerCart,
   clearStoredCartItems,
 } from '../services/cartStorage';
 import { traceabilityService } from '../services/traceabilityService';
@@ -420,17 +420,6 @@ export const ProductDetailPage: FC<ProductDetailPageProps> = ({
     ? product.attributes[0]?.options.find((o) => o.value === String(selectedVariantId))?.name ?? null
     : null;
 
-  // Dòng giỏ hàng cục bộ: giá theo phân loại đang chọn
-  const cartLine = () => ({
-    id: product.id,
-    name: product.name,
-    price: currentPrice,
-    imageUrl: product.images?.[0]?.imageUrl,
-    unit: product.unit,
-    variantId: selectedVariantId,
-    variantName: selectedVariantName,
-  });
-
   const [isAddingCart, setIsAddingCart] = useState<boolean>(false);
 
   const handleAddToCart = async (e?: MouseEvent) => {
@@ -441,15 +430,16 @@ export const ProductDetailPage: FC<ProductDetailPageProps> = ({
     }
 
     setIsAddingCart(true);
-
-    addStoredCartItem(cartLine(), quantity);
-
-    shoppingService.addToCart(product.id, quantity, selectedVariantId).catch(() => {});
-
-    showToast(
-      `Đã thêm ${quantity} x "${product.name}${selectedVariantName ? ` (${selectedVariantName})` : ''}" vào giỏ hàng thành công!`,
-    );
-    setIsAddingCart(false);
+    try {
+      await addToServerCart(product.id, quantity, selectedVariantId);
+      showToast(
+        `Đã thêm ${quantity} x "${product.name}${selectedVariantName ? ` (${selectedVariantName})` : ''}" vào giỏ hàng thành công!`,
+      );
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Không thể thêm vào giỏ hàng, vui lòng thử lại.');
+    } finally {
+      setIsAddingCart(false);
+    }
   };
 
   const handleBuyNow = async () => {
@@ -458,14 +448,24 @@ export const ProductDetailPage: FC<ProductDetailPageProps> = ({
       return;
     }
 
-    addStoredCartItem(cartLine(), quantity);
-
-    shoppingService.addToCart(product.id, quantity, selectedVariantId).catch(() => {});
-
-    if (onNavigateCheckout) {
-      onNavigateCheckout();
-    } else {
-      onNavigateCart();
+    if (isAddingCart) return;
+    setIsAddingCart(true);
+    try {
+      const cart = await addToServerCart(product.id, quantity, selectedVariantId);
+      // Chỉ thanh toán đúng dòng vừa mua, các sản phẩm khác vẫn nằm trong giỏ
+      const line = cart.items.find(
+        (i) => i.productId === product.id && (i.variantId ?? null) === (selectedVariantId ?? null),
+      );
+      if (line && onNavigateCheckout) {
+        sessionStorage.setItem('checkout_selected_items', JSON.stringify([line]));
+        onNavigateCheckout();
+      } else {
+        onNavigateCart();
+      }
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Không thể thêm vào giỏ hàng, vui lòng thử lại.');
+    } finally {
+      setIsAddingCart(false);
     }
   };
 

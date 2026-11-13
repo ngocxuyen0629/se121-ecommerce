@@ -11,9 +11,8 @@ import {
 } from '../services/shoppingService';
 import {
   getStoredCartItems,
-  saveStoredCartItems,
-  updateStoredCartQty,
-  removeStoredCartItem,
+  setCartFromServer,
+  refreshCartFromServer,
   subscribeCartCount,
   getStoredCartCount,
 } from '../services/cartStorage';
@@ -94,22 +93,11 @@ export const CartPage: FC<CartPageProps> = ({
   const [items, setItems] = useState<CartItem[]>(() => getStoredCartItems());
   const [selectedIds, setSelectedIds] = useState<Set<number>>(() => new Set(getStoredCartItems().map((i) => i.id)));
 
-  // Đồng bộ giỏ hàng từ backend nếu đã đăng nhập
+  // Giỏ trên server là nguồn chính: mỗi lần mở trang đều tải lại và ghi đè bản lưu tạm
+  // (danh sách tự cập nhật qua subscribeCartCount bên dưới)
   useEffect(() => {
     if (!loggedIn) return;
-    shoppingService
-      .getCart()
-      .then((backendCart) => {
-        if (backendCart && Array.isArray(backendCart.items) && backendCart.items.length > 0) {
-          const stored = getStoredCartItems();
-          if (stored.length === 0) {
-            saveStoredCartItems(backendCart.items);
-            setItems(backendCart.items);
-            setSelectedIds(new Set(backendCart.items.map((i) => i.id)));
-          }
-        }
-      })
-      .catch(() => {});
+    void refreshCartFromServer();
   }, [loggedIn]);
 
   const [appliedVoucher, setAppliedVoucher] = useState(false);
@@ -166,35 +154,41 @@ export const CartPage: FC<CartPageProps> = ({
     }
   };
 
+  // Lỗi khi sửa giỏ: báo lỗi rồi tải lại giỏ từ server để hiển thị đúng
+  const handleCartError = async (err: unknown) => {
+    setError(err instanceof Error ? err.message : 'Không thể cập nhật giỏ hàng, vui lòng thử lại.');
+    await refreshCartFromServer();
+    reloadFromStorage();
+  };
+
   // Quantity handlers
   const handleUpdateQty = async (itemId: number, newQty: number) => {
     if (newQty < 1) return;
-    const updated = updateStoredCartQty(itemId, newQty);
-    setItems(updated);
-    if (loggedIn) {
-      try {
-        await shoppingService.updateQuantity(itemId, newQty);
-      } catch {
-        // silent fail
-      }
+    // Hiển thị ngay, sau đó lấy giỏ server trả về làm chuẩn
+    setItems((prev) =>
+      prev.map((i) => (i.id === itemId ? { ...i, quantity: newQty, lineTotal: i.unitPrice * newQty } : i)),
+    );
+    try {
+      setCartFromServer(await shoppingService.updateQuantity(itemId, newQty));
+      setError(null);
+    } catch (err) {
+      await handleCartError(err);
     }
   };
 
   // Remove item
   const handleRemoveItem = async (itemId: number) => {
-    const updated = removeStoredCartItem(itemId);
-    setItems(updated);
+    setItems((prev) => prev.filter((i) => i.id !== itemId));
     setSelectedIds((prev) => {
       const next = new Set(prev);
       next.delete(itemId);
       return next;
     });
-    if (loggedIn) {
-      try {
-        await shoppingService.removeItem(itemId);
-      } catch {
-        // silent fail
-      }
+    try {
+      setCartFromServer(await shoppingService.removeItem(itemId));
+      setError(null);
+    } catch (err) {
+      await handleCartError(err);
     }
   };
 

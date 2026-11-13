@@ -70,6 +70,8 @@ export interface CreateOrderPayload {
   paymentMethod: PaymentMethod;
   voucherCode?: string;
   note?: string;
+  /** Các dòng giỏ hàng được chọn để đặt; bỏ trống = cả giỏ */
+  cartItemIds?: number[];
 }
 
 export interface OrderItem {
@@ -276,11 +278,15 @@ export const shoppingService = {
   clearCart: async (): Promise<Cart> =>
     (await request<ApiResponse<Cart>>('/cart', { method: 'DELETE' })).data,
 
-  previewCheckout: async (voucherCode?: string): Promise<CheckoutPreview> =>
+  // cartItemIds: chỉ tính các dòng được chọn; bỏ trống = cả giỏ
+  previewCheckout: async (voucherCode?: string, cartItemIds?: number[]): Promise<CheckoutPreview> =>
     (
       await request<ApiResponse<CheckoutPreview>>('/checkout/preview', {
         method: 'POST',
-        body: JSON.stringify({ voucherCode: voucherCode || null }),
+        body: JSON.stringify({
+          voucherCode: voucherCode || null,
+          cartItemIds: cartItemIds && cartItemIds.length > 0 ? cartItemIds : null,
+        }),
       })
     ).data,
 

@@ -84,6 +84,13 @@ public class CartService {
         return toResponse(cartRepository.save(cart));
     }
 
+    /** Dùng cho OrderService: bỏ các dòng vừa đặt hàng khỏi giỏ, giữ nguyên các dòng còn lại. */
+    @Transactional
+    public void removeLines(Cart cart, java.util.Collection<CartItem> lines) {
+        cart.getItems().removeAll(lines);
+        cartRepository.save(cart);
+    }
+
     /** Dùng cho OrderService: trả về entity giỏ hàng của khách. */
     @Transactional
     public Cart getOrCreateCart(Long customerId) {
