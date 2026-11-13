@@ -11,8 +11,6 @@ import {
   TicketPercent,
   MessageSquareCheck,
   ChevronRight,
-  HelpCircle,
-  Database,
 } from 'lucide-react';
 
 export type AdminTabKey =
@@ -136,28 +134,6 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
           );
         })}
       </nav>
-
-      {/* Database Schema reference quick footer widget */}
-      <div className="admin-sidebar-footer">
-        <div className="admin-db-status-card">
-          <div className="admin-db-status-header">
-            <Database size={15} className="text-leaf" />
-            <span>Database SE121 Connected</span>
-          </div>
-          <p className="admin-db-status-desc">
-            Hệ thống quản trị chuỗi cung ứng nông sản an toàn
-          </p>
-          <div className="admin-db-status-meta">
-            <span className="admin-dot-online"></span>
-            <span>Hệ thống sẵn sàng (FE Prototype)</span>
-          </div>
-        </div>
-
-        <div className="admin-help-box">
-          <HelpCircle size={15} />
-          <span>Hỗ trợ kỹ thuật SE121</span>
-        </div>
-      </div>
     </aside>
   );
 };
