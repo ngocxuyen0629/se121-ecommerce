@@ -149,7 +149,8 @@ File [db/seed/seed-reviews.sql](db/seed/seed-reviews.sql) (Sprint 5, chạy sau 
 
 - Công khai: `GET /api/v1/traceability/{mã}` (mã QR `TRACE-...` hoặc mã lô), `GET /api/v1/traceability/products/{productId}`, `GET /api/v1/traceability/{mã}/qr.png?size=320`.
 - Đánh giá: `GET /api/v1/products/{id}/reviews`, `GET /api/v1/reviews/eligibility?productId=`, `POST /api/v1/reviews/products/{id}` (chỉ khách có đơn `DELIVERED`, mỗi sản phẩm một lần).
-- Admin (JWT ADMIN): `/api/v1/admin/batches`, `/admin/batches/{id}/farming-logs`, `/admin/farming-logs/{id}`, `/admin/vendors/{id}/certifications`, `/admin/certifications/{id}`, `PUT /admin/products/{id}/certifications`.
+- Nhà vườn (JWT VENDOR) tạo/sửa lô hàng, nhật ký canh tác và nộp chứng nhận trong Kênh người bán: `/api/v1/vendor/batches`, `/vendor/batches/{id}/farming-logs`, `/vendor/farming-logs/{id}`, `/vendor/me/certifications`.
+- Admin (JWT ADMIN) chỉ xem và duyệt: `GET /api/v1/admin/batches`, `GET /admin/batches/{id}/farming-logs`, `GET /admin/certifications`, `PATCH /admin/certifications/{id}/review`, `GET /admin/product-certifications`, `PATCH /admin/product-certifications/{id}/review`.
 - Mã QR trỏ tới `${FRONTEND_URL}/trace/<mã>`. Mặc định `http://localhost:5173`; muốn quét bằng điện thoại thì đặt `FRONTEND_URL` thành IP trong mạng LAN hoặc link đã deploy.
 
 > Nếu máy đã cài PostgreSQL riêng, cổng 5432 sẽ bị chiếm và backend nối nhầm vào DB đó. Đặt `DB_PORT=5433` trong `.env` để container dùng cổng 5433.

@@ -3,7 +3,6 @@ package com.example.backend.controller;
 import com.example.backend.dto.ApiResponse;
 import com.example.backend.dto.traceability.TraceabilityDtos.*;
 import com.example.backend.service.TraceabilityService;
-import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.CacheControl;
 import org.springframework.http.MediaType;
@@ -38,7 +37,7 @@ public class TraceabilityController {
                 .contentType(MediaType.IMAGE_PNG).body(service.qrImage(code, size));
     }
 
-    // ===== Admin: lô hàng =====
+    // ===== Admin: chỉ xem (lô hàng, nhật ký do nhà vườn tạo qua /vendor/**) =====
 
     @GetMapping("/admin/batches")
     public ResponseEntity<ApiResponse<List<BatchSummary>>> adminBatches(
@@ -46,65 +45,8 @@ public class TraceabilityController {
         return ApiResponse.success(service.adminBatches(productId), "Lấy danh sách lô hàng thành công");
     }
 
-    @PostMapping("/admin/batches")
-    public ResponseEntity<ApiResponse<BatchSummary>> createBatch(@Valid @RequestBody BatchRequest request) {
-        return ApiResponse.created(service.createBatch(request));
-    }
-
-    @PutMapping("/admin/batches/{id}")
-    public ResponseEntity<ApiResponse<BatchSummary>> updateBatch(@PathVariable Long id,
-            @Valid @RequestBody BatchRequest request) {
-        return ApiResponse.success(service.updateBatch(id, request), "Cập nhật lô hàng thành công");
-    }
-
-    // ===== Admin: nhật ký canh tác =====
-
     @GetMapping("/admin/batches/{batchId}/farming-logs")
     public ResponseEntity<ApiResponse<List<LogInfo>>> logs(@PathVariable Long batchId) {
         return ApiResponse.success(service.logs(batchId), "Lấy nhật ký canh tác thành công");
-    }
-
-    @PostMapping("/admin/batches/{batchId}/farming-logs")
-    public ResponseEntity<ApiResponse<LogInfo>> addLog(@PathVariable Long batchId,
-            @Valid @RequestBody FarmingLogRequest request) {
-        return ApiResponse.created(service.addLog(batchId, request));
-    }
-
-    @PutMapping("/admin/farming-logs/{id}")
-    public ResponseEntity<ApiResponse<LogInfo>> updateLog(@PathVariable Long id,
-            @Valid @RequestBody FarmingLogRequest request) {
-        return ApiResponse.success(service.updateLog(id, request), "Cập nhật nhật ký thành công");
-    }
-
-    @DeleteMapping("/admin/farming-logs/{id}")
-    public ResponseEntity<ApiResponse<Void>> deleteLog(@PathVariable Long id) {
-        service.deleteLog(id);
-        return ApiResponse.success(null, "Xóa nhật ký thành công");
-    }
-
-    // ===== Admin: chứng nhận =====
-
-    @GetMapping("/admin/vendors/{vendorId}/certifications")
-    public ResponseEntity<ApiResponse<List<CertInfo>>> certs(@PathVariable Long vendorId) {
-        return ApiResponse.success(service.vendorCertifications(vendorId), "Lấy danh sách chứng nhận thành công");
-    }
-
-    @PostMapping("/admin/vendors/{vendorId}/certifications")
-    public ResponseEntity<ApiResponse<CertInfo>> addCert(@PathVariable Long vendorId,
-            @Valid @RequestBody CertificationRequest request) {
-        return ApiResponse.created(service.addCertification(vendorId, request));
-    }
-
-    @PutMapping("/admin/certifications/{id}")
-    public ResponseEntity<ApiResponse<CertInfo>> updateCert(@PathVariable Long id,
-            @Valid @RequestBody CertificationRequest request) {
-        return ApiResponse.success(service.updateCertification(id, request), "Cập nhật chứng nhận thành công");
-    }
-
-    @PutMapping("/admin/products/{productId}/certifications")
-    public ResponseEntity<ApiResponse<List<CertInfo>>> linkCerts(@PathVariable Long productId,
-            @Valid @RequestBody LinkCertificationsRequest request) {
-        return ApiResponse.success(service.linkProductCertifications(productId, request.getVendorCertificationIds()),
-                "Gán chứng nhận cho sản phẩm thành công");
     }
 }
