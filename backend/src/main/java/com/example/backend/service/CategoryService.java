@@ -6,6 +6,7 @@ import org.springframework.cache.annotation.Cacheable;
 import com.example.backend.dto.category.CategoryRequest;
 import com.example.backend.dto.category.CategoryResponse;
 import com.example.backend.entity.Category;
+import com.example.backend.enums.CategoryStatus;
 import com.example.backend.exception.ResourceNotFoundException;
 import com.example.backend.mapper.CategoryMapper;
 import com.example.backend.repository.CategoryRepository;
@@ -28,10 +29,19 @@ public class CategoryService {
     @Transactional(readOnly = true)
     @Cacheable(cacheNames = CacheConfig.CATEGORIES, key = "'all'", sync = true)
     public List<CategoryResponse> getAll() {
-        java.util.Map<Long, Long> counts = new java.util.HashMap<>();
-        for (Object[] row : productRepository.countVisibleByCategory()) {
-            counts.put((Long) row[0], (Long) row[1]);
-        }
+        java.util.Map<Long, Long> counts = visibleCounts();
+        // Khách hàng không thấy danh mục tạm ngưng
+        return categoryRepository.findAll(Sort.by("name")).stream()
+                .filter(c -> c.getStatus() != CategoryStatus.INACTIVE)
+                .map(categoryMapper::toResponse)
+                .peek(c -> c.setProductCount(counts.getOrDefault(c.getId(), 0L)))
+                .toList();
+    }
+
+    // Admin: tất cả danh mục (kể cả tạm ngưng) kèm số sản phẩm
+    @Transactional(readOnly = true)
+    public List<CategoryResponse> getAllForAdmin() {
+        java.util.Map<Long, Long> counts = visibleCounts();
         return categoryRepository.findAll(Sort.by("name")).stream()
                 .map(categoryMapper::toResponse)
                 .peek(c -> c.setProductCount(counts.getOrDefault(c.getId(), 0L)))
@@ -40,7 +50,11 @@ public class CategoryService {
 
     @Transactional(readOnly = true)
     public CategoryResponse getById(Long id) {
-        return categoryMapper.toResponse(findOrThrow(id));
+        Category category = findOrThrow(id);
+        if (category.getStatus() == CategoryStatus.INACTIVE) {
+            throw new ResourceNotFoundException("Không tìm thấy danh mục với id: " + id);
+        }
+        return categoryMapper.toResponse(category);
     }
 
     @Transactional
@@ -56,6 +70,7 @@ public class CategoryService {
                 .slug(uniqueSlug(name))
                 .description(request.getDescription())
                 .imageUrl(request.getImageUrl())
+                .status(request.getStatus() != null ? request.getStatus() : CategoryStatus.ACTIVE)
                 .build();
         return categoryMapper.toResponse(categoryRepository.save(category));
     }
@@ -75,6 +90,21 @@ public class CategoryService {
         }
         category.setDescription(request.getDescription());
         category.setImageUrl(request.getImageUrl());
+        if (request.getStatus() != null) {
+            category.setStatus(request.getStatus());
+        }
+        return categoryMapper.toResponse(categoryRepository.save(category));
+    }
+
+    // Admin bật / tắt danh mục
+    @Transactional
+    @EvictPublicCaches
+    public CategoryResponse updateStatus(Long id, CategoryStatus status) {
+        if (status == null) {
+            throw new IllegalArgumentException("Trạng thái danh mục không được để trống");
+        }
+        Category category = findOrThrow(id);
+        category.setStatus(status);
         return categoryMapper.toResponse(categoryRepository.save(category));
     }
 
@@ -90,6 +120,15 @@ public class CategoryService {
             throw new IllegalStateException("Không thể xóa danh mục vì còn sản phẩm đã xóa tham chiếu tới nó (dữ liệu lịch sử đơn hàng)");
         }
         categoryRepository.delete(category);
+    }
+
+    // Số sản phẩm đang bán theo danh mục
+    private java.util.Map<Long, Long> visibleCounts() {
+        java.util.Map<Long, Long> counts = new java.util.HashMap<>();
+        for (Object[] row : productRepository.countVisibleByCategory()) {
+            counts.put((Long) row[0], (Long) row[1]);
+        }
+        return counts;
     }
 
     private Category findOrThrow(Long id) {

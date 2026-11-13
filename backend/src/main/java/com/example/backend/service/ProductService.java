@@ -9,6 +9,7 @@ import com.example.backend.dto.product.ProductRequest;
 import com.example.backend.dto.product.ProductResponse;
 import com.example.backend.entity.*;
 import com.example.backend.enums.BatchStatus;
+import com.example.backend.enums.CategoryStatus;
 import com.example.backend.enums.CertificationStatus;
 import com.example.backend.enums.MediaType;
 import com.example.backend.enums.ProductCertificationStatus;
@@ -62,8 +63,10 @@ public class ProductService {
     @Transactional(readOnly = true)
     @Cacheable(cacheNames = CacheConfig.PRODUCTS, key = "T(com.example.backend.service.ProductService).searchKey(#filter, #sort, #page, #size)", sync = true)
     public PageResponse<ProductResponse> search(ProductFilter filter, String sort, int page, int size) {
-        // Khách hàng không thấy sản phẩm đã ẩn
-        Specification<Product> spec = buildSpec(filter).and((root, query, cb) -> cb.notEqual(root.get("status"), ProductStatus.HIDDEN));
+        // Khách hàng không thấy sản phẩm đã ẩn hoặc thuộc danh mục tạm ngưng
+        Specification<Product> spec = buildSpec(filter).and((root, query, cb) -> cb.and(
+                cb.notEqual(root.get("status"), ProductStatus.HIDDEN),
+                cb.notEqual(root.get("category").get("status"), CategoryStatus.INACTIVE)));
         return PageResponse.of(productRepository.findAll(spec, pageable(sort, page, size)), productMapper::toResponse);
     }
 
@@ -71,7 +74,8 @@ public class ProductService {
     @Cacheable(cacheNames = CacheConfig.PRODUCT, key = "#id", sync = true)
     public ProductResponse getPublicById(Long id) {
         Product product = findOrThrow(id);
-        if (product.getStatus() == ProductStatus.HIDDEN) {
+        if (product.getStatus() == ProductStatus.HIDDEN
+                || (product.getCategory() != null && product.getCategory().getStatus() == CategoryStatus.INACTIVE)) {
             throw new ResourceNotFoundException("Không tìm thấy sản phẩm với id: " + id);
         }
         return productMapper.toResponse(product);
@@ -151,6 +155,12 @@ public class ProductService {
         Category category = categoryRepository.findById(request.getCategoryId())
                 .orElseThrow(() -> new ResourceNotFoundException(
                         "Không tìm thấy danh mục với id: " + request.getCategoryId()));
+        // Không cho tạo / chuyển sản phẩm vào danh mục tạm ngưng (sản phẩm cũ giữ nguyên danh mục thì vẫn sửa được)
+        boolean sameCategory = product.getCategory() != null && category.getId() != null
+                && category.getId().equals(product.getCategory().getId());
+        if (category.getStatus() == CategoryStatus.INACTIVE && !sameCategory) {
+            throw new IllegalArgumentException("Danh mục \"" + category.getName() + "\" đang tạm ngưng, không thể thêm sản phẩm");
+        }
         Vendor vendor = null;
         if (request.getVendorId() != null) {
             vendor = vendorRepository.findById(request.getVendorId())
