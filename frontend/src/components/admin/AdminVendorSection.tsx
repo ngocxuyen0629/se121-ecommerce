@@ -20,6 +20,7 @@ import type {
   VendorCertificationItem,
 } from '../../types/admin';
 import { VendorAvatar } from './VendorAvatar';
+import { AdminDocumentPreviewModal } from './AdminDocumentPreviewModal';
 import { getBusinessTypeLabel } from './vendorLabels';
 import './AdminCertReview.css';
 
@@ -67,8 +68,13 @@ const fullAddress = (v: VendorItem) =>
 
 const hasCoords = (v: VendorItem) => v.latitude !== null && v.longitude !== null;
 
-/** Một tài liệu pháp lý: ảnh xem trước, PDF thì hiện liên kết mở file */
-const LegalDoc: React.FC<{ title: string; hint: string; url: string | null }> = ({ title, hint, url }) => (
+/** Một tài liệu pháp lý: ảnh xem trước, PDF hiện biểu tượng; bấm để mở popup xem */
+const LegalDoc: React.FC<{ title: string; hint: string; url: string | null; onOpen: () => void }> = ({
+  title,
+  hint,
+  url,
+  onOpen,
+}) => (
   <div className="admin-doc-card">
     <div className="admin-doc-header">
       <span className="font-semibold text-sm">{title}</span>
@@ -78,14 +84,14 @@ const LegalDoc: React.FC<{ title: string; hint: string; url: string | null }> = 
       {!url ? (
         <div className="admin-doc-empty">Nhà vườn chưa nộp tài liệu này</div>
       ) : isPdf(url) ? (
-        <a href={url} target="_blank" rel="noreferrer" className="admin-doc-empty admin-doc-link">
+        <button type="button" className="admin-doc-empty admin-doc-link admin-doc-open" onClick={onOpen}>
           <FileText size={28} />
-          <span>Tệp PDF — bấm để mở</span>
-        </a>
+          <span>Tệp PDF — bấm để xem</span>
+        </button>
       ) : (
-        <a href={url} target="_blank" rel="noreferrer" title="Mở ảnh gốc">
+        <button type="button" className="admin-doc-open" onClick={onOpen} title="Xem tài liệu">
           <img src={url} alt={title} className="admin-doc-img" />
-        </a>
+        </button>
       )}
     </div>
   </div>
@@ -300,6 +306,7 @@ const VendorDetailModal: React.FC<VendorDetailModalProps> = ({
   const [rejectionNote, setRejectionNote] = useState('');
   const [submitting, setSubmitting] = useState<VendorAdminAction | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
+  const [previewDoc, setPreviewDoc] = useState<{ title: string; url: string } | null>(null);
 
   const run = async (action: VendorAdminAction, reason?: string) => {
     setSubmitting(action);
@@ -444,10 +451,30 @@ const VendorDetailModal: React.FC<VendorDetailModalProps> = ({
 
           {activeTabModal === 'legal' && (
             <div className="admin-legal-docs-grid">
-              <LegalDoc title="Giấy Đăng Ký Kinh Doanh / HTX" hint="Bản scan PDF/Ảnh" url={vendor.businessLicenseUrl} />
-              <LegalDoc title="Căn Cước Công Dân (Mặt Trước)" hint="Bản scan mặt trước" url={vendor.idCardFrontUrl} />
-              <LegalDoc title="Căn Cước Công Dân (Mặt Sau)" hint="Bản scan mặt sau" url={vendor.idCardBackUrl} />
-              <LegalDoc title="Giấy QSD Đất / Hợp Đồng Liên Kết" hint="Bản scan hợp đồng" url={vendor.landUseCertUrl} />
+              <LegalDoc
+                title="Giấy Đăng Ký Kinh Doanh / HTX"
+                hint="Bản scan PDF/Ảnh"
+                url={vendor.businessLicenseUrl}
+                onOpen={() => vendor.businessLicenseUrl && setPreviewDoc({ title: 'Giấy Đăng Ký Kinh Doanh / HTX', url: vendor.businessLicenseUrl })}
+              />
+              <LegalDoc
+                title="Căn Cước Công Dân (Mặt Trước)"
+                hint="Bản scan mặt trước"
+                url={vendor.idCardFrontUrl}
+                onOpen={() => vendor.idCardFrontUrl && setPreviewDoc({ title: 'Căn Cước Công Dân (Mặt Trước)', url: vendor.idCardFrontUrl })}
+              />
+              <LegalDoc
+                title="Căn Cước Công Dân (Mặt Sau)"
+                hint="Bản scan mặt sau"
+                url={vendor.idCardBackUrl}
+                onOpen={() => vendor.idCardBackUrl && setPreviewDoc({ title: 'Căn Cước Công Dân (Mặt Sau)', url: vendor.idCardBackUrl })}
+              />
+              <LegalDoc
+                title="Giấy QSD Đất / Hợp Đồng Liên Kết"
+                hint="Bản scan hợp đồng"
+                url={vendor.landUseCertUrl}
+                onOpen={() => vendor.landUseCertUrl && setPreviewDoc({ title: 'Giấy QSD Đất / Hợp Đồng Liên Kết', url: vendor.landUseCertUrl })}
+              />
             </div>
           )}
 
@@ -567,6 +594,15 @@ const VendorDetailModal: React.FC<VendorDetailModalProps> = ({
           )}
         </div>
       </div>
+
+      {previewDoc && (
+        <AdminDocumentPreviewModal
+          url={previewDoc.url}
+          title={previewDoc.title}
+          subtitle={`${vendor.name} · Đại diện: ${vendor.representativeName || '—'}`}
+          onClose={() => setPreviewDoc(null)}
+        />
+      )}
     </div>
   );
 };

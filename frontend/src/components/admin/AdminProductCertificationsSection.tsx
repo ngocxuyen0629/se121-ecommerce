@@ -1,11 +1,12 @@
 import React, { useMemo, useState } from 'react';
-import { AlertTriangle, CheckCircle2, FileCheck, ImageOff, RotateCcw, XCircle } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, FileSearch, ImageOff, RotateCcw, XCircle } from 'lucide-react';
 import type {
   CertificationType,
   ProductCertLinkReviewItem,
   ProductCertLinkStatus,
 } from '../../types/admin';
 import { AdminReviewDecisionModal } from './AdminReviewDecisionModal';
+import { AdminDocumentPreviewModal } from './AdminDocumentPreviewModal';
 import './AdminCertReview.css';
 
 interface AdminProductCertificationsSectionProps {
@@ -64,6 +65,7 @@ export const AdminProductCertificationsSection: React.FC<AdminProductCertificati
 }) => {
   const [filterStatus, setFilterStatus] = useState<StatusFilter>('PENDING');
   const [decision, setDecision] = useState<Decision>(null);
+  const [previewLink, setPreviewLink] = useState<ProductCertLinkReviewItem | null>(null);
 
   const counts = useMemo(() => {
     const c: Record<StatusFilter, number> = { ALL: links.length, PENDING: 0, APPROVED: 0, REJECTED: 0 };
@@ -177,9 +179,9 @@ export const AdminProductCertificationsSection: React.FC<AdminProductCertificati
                 )}
 
                 {cert.documentUrl && (
-                  <a href={cert.documentUrl} target="_blank" rel="noreferrer" className="acr-doc-link">
-                    <FileCheck size={14} /> Mở bản scan giấy chứng nhận
-                  </a>
+                  <button type="button" className="acr-doc-btn acr-doc-btn--inline" onClick={() => setPreviewLink(l)}>
+                    <FileSearch size={15} /> Xem bản scan giấy chứng nhận
+                  </button>
                 )}
 
                 {!certUsable && (
@@ -287,6 +289,96 @@ export const AdminProductCertificationsSection: React.FC<AdminProductCertificati
           }}
         />
       )}
+
+      {previewLink && (
+        <AdminDocumentPreviewModal
+          url={previewLink.certification.documentUrl}
+          title={`${TYPE_LABEL[previewLink.certification.certificationType] ?? previewLink.certification.certificationType} · Số ${previewLink.certification.certificateCode}`}
+          subtitle={previewLink.vendorName || undefined}
+          onClose={() => setPreviewLink(null)}
+          aside={
+            <LinkCompareAside
+              link={previewLink}
+              onDecide={(mode) => {
+                setPreviewLink(null);
+                setDecision({ link: previewLink, mode });
+              }}
+            />
+          }
+        />
+      )}
     </div>
+  );
+};
+
+/** Cột đối chiếu cạnh bản scan: sản phẩm cần xác minh + dòng vendor chọn trên giấy */
+const LinkCompareAside: React.FC<{
+  link: ProductCertLinkReviewItem;
+  onDecide: (mode: 'approve' | 'reject') => void;
+}> = ({ link, onDecide }) => {
+  const cert = link.certification;
+  const scope = cert.scopeItems ?? [];
+  const certUsable = cert.status === 'APPROVED';
+
+  return (
+    <>
+      <span className={`admin-status-badge badge-${STATUS_BADGE[link.status]} acr-self-start`}>
+        {STATUS_LABEL[link.status]}
+      </span>
+
+      <div className="acr-product">
+        {link.productImageUrl ? (
+          <img className="acr-product__img" src={link.productImageUrl} alt="" />
+        ) : (
+          <span className="acr-product__img" aria-hidden="true">
+            <ImageOff size={18} />
+          </span>
+        )}
+        <div className="min-w-0">
+          <div className="acr-product__name">{link.productName}</div>
+          <div className="acr-muted">{link.categoryName || 'Chưa phân loại'}</div>
+        </div>
+      </div>
+
+      <div className="acr-claim">
+        Vendor chọn dòng <strong>“{link.scopeItem || 'không rõ'}”</strong> trên giấy cho sản phẩm này.
+      </div>
+
+      {scope.length > 0 && (
+        <div className="acr-scope">
+          <span className="acr-scope-label">Danh sách trên giấy</span>
+          <ul className="acr-scope-list">
+            {scope.map((item) => (
+              <li key={item} className={`acr-scope-chip ${sameItem(item, link.scopeItem) ? 'acr-scope-chip--hit' : ''}`}>
+                {item}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+
+      <p className="text-xs text-muted">Kiểm tra dòng được đánh dấu có thực sự ghi trên bản scan và đúng với sản phẩm.</p>
+
+      {link.status === 'PENDING' && (
+        <div className="flex gap-2">
+          <button
+            type="button"
+            className="admin-btn admin-btn-outline admin-btn-sm acr-btn"
+            onClick={() => onDecide('reject')}
+          >
+            <XCircle size={14} /> Từ chối
+          </button>
+          <button
+            type="button"
+            className="admin-btn admin-btn-primary admin-btn-sm acr-btn"
+            disabled={!certUsable}
+            title={!certUsable ? 'Giấy chứng nhận chưa được duyệt' : undefined}
+            onClick={() => onDecide('approve')}
+          >
+            <CheckCircle2 size={14} /> Xác minh
+          </button>
+        </div>
+      )}
+    </>
   );
 };
