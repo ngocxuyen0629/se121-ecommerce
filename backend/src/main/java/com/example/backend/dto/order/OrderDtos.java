@@ -21,6 +21,8 @@ public final class OrderDtos {
     @AllArgsConstructor
     public static class PreviewRequest {
         private String voucherCode;
+        // Các dòng giỏ hàng được chọn để đặt; bỏ trống = cả giỏ
+        private List<Long> cartItemIds;
     }
 
     @Getter
@@ -64,6 +66,9 @@ public final class OrderDtos {
         private PaymentMethod paymentMethod;
         private String voucherCode;
         private String note;
+        // Các dòng giỏ hàng được chọn để đặt; bỏ trống = cả giỏ
+        @Size(max = 200, message = "Chọn tối đa 200 sản phẩm mỗi lần đặt")
+        private List<Long> cartItemIds;
     }
 
     @Getter

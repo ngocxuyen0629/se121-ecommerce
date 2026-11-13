@@ -9,7 +9,26 @@ import static org.junit.jupiter.api.Assertions.*;
 class OrderIdempotencyTest {
 
     private static CreateRequest request(long address, PaymentMethod method, String voucher, String note) {
-        return new CreateRequest(address, method, voucher, note);
+        return new CreateRequest(address, method, voucher, note, null);
+    }
+
+    @Test
+    void selectedCartItemsArePartOfFingerprint() {
+        CreateRequest all = request(1, PaymentMethod.COD, null, null);
+        CreateRequest some = request(1, PaymentMethod.COD, null, null);
+        some.setCartItemIds(java.util.List.of(5L, 3L));
+        CreateRequest sameSome = request(1, PaymentMethod.COD, null, null);
+        sameSome.setCartItemIds(java.util.List.of(3L, 5L, 3L));
+        CreateRequest other = request(1, PaymentMethod.COD, null, null);
+        other.setCartItemIds(java.util.List.of(3L));
+        CreateRequest empty = request(1, PaymentMethod.COD, null, null);
+        empty.setCartItemIds(java.util.List.of());
+
+        assertNotEquals(OrderService.fingerprint(all), OrderService.fingerprint(some));
+        assertEquals(OrderService.fingerprint(some), OrderService.fingerprint(sameSome));
+        assertNotEquals(OrderService.fingerprint(some), OrderService.fingerprint(other));
+        // Danh sách rỗng = cả giỏ, khớp với đơn cũ không gửi cartItemIds
+        assertEquals(OrderService.fingerprint(all), OrderService.fingerprint(empty));
     }
 
     @Test

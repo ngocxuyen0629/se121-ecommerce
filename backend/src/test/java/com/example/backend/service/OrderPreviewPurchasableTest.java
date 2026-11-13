@@ -48,7 +48,7 @@ class OrderPreviewPurchasableTest {
         when(cartService.getOrCreateCart(7L)).thenReturn(cart);
         when(cartService.isPurchasable(item)).thenReturn(false);
 
-        IllegalArgumentException ex = assertThrows(IllegalArgumentException.class, () -> service.preview(7L, null));
+        IllegalArgumentException ex = assertThrows(IllegalArgumentException.class, () -> service.preview(7L, null, null));
         assertTrue(ex.getMessage().contains("Cải ngọt"));
     }
 }

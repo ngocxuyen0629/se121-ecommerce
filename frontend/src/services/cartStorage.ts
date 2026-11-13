@@ -1,4 +1,5 @@
-import type { CartItem } from './shoppingService';
+import { isLoggedIn, shoppingService } from './shoppingService';
+import type { Cart, CartItem } from './shoppingService';
 
 const CART_STORAGE_KEY = 'nongsanviet_cart_items';
 const CART_COUNT_EVENT = 'nongsanviet_cart_updated';
@@ -39,17 +40,6 @@ export function getStoredCartCount(): number {
 }
 
 /**
- * Kiểm tra xem người dùng đã đăng nhập chưa
- */
-function isUserLoggedIn(): boolean {
-  try {
-    return !!(localStorage.getItem('accessToken') || sessionStorage.getItem('accessToken'));
-  } catch {
-    return false;
-  }
-}
-
-/**
  * Xóa toàn bộ sản phẩm trong giỏ hàng cục bộ (khi đăng xuất)
  */
 export function clearStoredCartItems(): void {
@@ -62,85 +52,34 @@ export function clearStoredCartItems(): void {
 }
 
 /**
- * Thêm sản phẩm vào giỏ hàng cục bộ (chỉ cho phép khi đã đăng nhập)
+ * Giỏ trên server là nguồn dữ liệu chính; localStorage chỉ là bản sao của lần tải gần nhất
+ * (để hiện số trên header và hiển thị ngay khi mở trang).
  */
-export function addStoredCartItem(
-  product: {
-    id: number;
-    name: string;
-    price: number;
-    imageUrl?: string;
-    unit?: string;
-    /** Phân loại đã chọn: cùng sản phẩm khác phân loại là 2 dòng riêng */
-    variantId?: number | null;
-    variantName?: string | null;
-  },
-  quantity = 1,
-): CartItem[] {
-  if (!isUserLoggedIn()) {
+export function setCartFromServer(cart: Cart): CartItem[] {
+  const items = cart.items ?? [];
+  saveStoredCartItems(items);
+  return items;
+}
+
+/**
+ * Tải lại giỏ từ server và lưu vào bộ nhớ đệm. Lỗi mạng thì giữ nguyên bản đệm.
+ */
+export async function refreshCartFromServer(): Promise<CartItem[]> {
+  if (!isLoggedIn()) return getStoredCartItems();
+  try {
+    return setCartFromServer(await shoppingService.getCart());
+  } catch {
     return getStoredCartItems();
   }
-
-  const currentItems = getStoredCartItems();
-  const variantId = product.variantId ?? null;
-  const existingIndex = currentItems.findIndex(
-    (item) => item.productId === product.id && (item.variantId ?? null) === variantId,
-  );
-
-  let updated: CartItem[];
-  if (existingIndex >= 0) {
-    const existing = currentItems[existingIndex];
-    const newQty = existing.quantity + quantity;
-    updated = [...currentItems];
-    updated[existingIndex] = {
-      ...existing,
-      quantity: newQty,
-      lineTotal: existing.unitPrice * newQty,
-    };
-  } else {
-    const newItem: CartItem = {
-      id: Date.now() + Math.floor(Math.random() * 10000),
-      productId: product.id,
-      productName: product.name,
-      variantId,
-      variantName: product.variantName ?? null,
-      imageUrl: product.imageUrl || null,
-      unit: product.unit || 'Kg',
-      unitPrice: product.price,
-      quantity,
-      lineTotal: product.price * quantity,
-      available: true,
-    };
-    updated = [newItem, ...currentItems];
-  }
-
-  saveStoredCartItems(updated);
-  return updated;
 }
 
 /**
- * Cập nhật số lượng của một item
+ * Thêm vào giỏ trên server rồi lưu giỏ server trả về. Lỗi thì ném ra để trang hiển thị.
  */
-export function updateStoredCartQty(itemId: number, quantity: number): CartItem[] {
-  if (quantity < 1) return getStoredCartItems();
-  const currentItems = getStoredCartItems();
-  const updated = currentItems.map((item) =>
-    item.id === itemId
-      ? { ...item, quantity, lineTotal: item.unitPrice * quantity }
-      : item,
-  );
-  saveStoredCartItems(updated);
-  return updated;
-}
-
-/**
- * Xóa một sản phẩm khỏi giỏ hàng
- */
-export function removeStoredCartItem(itemId: number): CartItem[] {
-  const currentItems = getStoredCartItems();
-  const updated = currentItems.filter((item) => item.id !== itemId);
-  saveStoredCartItems(updated);
-  return updated;
+export async function addToServerCart(productId: number, quantity = 1, variantId?: number | null): Promise<Cart> {
+  const cart = await shoppingService.addToCart(productId, quantity, variantId);
+  setCartFromServer(cart);
+  return cart;
 }
 
 /**

@@ -12,7 +12,7 @@ import { OrderSuccessPage } from './pages/OrderSuccessPage';
 import { AdminPage } from './pages/AdminPage';
 import { VendorRegisterPage } from './pages/VendorRegisterPage';
 import { VendorChannelPage } from './pages/VendorChannelPage';
-import { clearStoredCartItems } from './services/cartStorage';
+import { clearStoredCartItems, refreshCartFromServer } from './services/cartStorage';
 import { userService } from './services/userService';
 import { authService } from './services/authService';
 import { chatStore } from './components/ai/chatStore';
@@ -467,7 +467,11 @@ function App() {
       <LoginPage
         initialTab={routeInfo.authTab}
         onNavigateHome={handleNavigateHome}
-        onLoginSuccess={(user) => setCurrentUser(user)}
+        onLoginSuccess={(user) => {
+          setCurrentUser(user);
+          // Giỏ hàng lưu trên server: tải về ngay để số trên header đúng
+          void refreshCartFromServer();
+        }}
       />
     );
   }

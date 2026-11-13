@@ -291,7 +291,7 @@ export const ProductPurchaseSection: FC<ProductPurchaseSectionProps> = ({
             type="button"
             className="pdetail-btn-buynow"
             onClick={onBuyNow}
-            disabled={currentStock <= 0}
+            disabled={isAddingCart || currentStock <= 0}
           >
             Mua ngay
           </button>

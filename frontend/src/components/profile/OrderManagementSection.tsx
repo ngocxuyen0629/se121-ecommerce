@@ -2,7 +2,7 @@ import { useState, useMemo, useEffect, type FC } from 'react';
 import { Download, ChevronLeft, ChevronRight, Inbox, Loader2, RefreshCw } from 'lucide-react';
 import type { Order, OrderStatus, MetricCardData, UserProfile } from '../../types/profile';
 import { shoppingService, UNIT_LABELS, type Order as BackendOrder } from '../../services/shoppingService';
-import { addStoredCartItem } from '../../services/cartStorage';
+import { addToServerCart } from '../../services/cartStorage';
 import { ProfileMetrics } from './ProfileMetrics';
 import { OrderFilterTabs } from './OrderFilterTabs';
 import { OrderCard } from './OrderCard';
@@ -331,46 +331,35 @@ export const OrderManagementSection: FC<OrderManagementSectionProps> = ({
     return filteredOrders.slice(start, start + PAGE_SIZE);
   }, [filteredOrders, safeCurrentPage]);
 
-  const handleReorder = (order: Order) => {
+  const handleReorder = async (order: Order) => {
     if (!order.items || order.items.length === 0) {
       onShowToast('Đơn hàng không có sản phẩm nào để mua lại.');
       return;
     }
 
-    try {
-      for (const item of order.items) {
-        const pId = item.productId || Number(item.id);
-        const qty = item.quantity && item.quantity > 0 ? item.quantity : 1;
-        const price =
-          item.unitPrice && item.unitPrice > 0
-            ? item.unitPrice
-            : item.price > 0
-            ? Math.round(item.price / qty)
-            : 35000;
-
-        addStoredCartItem(
-          {
-            id: pId,
-            name: item.name,
-            price: price,
-            imageUrl: item.imageUrl || undefined,
-            unit: item.unit || 'Kg',
-            variantId: item.variantId ?? null,
-            variantName: item.variantName ?? null,
-          },
-          qty
-        );
-
-        if (pId && !isNaN(pId)) {
-          shoppingService.addToCart(pId, qty, item.variantId).catch(() => {});
-        }
+    let added = 0;
+    let lastError = '';
+    // Thêm lần lượt vào giỏ trên server; giỏ server trả về được lưu lại sau mỗi lần thêm
+    for (const item of order.items) {
+      const pId = item.productId || Number(item.id);
+      const qty = item.quantity && item.quantity > 0 ? item.quantity : 1;
+      if (!pId || isNaN(pId)) continue;
+      try {
+        await addToServerCart(pId, qty, item.variantId);
+        added++;
+      } catch (err) {
+        lastError = err instanceof Error ? err.message : '';
       }
+    }
 
+    if (added === order.items.length) {
+      onShowToast(`Đã thêm ${added} món từ đơn ${order.orderCode} vào giỏ hàng!`);
+    } else if (added > 0) {
       onShowToast(
-        `Đã thêm ${order.items.length} món từ đơn ${order.orderCode} vào giỏ hàng!`
+        `Đã thêm ${added}/${order.items.length} món vào giỏ hàng. Một số sản phẩm không thêm được${lastError ? `: ${lastError}` : '.'}`,
       );
-    } catch {
-      onShowToast('Không thể thêm sản phẩm vào giỏ hàng. Vui lòng thử lại!');
+    } else {
+      onShowToast(lastError || 'Không thể thêm sản phẩm vào giỏ hàng. Vui lòng thử lại!');
     }
   };
 
