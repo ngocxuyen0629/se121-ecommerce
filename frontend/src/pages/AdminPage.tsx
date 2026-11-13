@@ -16,8 +16,6 @@ import { adminService } from '../services/adminService';
 
 import {
   mockBatches,
-  mockOrders,
-  mockVouchers,
   mockUsers,
   mockReviews,
 } from '../data/mockAdminData';
@@ -61,8 +59,12 @@ export const AdminPage: React.FC<AdminPageProps> = ({
   const [categories, setCategories] = useState<AdminCategoryItem[]>([]);
   const [products, setProducts] = useState<AdminProductItem[]>([]);
   const [batches, setBatches] = useState<AdminProductBatchItem[]>(mockBatches);
-  const [orders, setOrders] = useState<AdminOrderItem[]>(mockOrders);
-  const [vouchers, setVouchers] = useState<AdminVoucherItem[]>(mockVouchers);
+  const [orders, setOrders] = useState<AdminOrderItem[]>([]);
+  const [ordersLoading, setOrdersLoading] = useState(true);
+  const [ordersError, setOrdersError] = useState<string | null>(null);
+  const [vouchers, setVouchers] = useState<AdminVoucherItem[]>([]);
+  const [vouchersLoading, setVouchersLoading] = useState(true);
+  const [vouchersError, setVouchersError] = useState<string | null>(null);
   const [users, setUsers] = useState<AdminUserItem[]>(mockUsers);
   const [reviews, setReviews] = useState<AdminReviewItem[]>(mockReviews);
   const [, setLoadingProducts] = useState<boolean>(false);
@@ -114,6 +116,31 @@ export const AdminPage: React.FC<AdminPageProps> = ({
     }
   }, []);
 
+  // Đơn hàng và mã giảm giá — dữ liệu thật từ backend (không dùng dữ liệu mẫu)
+  const loadOrders = useCallback(async () => {
+    setOrdersLoading(true);
+    setOrdersError(null);
+    try {
+      setOrders(await adminService.getOrders());
+    } catch (e) {
+      setOrdersError(e instanceof Error ? e.message : 'Không tải được danh sách đơn hàng');
+    } finally {
+      setOrdersLoading(false);
+    }
+  }, []);
+
+  const loadVouchers = useCallback(async () => {
+    setVouchersLoading(true);
+    setVouchersError(null);
+    try {
+      setVouchers(await adminService.getVouchers());
+    } catch (e) {
+      setVouchersError(e instanceof Error ? e.message : 'Không tải được danh sách mã giảm giá');
+    } finally {
+      setVouchersLoading(false);
+    }
+  }, []);
+
   // Lần tải đầu (trạng thái loading khởi tạo = true); nút "Thử lại" dùng loadCertifications / loadCertLinks
   useEffect(() => {
     let active = true;
@@ -133,6 +160,16 @@ export const AdminPage: React.FC<AdminPageProps> = ({
       .then((data) => active && setCertLinks(data))
       .catch((e) => active && setCertLinksError(message(e, 'Không tải được danh sách cần xác minh')))
       .finally(() => active && setCertLinksLoading(false));
+    adminService
+      .getOrders()
+      .then((data) => active && setOrders(data))
+      .catch((e) => active && setOrdersError(message(e, 'Không tải được danh sách đơn hàng')))
+      .finally(() => active && setOrdersLoading(false));
+    adminService
+      .getVouchers()
+      .then((data) => active && setVouchers(data))
+      .catch((e) => active && setVouchersError(message(e, 'Không tải được danh sách mã giảm giá')))
+      .finally(() => active && setVouchersLoading(false));
     return () => {
       active = false;
     };
@@ -165,15 +202,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({
         setLoadingProducts(false);
       }
 
-      // 3. Tải mã giảm giá (Cần quyền Admin)
-      try {
-        const fetchedVouchers = await adminService.getVouchers();
-        if (fetchedVouchers.length > 0) {
-          setVouchers(fetchedVouchers);
-        }
-      } catch (voucherError) {
-        console.error('Lỗi khi tải vouchers:', voucherError);
-      }
+      // 3. Mã giảm giá: tải trong effect phía trên (loadVouchers để thử lại)
 
       // 4. Tải lô hàng (Cần quyền Admin)
       try {
@@ -200,15 +229,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({
         console.error('Lỗi khi tải lô hàng:', batchError);
       }
 
-      // 5. Tải đơn hàng (Cần quyền Admin)
-      try {
-        const fetchedOrders = await adminService.getOrders();
-        if (fetchedOrders.length > 0) {
-          setOrders(fetchedOrders);
-        }
-      } catch (orderError) {
-        console.error('Lỗi khi tải đơn hàng:', orderError);
-      }
+      // 5. Đơn hàng: tải trong effect phía trên (loadOrders để thử lại)
     };
 
     fetchInitialData();
@@ -464,6 +485,9 @@ export const AdminPage: React.FC<AdminPageProps> = ({
           {activeTab === 'orders' && (
             <AdminOrderSection
               orders={orders}
+              loading={ordersLoading}
+              error={ordersError}
+              onReload={() => void loadOrders()}
               selectedOrder={selectedOrder}
               onSelectOrder={setSelectedOrder}
               onUpdateOrderStatus={handleUpdateOrderStatus}
@@ -473,6 +497,9 @@ export const AdminPage: React.FC<AdminPageProps> = ({
           {activeTab === 'vouchers' && (
             <AdminVoucherSection
               vouchers={vouchers}
+              loading={vouchersLoading}
+              error={vouchersError}
+              onReload={() => void loadVouchers()}
               onCreateVoucher={handleCreateVoucher}
               onToggleVoucherStatus={handleToggleVoucherStatus}
             />

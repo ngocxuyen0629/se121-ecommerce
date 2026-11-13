@@ -14,15 +14,22 @@ import {
   Eye,
 } from 'lucide-react';
 import type { AdminVoucherItem, DiscountType } from '../../types/admin';
+import './AdminCertReview.css';
 
 interface AdminVoucherSectionProps {
   vouchers: AdminVoucherItem[];
+  loading?: boolean;
+  error?: string | null;
+  onReload?: () => void;
   onCreateVoucher: (newVoucher: Omit<AdminVoucherItem, 'id' | 'usedCount'>) => void;
   onToggleVoucherStatus: (voucherId: number) => void;
 }
 
 export const AdminVoucherSection: React.FC<AdminVoucherSectionProps> = ({
   vouchers,
+  loading,
+  error,
+  onReload,
   onCreateVoucher,
   onToggleVoucherStatus,
 }) => {
@@ -112,9 +119,25 @@ export const AdminVoucherSection: React.FC<AdminVoucherSectionProps> = ({
       </div>
 
       {/* Vouchers Grid */}
+      {loading ? (
+        <div className="acr-state">Đang tải danh sách mã giảm giá...</div>
+      ) : error ? (
+        <div className="acr-state acr-state--error">
+          {error}
+          {onReload && (
+            <div>
+              <button type="button" className="admin-btn admin-btn-outline admin-btn-sm" onClick={onReload}>
+                Thử lại
+              </button>
+            </div>
+          )}
+        </div>
+      ) : vouchers.length === 0 ? (
+        <div className="acr-state">Chưa có mã giảm giá nào. Bấm "Tạo Voucher Mới" để thêm.</div>
+      ) : (
       <div className="admin-voucher-grid">
         {vouchers.map((v) => {
-          const usedPct = Math.round((v.usedCount / v.usageLimit) * 100);
+          const usedPct = v.usageLimit > 0 ? Math.round((v.usedCount / v.usageLimit) * 100) : 0;
           return (
             <div key={v.id} className="admin-voucher-card">
               <div className="admin-voucher-card-top">
@@ -180,6 +203,7 @@ export const AdminVoucherSection: React.FC<AdminVoucherSectionProps> = ({
           );
         })}
       </div>
+      )}
 
       {/* MODAL TẠO VOUCHER MỚI (PREMIUM REDESIGNED WITH LIVE TICKET PREVIEW) */}
       {showCreateModal && (

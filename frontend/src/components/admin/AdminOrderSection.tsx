@@ -8,9 +8,13 @@ import {
   Search,
 } from 'lucide-react';
 import type { AdminOrderItem, OrderStatus } from '../../types/admin';
+import './AdminCertReview.css';
 
 interface AdminOrderSectionProps {
   orders: AdminOrderItem[];
+  loading?: boolean;
+  error?: string | null;
+  onReload?: () => void;
   selectedOrder: AdminOrderItem | null;
   onSelectOrder: (order: AdminOrderItem | null) => void;
   onUpdateOrderStatus: (orderId: number, newStatus: OrderStatus) => void;
@@ -18,6 +22,9 @@ interface AdminOrderSectionProps {
 
 export const AdminOrderSection: React.FC<AdminOrderSectionProps> = ({
   orders,
+  loading,
+  error,
+  onReload,
   selectedOrder,
   onSelectOrder,
   onUpdateOrderStatus,
@@ -120,6 +127,22 @@ export const AdminOrderSection: React.FC<AdminOrderSectionProps> = ({
       </div>
 
       {/* Orders Table */}
+      {loading ? (
+        <div className="acr-state">Đang tải danh sách đơn hàng...</div>
+      ) : error ? (
+        <div className="acr-state acr-state--error">
+          {error}
+          {onReload && (
+            <div>
+              <button type="button" className="admin-btn admin-btn-outline admin-btn-sm" onClick={onReload}>
+                Thử lại
+              </button>
+            </div>
+          )}
+        </div>
+      ) : orders.length === 0 ? (
+        <div className="acr-state">Chưa có đơn hàng nào.</div>
+      ) : (
       <div className="admin-card">
         <div className="admin-table-responsive">
           <table className="admin-table">
@@ -206,6 +229,7 @@ export const AdminOrderSection: React.FC<AdminOrderSectionProps> = ({
           </table>
         </div>
       </div>
+      )}
 
       {/* DRAWER / MODAL CHI TIẾT ĐƠN HÀNG */}
       {selectedOrder && (
