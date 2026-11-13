@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type FC } from 'react';
+import { useEffect, useEffectEvent, useRef, useState, type FC } from 'react';
 import {
   ShieldCheck,
   Truck,
@@ -20,6 +20,7 @@ import {
   formatVnd,
   type CartItem,
   type CheckoutGroup,
+  type CheckoutPreview,
   type Order,
 } from '../services/shoppingService';
 import {
@@ -264,34 +265,50 @@ export const CheckoutPage: FC<CheckoutPageProps> = ({
     }
   };
 
+  // Áp dụng kết quả tính tiền từ backend
+  const applyPreview = (preview: CheckoutPreview) => {
+    setServerSubtotal(preview.subtotal);
+    setServerShipping(preview.shippingFee);
+    setShipGroups(preview.groups ?? []);
+    setVoucherDiscount(preview.discountAmount);
+    setServerTotal(preview.totalAmount);
+    if (preview.voucherCode) {
+      setVoucherApplied(true);
+      setAppliedVoucherCode(preview.voucherCode);
+    }
+  };
+
+  const handlePreviewError = (err: unknown, vCode?: string) => {
+    if (vCode) {
+      setVoucherApplied(false);
+      setAppliedVoucherCode('');
+      setVoucherDiscount(0);
+      setVoucherError(err instanceof Error ? err.message : 'Mã giảm giá không hợp lệ hoặc đã hết hạn');
+    }
+  };
+
   // Đồng bộ lại tính tiền từ backend
   const refreshPreview = async (vCode?: string) => {
     if (!loggedIn || items.length === 0) return;
     try {
-      const preview = await shoppingService.previewCheckout(vCode || undefined);
-      setServerSubtotal(preview.subtotal);
-      setServerShipping(preview.shippingFee);
-      setShipGroups(preview.groups ?? []);
-      setVoucherDiscount(preview.discountAmount);
-      setServerTotal(preview.totalAmount);
-      if (preview.voucherCode) {
-        setVoucherApplied(true);
-        setAppliedVoucherCode(preview.voucherCode);
-      }
+      applyPreview(await shoppingService.previewCheckout(vCode || undefined));
     } catch (err) {
-      if (vCode) {
-        setVoucherApplied(false);
-        setAppliedVoucherCode('');
-        setVoucherDiscount(0);
-        setVoucherError(err instanceof Error ? err.message : 'Mã giảm giá không hợp lệ hoặc đã hết hạn');
-      }
+      handlePreviewError(err, vCode);
     }
   };
 
+  // Effect event: dùng mã voucher mới nhất nhưng không chạy lại effect khi mã voucher đổi
+  const getAppliedVoucherCode = useEffectEvent(() => appliedVoucherCode || undefined);
+  const onPreviewLoaded = useEffectEvent((preview: CheckoutPreview) => applyPreview(preview));
+  const onPreviewFailed = useEffectEvent((err: unknown, vCode?: string) => handlePreviewError(err, vCode));
+
   useEffect(() => {
-    if (loggedIn && items.length > 0) {
-      refreshPreview(appliedVoucherCode || undefined);
-    }
+    if (!loggedIn || items.length === 0) return;
+    const vCode = getAppliedVoucherCode();
+    shoppingService
+      .previewCheckout(vCode)
+      .then(onPreviewLoaded)
+      .catch((err) => onPreviewFailed(err, vCode));
   }, [items.length, loggedIn]);
 
   // Cập nhật số lượng

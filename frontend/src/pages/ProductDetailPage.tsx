@@ -197,7 +197,9 @@ export const ProductDetailPage: FC<ProductDetailPageProps> = ({
             } else {
               sessionStorage.setItem('user', JSON.stringify(merged));
             }
-          } catch {}
+          } catch {
+            // Bỏ qua: dữ liệu user trong storage hỏng thì giữ nguyên
+          }
         }
       })
       .catch(() => {});
@@ -295,19 +297,27 @@ export const ProductDetailPage: FC<ProductDetailPageProps> = ({
   }, [product.id]);
 
   // 3. Attributes & SKU Selection
-  const [selectedAttributes, setSelectedAttributes] = useState<Record<string, string>>({});
-
-  useEffect(() => {
+  const getDefaultAttributes = (attributes: DetailedProduct['attributes']) => {
     const defaults: Record<string, string> = {};
-    if (product.attributes && product.attributes.length > 0) {
-      product.attributes.forEach((attr) => {
+    if (attributes && attributes.length > 0) {
+      attributes.forEach((attr) => {
         if (attr.options.length > 0) {
           defaults[attr.name] = attr.options[0].value;
         }
       });
     }
-    setSelectedAttributes(defaults);
-  }, [product.id, product.attributes]);
+    return defaults;
+  };
+  const [selectedAttributes, setSelectedAttributes] = useState<Record<string, string>>(() =>
+    getDefaultAttributes(product.attributes),
+  );
+
+  // Đổi sản phẩm (hoặc danh sách thuộc tính) thì chọn lại giá trị mặc định ngay trong lúc render
+  const [attributesSource, setAttributesSource] = useState({ id: product.id, attributes: product.attributes });
+  if (attributesSource.id !== product.id || attributesSource.attributes !== product.attributes) {
+    setAttributesSource({ id: product.id, attributes: product.attributes });
+    setSelectedAttributes(getDefaultAttributes(product.attributes));
+  }
 
   const handleSelectAttribute = (attrName: string, value: string) => {
     setSelectedAttributes((prev) => ({

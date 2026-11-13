@@ -90,7 +90,9 @@ export const HomePage: FC<HomePageProps> = ({
           } else {
             sessionStorage.setItem('user', JSON.stringify(merged));
           }
-        } catch {}
+        } catch {
+          // Bỏ qua: dữ liệu user trong storage hỏng thì giữ nguyên
+        }
       }
     }).catch(() => {
       // Ignored if offline or session expired

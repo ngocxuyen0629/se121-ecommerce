@@ -57,10 +57,12 @@ export const CartPage: FC<CartPageProps> = ({
     () => currentUser ?? readUserFromStorage()
   );
 
-  // Đồng bộ khi prop thay đổi
-  useEffect(() => {
+  // Đồng bộ khi prop thay đổi (điều chỉnh state ngay trong lúc render)
+  const [prevCurrentUser, setPrevCurrentUser] = useState(currentUser);
+  if (currentUser !== prevCurrentUser) {
+    setPrevCurrentUser(currentUser);
     setActiveUser(currentUser ?? readUserFromStorage());
-  }, [currentUser]);
+  }
 
   // Lắng nghe storage event (đăng nhập từ tab khác hoặc trang khác)
   useEffect(() => {
@@ -89,6 +91,9 @@ export const CartPage: FC<CartPageProps> = ({
     }).catch(() => {});
   }, [loggedIn]);
 
+  const [items, setItems] = useState<CartItem[]>(() => getStoredCartItems());
+  const [selectedIds, setSelectedIds] = useState<Set<number>>(() => new Set(getStoredCartItems().map((i) => i.id)));
+
   // Đồng bộ giỏ hàng từ backend nếu đã đăng nhập
   useEffect(() => {
     if (!loggedIn) return;
@@ -107,8 +112,6 @@ export const CartPage: FC<CartPageProps> = ({
       .catch(() => {});
   }, [loggedIn]);
 
-  const [items, setItems] = useState<CartItem[]>(() => getStoredCartItems());
-  const [selectedIds, setSelectedIds] = useState<Set<number>>(() => new Set(getStoredCartItems().map((i) => i.id)));
   const [appliedVoucher, setAppliedVoucher] = useState(false);
   const [loading, setLoading] = useState(false);
   const [cartCount, setCartCount] = useState<number>(() => getStoredCartCount());
@@ -135,22 +138,10 @@ export const CartPage: FC<CartPageProps> = ({
 
   // Subscribe to cart storage events for real-time sync
   useEffect(() => {
-    reloadFromStorage();
     const unsubscribe = subscribeCartCount((count) => {
       setCartCount(count);
       // Also reload the items list whenever cart changes
-      const stored = getStoredCartItems();
-      setItems(stored);
-      setSelectedIds((prev) => {
-        const next = new Set(prev);
-        stored.forEach((item) => {
-          if (!next.has(item.id)) next.add(item.id);
-        });
-        next.forEach((id) => {
-          if (!stored.find((i) => i.id === id)) next.delete(id);
-        });
-        return next;
-      });
+      reloadFromStorage();
     });
     return unsubscribe;
   }, [reloadFromStorage]);

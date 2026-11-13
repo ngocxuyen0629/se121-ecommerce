@@ -53,8 +53,8 @@ export const LoginPage: FC<LoginPageProps> = ({ initialTab = 'login', onNavigate
           window.location.href = '/';
         }
       }, 1000);
-    } catch (error: any) {
-      showToast(error.message || 'Đăng nhập thất bại. Vui lòng kiểm tra lại!', 'info');
+    } catch (error: unknown) {
+      showToast((error instanceof Error && error.message) || 'Đăng nhập thất bại. Vui lòng kiểm tra lại!', 'info');
     }
   };
 
@@ -74,8 +74,8 @@ export const LoginPage: FC<LoginPageProps> = ({ initialTab = 'login', onNavigate
       setTimeout(() => {
         setActiveTab('login');
       }, 1500);
-    } catch (error: any) {
-      showToast(error.message || 'Đăng ký thất bại. Vui lòng kiểm tra lại!', 'info');
+    } catch (error: unknown) {
+      showToast((error instanceof Error && error.message) || 'Đăng ký thất bại. Vui lòng kiểm tra lại!', 'info');
     }
   };
 

@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo, type FC } from 'react';
+import { useState, useMemo, type FC } from 'react';
 import {
   Leaf,
   Sparkles,
@@ -37,10 +37,12 @@ export const ProductImageGallery: FC<ProductImageGalleryProps> = ({
 }) => {
   const [activeImageIndex, setActiveImageIndex] = useState<number>(0);
 
-  // Reset image index when images list change
-  useEffect(() => {
+  // Reset image index when images list change (điều chỉnh state ngay trong lúc render)
+  const [prevImages, setPrevImages] = useState(images);
+  if (images !== prevImages) {
+    setPrevImages(images);
     setActiveImageIndex(0);
-  }, [images]);
+  }
 
   // Sản phẩm chưa có ảnh: hiện khung trống trung tính, không dùng ảnh minh họa của sản phẩm khác
   const activeImage = useMemo<ProductImage | null>(() => {
