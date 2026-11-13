@@ -3,102 +3,125 @@ import {
   CheckCircle2,
   XCircle,
   Phone,
-  Building,
+  Mail,
   Award,
   Eye,
   ExternalLink,
   Search,
+  Lock,
+  Unlock,
+  FileText,
+  RefreshCw,
 } from 'lucide-react';
-import type { VendorItem, VendorStatus, VendorCertificationItem } from '../../types/admin';
+import type {
+  VendorItem,
+  VendorStatus,
+  VendorAdminAction,
+  VendorCertificationItem,
+} from '../../types/admin';
+import { VendorAvatar } from './VendorAvatar';
+import { getBusinessTypeLabel } from './vendorLabels';
+import './AdminCertReview.css';
 
 interface AdminVendorSectionProps {
   vendors: VendorItem[];
+  loading?: boolean;
+  error?: string | null;
+  onReload?: () => void;
   certifications: VendorCertificationItem[];
-  onUpdateVendorStatus: (vendorId: number, newStatus: VendorStatus, reason?: string) => void;
+  /** Gọi API; lỗi được ném ra để hộp thoại hiển thị */
+  onUpdateVendorStatus: (vendorId: number, action: VendorAdminAction, reason?: string) => Promise<void>;
   selectedVendor: VendorItem | null;
   onSelectVendor: (vendor: VendorItem | null) => void;
 }
 
+type FilterKey = 'ALL' | VendorStatus;
+
+const FILTERS: { key: FilterKey; label: string }[] = [
+  { key: 'ALL', label: 'Tất cả' },
+  { key: 'PENDING_APPROVAL', label: 'Chờ duyệt' },
+  { key: 'APPROVED', label: 'Đang hoạt động' },
+  { key: 'LOCKED', label: 'Đã khóa' },
+  { key: 'REJECTED', label: 'Bị từ chối' },
+];
+
+const getVendorStatusBadge = (status: VendorStatus) => {
+  switch (status) {
+    case 'PENDING_APPROVAL':
+      return <span className="admin-status-badge badge-amber">Chờ Xét Duyệt</span>;
+    case 'APPROVED':
+      return <span className="admin-status-badge badge-green">Đang Hoạt Động</span>;
+    case 'LOCKED':
+      return <span className="admin-status-badge badge-slate">Đã Khóa</span>;
+    case 'REJECTED':
+      return <span className="admin-status-badge badge-red">Đã Từ Chối</span>;
+    default:
+      return null;
+  }
+};
+
+const isPdf = (url: string) => /\.pdf($|[?#])/i.test(url);
+
+const fullAddress = (v: VendorItem) =>
+  [v.address, v.ward, v.district, v.province].filter((p) => p && p.trim()).join(', ');
+
+const hasCoords = (v: VendorItem) => v.latitude !== null && v.longitude !== null;
+
+/** Một tài liệu pháp lý: ảnh xem trước, PDF thì hiện liên kết mở file */
+const LegalDoc: React.FC<{ title: string; hint: string; url: string | null }> = ({ title, hint, url }) => (
+  <div className="admin-doc-card">
+    <div className="admin-doc-header">
+      <span className="font-semibold text-sm">{title}</span>
+      <span className="text-xs text-muted">{hint}</span>
+    </div>
+    <div className="admin-doc-preview-wrapper">
+      {!url ? (
+        <div className="admin-doc-empty">Nhà vườn chưa nộp tài liệu này</div>
+      ) : isPdf(url) ? (
+        <a href={url} target="_blank" rel="noreferrer" className="admin-doc-empty admin-doc-link">
+          <FileText size={28} />
+          <span>Tệp PDF — bấm để mở</span>
+        </a>
+      ) : (
+        <a href={url} target="_blank" rel="noreferrer" title="Mở ảnh gốc">
+          <img src={url} alt={title} className="admin-doc-img" />
+        </a>
+      )}
+    </div>
+  </div>
+);
+
 export const AdminVendorSection: React.FC<AdminVendorSectionProps> = ({
   vendors,
+  loading,
+  error,
+  onReload,
   certifications,
   onUpdateVendorStatus,
   selectedVendor,
   onSelectVendor,
 }) => {
-  const [filterStatus, setFilterStatus] = useState<string>('ALL');
+  const [filterStatus, setFilterStatus] = useState<FilterKey>('ALL');
   const [searchFilter, setSearchFilter] = useState('');
-  const [rejectionNote, setRejectionNote] = useState('');
-  const [activeTabModal, setActiveTabModal] = useState<'info' | 'legal' | 'certs'>('info');
 
+  const keyword = searchFilter.trim().toLowerCase();
   const filteredVendors = vendors.filter((v) => {
     const matchesStatus = filterStatus === 'ALL' || v.status === filterStatus;
     const matchesSearch =
-      v.name.toLowerCase().includes(searchFilter.toLowerCase()) ||
-      v.representativeName.toLowerCase().includes(searchFilter.toLowerCase()) ||
-      v.phoneNumber.includes(searchFilter) ||
-      v.province.toLowerCase().includes(searchFilter.toLowerCase());
+      !keyword ||
+      [v.name, v.representativeName, v.phoneNumber, v.email, v.province]
+        .some((field) => field.toLowerCase().includes(keyword));
     return matchesStatus && matchesSearch;
   });
 
-  const getStatusBadge = (status: VendorStatus) => {
-    switch (status) {
-      case 'PENDING_APPROVAL':
-        return <span className="admin-status-badge badge-amber">Chờ Xét Duyệt</span>;
-      case 'VERIFIED':
-        return <span className="admin-status-badge badge-blue">Đã Xác Minh Pháp Lý</span>;
-      case 'APPROVED':
-        return <span className="admin-status-badge badge-green">Đã Phê Duyệt Sàn</span>;
-      case 'REJECTED':
-        return <span className="admin-status-badge badge-red">Đã Từ Chối</span>;
-      default:
-        return null;
-    }
-  };
+  const countBy = (key: FilterKey) =>
+    key === 'ALL' ? vendors.length : vendors.filter((v) => v.status === key).length;
 
-  const getBusinessTypeLabel = (type: string) => {
-    switch (type) {
-      case 'INDIVIDUAL':
-        return 'Hộ Nông Dân Cá Thể';
-      case 'COOPERATIVE':
-        return 'Hợp Tác Xã (HTX)';
-      case 'ENTERPRISE':
-        return 'Doanh Nghiệp / Trang Trại';
-      default:
-        return type;
-    }
-  };
-
-  const vendorCerts = selectedVendor
-    ? certifications.filter((c) => c.vendorId === selectedVendor.id)
-    : [];
-
-  const handleApprove = () => {
-    if (!selectedVendor) return;
-    onUpdateVendorStatus(selectedVendor.id, 'APPROVED');
-    onSelectVendor(null);
-  };
-
-  const handleVerify = () => {
-    if (!selectedVendor) return;
-    onUpdateVendorStatus(selectedVendor.id, 'VERIFIED');
-    onSelectVendor(null);
-  };
-
-  const handleReject = () => {
-    if (!selectedVendor) return;
-    if (!rejectionNote.trim()) {
-      alert('Vui lòng nhập lý do từ chối để thông báo cho nông hộ!');
-      return;
-    }
-    onUpdateVendorStatus(selectedVendor.id, 'REJECTED', rejectionNote);
-    onSelectVendor(null);
-    setRejectionNote('');
-  };
+  const certCountOf = (vendorId: number) => certifications.filter((c) => c.vendorId === vendorId).length;
 
   return (
     <div className="admin-section-container">
-      {/* Header & Stats summary */}
+      {/* Header */}
       <div className="admin-section-header">
         <div>
           <h1 className="admin-page-title">Quản Lý & Xét Duyệt Đối Tác Nông Nghiệp</h1>
@@ -106,56 +129,39 @@ export const AdminVendorSection: React.FC<AdminVendorSectionProps> = ({
             Kiểm tra thông tin pháp nhân (CCCD, ĐKKD, Quyền sử dụng đất) và phê duyệt gian hàng cho Nông hộ / HTX.
           </p>
         </div>
+        {onReload && (
+          <button
+            type="button"
+            className="admin-btn admin-btn-outline admin-btn-sm"
+            onClick={onReload}
+            disabled={loading}
+          >
+            <RefreshCw size={14} className="mr-1" />
+            Tải lại
+          </button>
+        )}
       </div>
 
       {/* Filter Tabs & Search Bar */}
       <div className="admin-filter-bar">
         <div className="admin-tabs-list">
-          <button
-            className={`admin-tab-btn ${filterStatus === 'ALL' ? 'is-active' : ''}`}
-            onClick={() => setFilterStatus('ALL')}
-          >
-            Tất cả ({vendors.length})
-          </button>
-          <button
-            className={`admin-tab-btn ${filterStatus === 'PENDING_APPROVAL' ? 'is-active' : ''}`}
-            onClick={() => setFilterStatus('PENDING_APPROVAL')}
-          >
-            Chờ duyệt (
-            {vendors.filter((v) => v.status === 'PENDING_APPROVAL').length}
-            )
-          </button>
-          <button
-            className={`admin-tab-btn ${filterStatus === 'VERIFIED' ? 'is-active' : ''}`}
-            onClick={() => setFilterStatus('VERIFIED')}
-          >
-            Đã xác minh (
-            {vendors.filter((v) => v.status === 'VERIFIED').length}
-            )
-          </button>
-          <button
-            className={`admin-tab-btn ${filterStatus === 'APPROVED' ? 'is-active' : ''}`}
-            onClick={() => setFilterStatus('APPROVED')}
-          >
-            Đã kích hoạt sàn (
-            {vendors.filter((v) => v.status === 'APPROVED').length}
-            )
-          </button>
-          <button
-            className={`admin-tab-btn ${filterStatus === 'REJECTED' ? 'is-active' : ''}`}
-            onClick={() => setFilterStatus('REJECTED')}
-          >
-            Bị từ chối (
-            {vendors.filter((v) => v.status === 'REJECTED').length}
-            )
-          </button>
+          {FILTERS.map((f) => (
+            <button
+              key={f.key}
+              type="button"
+              className={`admin-tab-btn ${filterStatus === f.key ? 'is-active' : ''}`}
+              onClick={() => setFilterStatus(f.key)}
+            >
+              {f.label} ({countBy(f.key)})
+            </button>
+          ))}
         </div>
 
         <div className="admin-filter-search">
           <Search size={15} className="admin-filter-search-icon" />
           <input
             type="text"
-            placeholder="Tìm theo tên cơ sở, đại diện, SĐT, tỉnh thành..."
+            placeholder="Tìm theo tên cơ sở, đại diện, SĐT, email, tỉnh thành..."
             value={searchFilter}
             onChange={(e) => setSearchFilter(e.target.value)}
             className="admin-input-sm"
@@ -164,334 +170,403 @@ export const AdminVendorSection: React.FC<AdminVendorSectionProps> = ({
       </div>
 
       {/* Vendor Table */}
-      <div className="admin-card">
-        <div className="admin-table-responsive">
-          <table className="admin-table">
-            <thead>
-              <tr>
-                <th>Cơ Sở / Nông Hộ</th>
-                <th>Người Đại Diện & SĐT</th>
-                <th>Loại Hình</th>
-                <th>Khu Vực Sản Xuất</th>
-                <th>Tọa Độ GPS</th>
-                <th>Chứng Nhận</th>
-                <th>Trạng Thái</th>
-                <th>Thao Tác</th>
-              </tr>
-            </thead>
-            <tbody>
-              {filteredVendors.map((vendor) => (
-                <tr key={vendor.id} className="hover:bg-sand-light">
-                  <td>
-                    <div className="flex items-center gap-3">
-                      <img
-                        src={vendor.avatarUrl}
-                        alt={vendor.name}
-                        className="admin-table-avatar"
-                      />
-                      <div>
-                        <div className="font-semibold text-ink">{vendor.name}</div>
-                        <div className="text-xs text-muted">ID: #{vendor.id} • {vendor.productsCount || 0} sản phẩm</div>
-                      </div>
-                    </div>
-                  </td>
-                  <td>
-                    <div className="font-medium text-ink">{vendor.representativeName}</div>
-                    <div className="text-xs text-muted flex items-center gap-1">
-                      <Phone size={12} /> {vendor.phoneNumber}
-                    </div>
-                  </td>
-                  <td>
-                    <span className="admin-tag-pill">
-                      {getBusinessTypeLabel(vendor.businessType)}
-                    </span>
-                  </td>
-                  <td>
-                    <div className="text-sm font-medium text-ink">{vendor.province}</div>
-                    <div className="text-xs text-muted">{vendor.district}</div>
-                  </td>
-                  <td>
-                    <div className="text-xs font-mono text-muted">
-                      {vendor.latitude.toFixed(4)}, {vendor.longitude.toFixed(4)}
-                    </div>
-                  </td>
-                  <td>
-                    <span className="admin-tag-pill bg-purple-50 text-purple-700 font-semibold">
-                      <Award size={12} className="inline mr-1" />
-                      {vendor.certificationsCount || 0} chứng chỉ
-                    </span>
-                  </td>
-                  <td>{getStatusBadge(vendor.status)}</td>
-                  <td>
-                    <button
-                      className="admin-btn admin-btn-outline admin-btn-xs"
-                      onClick={() => onSelectVendor(vendor)}
-                    >
-                      <Eye size={13} className="mr-1" />
-                      Chi tiết hồ sơ
-                    </button>
-                  </td>
-                </tr>
-              ))}
-              {filteredVendors.length === 0 && (
-                <tr>
-                  <td colSpan={8} className="text-center py-8 text-muted">
-                    Không tìm thấy nông hộ nào phù hợp với điều kiện lọc.
-                  </td>
-                </tr>
-              )}
-            </tbody>
-          </table>
+      {loading ? (
+        <div className="acr-state">Đang tải danh sách nhà vườn...</div>
+      ) : error ? (
+        <div className="acr-state acr-state--error">
+          {error}
+          {onReload && (
+            <div className="mt-3">
+              <button type="button" className="admin-btn admin-btn-outline admin-btn-sm" onClick={onReload}>
+                Thử lại
+              </button>
+            </div>
+          )}
         </div>
-      </div>
+      ) : (
+        <div className="admin-card">
+          <div className="admin-table-responsive">
+            <table className="admin-table">
+              <thead>
+                <tr>
+                  <th>Cơ Sở / Nông Hộ</th>
+                  <th>Người Đại Diện & SĐT</th>
+                  <th>Loại Hình</th>
+                  <th>Khu Vực Sản Xuất</th>
+                  <th>Tọa Độ GPS</th>
+                  <th>Chứng Nhận</th>
+                  <th>Trạng Thái</th>
+                  <th>Thao Tác</th>
+                </tr>
+              </thead>
+              <tbody>
+                {filteredVendors.map((vendor) => (
+                  <tr key={vendor.id} className="hover:bg-sand-light">
+                    <td>
+                      <div className="flex items-center gap-3">
+                        <VendorAvatar vendor={vendor} className="admin-table-avatar" />
+                        <div>
+                          <div className="font-semibold text-ink">{vendor.name}</div>
+                          <div className="text-xs text-muted">
+                            ID: #{vendor.id}
+                            {vendor.createdAt &&
+                              ` • Nộp ${new Date(vendor.createdAt).toLocaleDateString('vi-VN')}`}
+                          </div>
+                        </div>
+                      </div>
+                    </td>
+                    <td>
+                      <div className="font-medium text-ink">{vendor.representativeName || '—'}</div>
+                      <div className="text-xs text-muted flex items-center gap-1">
+                        <Phone size={12} /> {vendor.phoneNumber || '—'}
+                      </div>
+                    </td>
+                    <td>
+                      <span className="admin-tag-pill">{getBusinessTypeLabel(vendor.businessType)}</span>
+                    </td>
+                    <td>
+                      <div className="text-sm font-medium text-ink">{vendor.province || '—'}</div>
+                      <div className="text-xs text-muted">{vendor.district}</div>
+                    </td>
+                    <td>
+                      <div className="text-xs font-mono text-muted">
+                        {hasCoords(vendor)
+                          ? `${vendor.latitude!.toFixed(4)}, ${vendor.longitude!.toFixed(4)}`
+                          : 'Chưa khai báo'}
+                      </div>
+                    </td>
+                    <td>
+                      <span className="admin-tag-pill bg-purple-50 text-purple-700 font-semibold">
+                        <Award size={12} className="inline mr-1" />
+                        {certCountOf(vendor.id)} chứng chỉ
+                      </span>
+                    </td>
+                    <td>{getVendorStatusBadge(vendor.status)}</td>
+                    <td>
+                      <button
+                        type="button"
+                        className="admin-btn admin-btn-outline admin-btn-xs"
+                        onClick={() => onSelectVendor(vendor)}
+                      >
+                        <Eye size={13} className="mr-1" />
+                        Chi tiết hồ sơ
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+                {filteredVendors.length === 0 && (
+                  <tr>
+                    <td colSpan={8} className="text-center py-8 text-muted">
+                      {vendors.length === 0
+                        ? 'Chưa có nhà vườn nào đăng ký mở gian hàng.'
+                        : 'Không tìm thấy nông hộ nào phù hợp với điều kiện lọc.'}
+                    </td>
+                  </tr>
+                )}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
 
-      {/* MODAL CHI TIẾT HỒ SƠ PHÁP LÝ & DUYỆT VENDOR */}
+      {/* key theo id: đổi hồ sơ khác thì ghi chú / lỗi của hộp thoại được làm mới */}
       {selectedVendor && (
-        <div className="admin-modal-backdrop" onClick={() => onSelectVendor(null)}>
-          <div
-            className="admin-modal-dialog admin-modal-lg"
-            onClick={(e) => e.stopPropagation()}
-          >
-            {/* Modal Header */}
-            <div className="admin-modal-header">
-              <div className="flex items-center gap-3">
-                <img
-                  src={selectedVendor.avatarUrl}
-                  alt={selectedVendor.name}
-                  className="w-12 h-12 rounded-full object-cover border"
-                />
-                <div>
-                  <h2 className="admin-modal-title">{selectedVendor.name}</h2>
-                  <div className="flex items-center gap-2 mt-1">
-                    {getStatusBadge(selectedVendor.status)}
-                    <span className="text-xs text-muted">
-                      Ngày nộp hồ sơ: {new Date(selectedVendor.createdAt).toLocaleDateString('vi-VN')}
-                    </span>
-                  </div>
-                </div>
+        <VendorDetailModal
+          key={selectedVendor.id}
+          vendor={selectedVendor}
+          certifications={certifications.filter((c) => c.vendorId === selectedVendor.id)}
+          onUpdateVendorStatus={onUpdateVendorStatus}
+          onClose={() => onSelectVendor(null)}
+        />
+      )}
+    </div>
+  );
+};
+
+interface VendorDetailModalProps {
+  vendor: VendorItem;
+  certifications: VendorCertificationItem[];
+  onUpdateVendorStatus: AdminVendorSectionProps['onUpdateVendorStatus'];
+  onClose: () => void;
+}
+
+const VendorDetailModal: React.FC<VendorDetailModalProps> = ({
+  vendor,
+  certifications,
+  onUpdateVendorStatus,
+  onClose,
+}) => {
+  const [activeTabModal, setActiveTabModal] = useState<'info' | 'legal' | 'certs'>('info');
+  const [rejectionNote, setRejectionNote] = useState('');
+  const [submitting, setSubmitting] = useState<VendorAdminAction | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
+
+  const run = async (action: VendorAdminAction, reason?: string) => {
+    setSubmitting(action);
+    setActionError(null);
+    try {
+      await onUpdateVendorStatus(vendor.id, action, reason);
+      onClose();
+    } catch (e) {
+      setActionError(e instanceof Error ? e.message : 'Không thể cập nhật trạng thái nhà vườn');
+    } finally {
+      setSubmitting(null);
+    }
+  };
+
+  const handleReject = () => {
+    const reason = rejectionNote.trim();
+    if (!reason) {
+      setActionError('Vui lòng nhập lý do từ chối để thông báo cho nông hộ.');
+      return;
+    }
+    void run('reject', reason);
+  };
+
+  const handleLock = () => {
+    if (window.confirm(`Khóa gian hàng "${vendor.name}"? Nhà vườn sẽ không thể bán hàng cho tới khi được mở khóa.`)) {
+      void run('lock');
+    }
+  };
+
+  const busy = submitting !== null;
+  const address = fullAddress(vendor);
+
+  return (
+    <div className="admin-modal-backdrop" onClick={busy ? undefined : onClose}>
+      <div className="admin-modal-dialog admin-modal-lg" onClick={(e) => e.stopPropagation()}>
+        {/* Modal Header */}
+        <div className="admin-modal-header">
+          <div className="flex items-center gap-3">
+            <VendorAvatar vendor={vendor} className="w-12 h-12 rounded-full object-cover border" />
+            <div>
+              <h2 className="admin-modal-title">{vendor.name}</h2>
+              <div className="flex items-center gap-2 mt-1">
+                {getVendorStatusBadge(vendor.status)}
+                {vendor.createdAt && (
+                  <span className="text-xs text-muted">
+                    Ngày nộp hồ sơ: {new Date(vendor.createdAt).toLocaleDateString('vi-VN')}
+                  </span>
+                )}
               </div>
-              <button
-                className="admin-modal-close"
-                onClick={() => onSelectVendor(null)}
-              >
-                ✕
-              </button>
             </div>
+          </div>
+          <button type="button" className="admin-modal-close" onClick={onClose} disabled={busy}>
+            ✕
+          </button>
+        </div>
 
-            {/* Modal Subtabs */}
-            <div className="admin-modal-tabs">
-              <button
-                className={`admin-modal-tab-btn ${activeTabModal === 'info' ? 'is-active' : ''}`}
-                onClick={() => setActiveTabModal('info')}
-              >
-                1. Thông Tin Cơ Sở & Đại Diện
-              </button>
-              <button
-                className={`admin-modal-tab-btn ${activeTabModal === 'legal' ? 'is-active' : ''}`}
-                onClick={() => setActiveTabModal('legal')}
-              >
-                2. Hồ Sơ Pháp Lý (CCCD, ĐKKD, Đất Đai)
-              </button>
-              <button
-                className={`admin-modal-tab-btn ${activeTabModal === 'certs' ? 'is-active' : ''}`}
-                onClick={() => setActiveTabModal('certs')}
-              >
-                3. Chứng Nhận Nông Nghiệp ({vendorCerts.length})
-              </button>
+        {/* Modal Subtabs */}
+        <div className="admin-modal-tabs">
+          <button
+            type="button"
+            className={`admin-modal-tab-btn ${activeTabModal === 'info' ? 'is-active' : ''}`}
+            onClick={() => setActiveTabModal('info')}
+          >
+            1. Thông Tin Cơ Sở & Đại Diện
+          </button>
+          <button
+            type="button"
+            className={`admin-modal-tab-btn ${activeTabModal === 'legal' ? 'is-active' : ''}`}
+            onClick={() => setActiveTabModal('legal')}
+          >
+            2. Hồ Sơ Pháp Lý (CCCD, ĐKKD, Đất Đai)
+          </button>
+          <button
+            type="button"
+            className={`admin-modal-tab-btn ${activeTabModal === 'certs' ? 'is-active' : ''}`}
+            onClick={() => setActiveTabModal('certs')}
+          >
+            3. Chứng Nhận Nông Nghiệp ({certifications.length})
+          </button>
+        </div>
+
+        {/* Modal Body */}
+        <div className="admin-modal-body">
+          {vendor.status === 'REJECTED' && vendor.rejectionReason && (
+            <div className="admin-vendor-note admin-vendor-note--red mb-4">
+              <strong>Lý do từ chối lần trước:</strong> {vendor.rejectionReason}
             </div>
+          )}
 
-            {/* Modal Body */}
-            <div className="admin-modal-body">
-              {activeTabModal === 'info' && (
-                <div className="space-y-4">
-                  <div className="admin-info-grid">
-                    <div className="admin-info-item">
-                      <span className="admin-info-label">Người Đại Diện Pháp Luật</span>
-                      <span className="admin-info-val">{selectedVendor.representativeName}</span>
-                    </div>
-                    <div className="admin-info-item">
-                      <span className="admin-info-label">Số Điện Thoại Liên Hệ</span>
-                      <span className="admin-info-val">{selectedVendor.phoneNumber}</span>
-                    </div>
-                    <div className="admin-info-item">
-                      <span className="admin-info-label">Mô Hình Hoạt Động</span>
-                      <span className="admin-info-val">{getBusinessTypeLabel(selectedVendor.businessType)}</span>
-                    </div>
-                    <div className="admin-info-item">
-                      <span className="admin-info-label">Địa Chỉ Chi Tiết Vùng Canh Tác</span>
-                      <span className="admin-info-val">{selectedVendor.address}</span>
-                    </div>
-                    <div className="admin-info-item">
-                      <span className="admin-info-label">Tọa Độ GPS (Vĩ độ / Kinh độ)</span>
-                      <span className="admin-info-val">
-                        {selectedVendor.latitude}, {selectedVendor.longitude}
+          {activeTabModal === 'info' && (
+            <div className="space-y-4">
+              <div className="admin-info-grid">
+                <div className="admin-info-item">
+                  <span className="admin-info-label">Người Đại Diện Pháp Luật</span>
+                  <span className="admin-info-val">{vendor.representativeName || '—'}</span>
+                </div>
+                <div className="admin-info-item">
+                  <span className="admin-info-label">Số Điện Thoại Liên Hệ</span>
+                  <span className="admin-info-val">{vendor.phoneNumber || '—'}</span>
+                </div>
+                <div className="admin-info-item">
+                  <span className="admin-info-label">Email Tài Khoản</span>
+                  <span className="admin-info-val inline-flex items-center gap-1">
+                    <Mail size={13} /> {vendor.email || '—'}
+                  </span>
+                </div>
+                <div className="admin-info-item">
+                  <span className="admin-info-label">Mô Hình Hoạt Động</span>
+                  <span className="admin-info-val">{getBusinessTypeLabel(vendor.businessType)}</span>
+                </div>
+                <div className="admin-info-item">
+                  <span className="admin-info-label">Địa Chỉ Chi Tiết Vùng Canh Tác</span>
+                  <span className="admin-info-val">{address || '—'}</span>
+                </div>
+                <div className="admin-info-item">
+                  <span className="admin-info-label">Tọa Độ GPS (Vĩ độ / Kinh độ)</span>
+                  <span className="admin-info-val">
+                    {hasCoords(vendor) ? (
+                      <>
+                        {vendor.latitude}, {vendor.longitude}
                         <a
-                          href={`https://www.google.com/maps?q=${selectedVendor.latitude},${selectedVendor.longitude}`}
+                          href={`https://www.google.com/maps?q=${vendor.latitude},${vendor.longitude}`}
                           target="_blank"
                           rel="noreferrer"
                           className="text-xs text-leaf font-medium ml-2 inline-flex items-center"
                         >
                           Xem bản đồ <ExternalLink size={12} className="ml-1" />
                         </a>
-                      </span>
-                    </div>
-                    <div className="admin-info-item col-span-2">
-                      <span className="admin-info-label">Mô Tả Quy Mô & Năng Lực Sản Xuất</span>
-                      <span className="admin-info-val">{selectedVendor.description}</span>
-                    </div>
-                  </div>
+                      </>
+                    ) : (
+                      'Chưa khai báo'
+                    )}
+                  </span>
                 </div>
-              )}
-
-              {activeTabModal === 'legal' && (
-                <div className="admin-legal-docs-grid">
-                  <div className="admin-doc-card">
-                    <div className="admin-doc-header">
-                      <span className="font-semibold text-sm">Giấy Đăng Ký Kinh Doanh / HTX</span>
-                      <span className="text-xs text-muted">Bản scan PDF/Ảnh</span>
-                    </div>
-                    <div className="admin-doc-preview-wrapper">
-                      <img
-                        src={selectedVendor.businessLicenseUrl}
-                        alt="Giấy phép kinh doanh"
-                        className="admin-doc-img"
-                      />
-                    </div>
-                  </div>
-
-                  <div className="admin-doc-card">
-                    <div className="admin-doc-header">
-                      <span className="font-semibold text-sm">Căn Cước Công Dân (Mặt Trước)</span>
-                      <span className="text-xs text-muted">Bản scan mặt trước</span>
-                    </div>
-                    <div className="admin-doc-preview-wrapper">
-                      <img
-                        src={selectedVendor.idCardFrontUrl}
-                        alt="CCCD mặt trước"
-                        className="admin-doc-img"
-                      />
-                    </div>
-                  </div>
-
-                  <div className="admin-doc-card">
-                    <div className="admin-doc-header">
-                      <span className="font-semibold text-sm">Căn Cước Công Dân (Mặt Sau)</span>
-                      <span className="text-xs text-muted">Bản scan mặt sau</span>
-                    </div>
-                    <div className="admin-doc-preview-wrapper">
-                      <img
-                        src={selectedVendor.idCardBackUrl}
-                        alt="CCCD mặt sau"
-                        className="admin-doc-img"
-                      />
-                    </div>
-                  </div>
-
-                  <div className="admin-doc-card">
-                    <div className="admin-doc-header">
-                      <span className="font-semibold text-sm">Giấy QSD Đất / Hợp Đồng Liên Kết</span>
-                      <span className="text-xs text-muted">Bản scan hợp đồng</span>
-                    </div>
-                    <div className="admin-doc-preview-wrapper">
-                      <img
-                        src={selectedVendor.landUseCertUrl}
-                        alt="Quyền sử dụng đất"
-                        className="admin-doc-img"
-                      />
-                    </div>
-                  </div>
+                <div className="admin-info-item col-span-2">
+                  <span className="admin-info-label">Mô Tả Quy Mô & Năng Lực Sản Xuất</span>
+                  <span className="admin-info-val">{vendor.description || '—'}</span>
                 </div>
-              )}
-
-              {activeTabModal === 'certs' && (
-                <div className="space-y-3">
-                  {vendorCerts.map((c) => (
-                    <div key={c.id} className="admin-cert-card-item">
-                      <div className="flex items-center justify-between">
-                        <div className="flex items-center gap-2">
-                          <span className="admin-badge badge-green font-bold">
-                            {c.certificationType}
-                          </span>
-                          <span className="font-semibold text-ink">Số: {c.certificateCode}</span>
-                        </div>
-                        <span
-                          className={`admin-status-badge badge-${
-                            c.status === 'APPROVED' ? 'green' : c.status === 'PENDING' ? 'amber' : 'red'
-                          }`}
-                        >
-                          {c.status === 'APPROVED' ? 'Đã duyệt' : c.status === 'PENDING' ? 'Chờ kiểm duyệt' : 'Từ chối'}
-                        </span>
-                      </div>
-                      <div className="text-xs text-muted mt-2">
-                        <div>Tổ chức cấp: <span className="font-medium text-ink">{c.issuer}</span></div>
-                        <div>Hiệu lực: {c.issueDate} đến {c.expiryDate}</div>
-                      </div>
-                      {c.notes && (
-                        <div className="text-xs text-amber-700 bg-amber-50 p-2 rounded mt-2">
-                          {c.notes}
-                        </div>
-                      )}
-                    </div>
-                  ))}
-                  {vendorCerts.length === 0 && (
-                    <div className="text-center py-6 text-muted">
-                      Chưa có chứng nhận nông nghiệp nào được tải lên cho cơ sở này.
-                    </div>
-                  )}
-                </div>
-              )}
-
-              {/* Ghi chú từ chối (khi cần) */}
-              <div className="admin-rejection-box mt-4">
-                <label className="text-xs font-semibold text-ink block mb-1">
-                  Ghi chú kiểm duyệt / Lý do nếu từ chối hồ sơ:
-                </label>
-                <textarea
-                  className="admin-textarea"
-                  rows={2}
-                  placeholder="Ví dụ: Ảnh CCCD bị chói sáng, hoặc Giấy QSD đất hết hạn, đề nghị bổ sung..."
-                  value={rejectionNote}
-                  onChange={(e) => setRejectionNote(e.target.value)}
-                />
               </div>
             </div>
+          )}
 
-            {/* Modal Actions */}
-            <div className="admin-modal-footer">
-              <button
-                className="admin-btn admin-btn-outline"
-                onClick={() => onSelectVendor(null)}
-              >
-                Đóng
-              </button>
+          {activeTabModal === 'legal' && (
+            <div className="admin-legal-docs-grid">
+              <LegalDoc title="Giấy Đăng Ký Kinh Doanh / HTX" hint="Bản scan PDF/Ảnh" url={vendor.businessLicenseUrl} />
+              <LegalDoc title="Căn Cước Công Dân (Mặt Trước)" hint="Bản scan mặt trước" url={vendor.idCardFrontUrl} />
+              <LegalDoc title="Căn Cước Công Dân (Mặt Sau)" hint="Bản scan mặt sau" url={vendor.idCardBackUrl} />
+              <LegalDoc title="Giấy QSD Đất / Hợp Đồng Liên Kết" hint="Bản scan hợp đồng" url={vendor.landUseCertUrl} />
+            </div>
+          )}
 
-              <button
-                className="admin-btn admin-btn-red"
-                onClick={handleReject}
-              >
+          {activeTabModal === 'certs' && (
+            <div className="space-y-3">
+              {certifications.map((c) => (
+                <div key={c.id} className="admin-cert-card-item">
+                  <div className="flex items-center justify-between">
+                    <div className="flex items-center gap-2">
+                      <span className="admin-badge badge-green font-bold">{c.certificationType}</span>
+                      <span className="font-semibold text-ink">Số: {c.certificateCode}</span>
+                    </div>
+                    <span
+                      className={`admin-status-badge badge-${
+                        c.status === 'APPROVED' ? 'green' : c.status === 'PENDING' ? 'amber' : 'red'
+                      }`}
+                    >
+                      {c.status === 'APPROVED'
+                        ? 'Đã duyệt'
+                        : c.status === 'PENDING'
+                          ? 'Chờ kiểm duyệt'
+                          : c.status === 'EXPIRED'
+                            ? 'Hết hạn'
+                            : 'Từ chối'}
+                    </span>
+                  </div>
+                  <div className="text-xs text-muted mt-2">
+                    <div>
+                      Tổ chức cấp: <span className="font-medium text-ink">{c.issuer || '—'}</span>
+                    </div>
+                    <div>
+                      Hiệu lực: {c.issueDate || '—'} đến {c.expiryDate || '—'}
+                    </div>
+                  </div>
+                </div>
+              ))}
+              {certifications.length === 0 && (
+                <div className="text-center py-6 text-muted">
+                  Chưa có chứng nhận nông nghiệp nào được tải lên cho cơ sở này.
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* Lý do từ chối: chỉ khi hồ sơ đang chờ duyệt */}
+          {vendor.status === 'PENDING_APPROVAL' && (
+            <div className="admin-rejection-box mt-4">
+              <label className="text-xs font-semibold text-ink block mb-1" htmlFor="vendor-reject-reason">
+                Lý do nếu từ chối hồ sơ (gửi cho nông hộ):
+              </label>
+              <textarea
+                id="vendor-reject-reason"
+                className="admin-textarea"
+                rows={2}
+                placeholder="Ví dụ: Ảnh CCCD bị chói sáng, hoặc Giấy QSD đất hết hạn, đề nghị bổ sung..."
+                value={rejectionNote}
+                onChange={(e) => setRejectionNote(e.target.value)}
+                disabled={busy}
+              />
+            </div>
+          )}
+
+          {vendor.status === 'REJECTED' && (
+            <div className="admin-vendor-note mt-4">
+              Hồ sơ đã bị từ chối. Nhà vườn cần cập nhật và nộp lại hồ sơ để được xét duyệt tiếp.
+            </div>
+          )}
+
+          {actionError && (
+            <div className="admin-vendor-note admin-vendor-note--red mt-4" role="alert">
+              {actionError}
+            </div>
+          )}
+        </div>
+
+        {/* Modal Actions: chỉ hiện thao tác backend cho phép với trạng thái hiện tại */}
+        <div className="admin-modal-footer">
+          <button type="button" className="admin-btn admin-btn-outline" onClick={onClose} disabled={busy}>
+            Đóng
+          </button>
+
+          {vendor.status === 'PENDING_APPROVAL' && (
+            <>
+              <button type="button" className="admin-btn admin-btn-red" onClick={handleReject} disabled={busy}>
                 <XCircle size={16} className="mr-1" />
-                Từ Chối Hồ Sơ (REJECTED)
+                {submitting === 'reject' ? 'Đang từ chối...' : 'Từ Chối Hồ Sơ'}
               </button>
-
               <button
-                className="admin-btn admin-btn-blue"
-                onClick={handleVerify}
-              >
-                <Building size={16} className="mr-1" />
-                Xác Minh Pháp Lý (VERIFIED)
-              </button>
-
-              <button
+                type="button"
                 className="admin-btn admin-btn-primary"
-                onClick={handleApprove}
+                onClick={() => void run('approve')}
+                disabled={busy}
               >
                 <CheckCircle2 size={16} className="mr-1" />
-                Phê Duyệt Gian Hàng (APPROVED)
+                {submitting === 'approve' ? 'Đang phê duyệt...' : 'Phê Duyệt Gian Hàng'}
               </button>
-            </div>
-          </div>
+            </>
+          )}
+
+          {vendor.status === 'APPROVED' && (
+            <button type="button" className="admin-btn admin-btn-red" onClick={handleLock} disabled={busy}>
+              <Lock size={16} className="mr-1" />
+              {submitting === 'lock' ? 'Đang khóa...' : 'Khóa Gian Hàng'}
+            </button>
+          )}
+
+          {vendor.status === 'LOCKED' && (
+            <button
+              type="button"
+              className="admin-btn admin-btn-primary"
+              onClick={() => void run('unlock')}
+              disabled={busy}
+            >
+              <Unlock size={16} className="mr-1" />
+              {submitting === 'unlock' ? 'Đang mở khóa...' : 'Mở Khóa Gian Hàng'}
+            </button>
+          )}
         </div>
-      )}
+      </div>
     </div>
   );
 };

@@ -1395,6 +1395,75 @@
   font-family: inherit;
 }
 
+/* Duyệt nhà vườn: ảnh đại diện dự phòng, tài liệu trống/PDF, ghi chú, trạng thái khóa */
+.admin-vendor-thumb {
+  width: 40px;
+  height: 40px;
+  flex-shrink: 0;
+  border-radius: 8px;
+  object-fit: cover;
+  border: 1px solid var(--admin-border);
+}
+
+.admin-avatar-fallback {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  background-color: #dcfce7;
+  color: #166534;
+  font-weight: 700;
+  font-size: 0.95rem;
+}
+
+.admin-doc-empty {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  font-size: 0.8rem;
+  color: #64748b;
+  text-align: center;
+  padding: 0 0.75rem;
+}
+
+.admin-doc-link {
+  color: #166534;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.admin-doc-link:hover {
+  background-color: #e2e8f0;
+}
+
+.admin-vendor-note {
+  background-color: #f8fafc;
+  border: 1px solid var(--admin-border);
+  border-radius: 8px;
+  padding: 0.65rem 0.8rem;
+  font-size: 0.8rem;
+  color: #475569;
+}
+
+.admin-vendor-note--red {
+  background-color: #fef2f2;
+  border-color: #fecaca;
+  color: #991b1b;
+}
+
+.badge-slate {
+  background-color: #e2e8f0;
+  color: #334155;
+}
+
+.admin-btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
 /* --------------------------------------------------------------------------
    CERTS, BATCHES, TIMELINE & VOUCHERS
    -------------------------------------------------------------------------- */

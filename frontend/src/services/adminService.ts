@@ -15,6 +15,9 @@ import type {
   VendorCertificationItem,
   ProductCertLinkStatus,
   ProductCertLinkReviewItem,
+  VendorItem,
+  VendorStatus,
+  VendorAdminAction,
 } from '../types/admin';
 
 export interface BackendOrderResponse {
@@ -395,7 +398,85 @@ export const adminService = {
     });
     return mapCertLinkReview(res.data);
   },
+
+  // ===== 8. NHÀ VƯỜN (NÔNG HỘ / HTX) =====
+  /** GET /admin/vendors — không truyền status = tất cả (mới nhất trước) */
+  getVendors: async (status?: VendorStatus): Promise<VendorItem[]> => {
+    const query = status ? `?status=${status}` : '';
+    const res = await request<ApiResponse<BackendVendorResponse[]>>(`/admin/vendors${query}`);
+    return (res.data || []).map(mapVendor);
+  },
+
+  /**
+   * PATCH /admin/vendors/{id}/approve | reject | lock | unlock.
+   * Backend chỉ cho: duyệt/từ chối hồ sơ PENDING_APPROVAL, khóa gian hàng APPROVED, mở khóa LOCKED.
+   * Từ chối bắt buộc có lý do.
+   */
+  updateVendorStatus: async (id: number, action: VendorAdminAction, reason?: string): Promise<VendorItem> => {
+    const res = await request<ApiResponse<BackendVendorResponse>>(`/admin/vendors/${id}/${action}`, {
+      method: 'PATCH',
+      ...(action === 'reject' ? { body: JSON.stringify({ reason }) } : {}),
+    });
+    return mapVendor(res.data);
+  },
 };
+
+// ===== Nhà vườn: kiểu dữ liệu backend + ánh xạ =====
+
+/** VendorResponse (BigDecimal tọa độ có thể về dạng number hoặc null) */
+interface BackendVendorResponse {
+  id: number;
+  email?: string | null;
+  representativeName?: string | null;
+  phoneNumber?: string | null;
+  businessType: VendorItem['businessType'];
+  name?: string | null;
+  province?: string | null;
+  district?: string | null;
+  ward?: string | null;
+  address?: string | null;
+  latitude?: number | string | null;
+  longitude?: number | string | null;
+  businessLicenseUrl?: string | null;
+  idCardFrontUrl?: string | null;
+  idCardBackUrl?: string | null;
+  landUseCertUrl?: string | null;
+  description?: string | null;
+  avatarUrl?: string | null;
+  status: VendorStatus;
+  rejectionReason?: string | null;
+  createdAt?: string | null;
+}
+
+const toCoord = (v: number | string | null | undefined): number | null => {
+  if (v === null || v === undefined || v === '') return null;
+  const n = Number(v);
+  return Number.isFinite(n) ? n : null;
+};
+
+const mapVendor = (v: BackendVendorResponse): VendorItem => ({
+  id: v.id,
+  email: v.email || '',
+  representativeName: v.representativeName || '',
+  phoneNumber: v.phoneNumber || '',
+  businessType: v.businessType,
+  name: v.name || `Nhà vườn #${v.id}`,
+  province: v.province || '',
+  district: v.district || '',
+  ward: v.ward || '',
+  address: v.address || '',
+  latitude: toCoord(v.latitude),
+  longitude: toCoord(v.longitude),
+  businessLicenseUrl: v.businessLicenseUrl || null,
+  idCardFrontUrl: v.idCardFrontUrl || null,
+  idCardBackUrl: v.idCardBackUrl || null,
+  landUseCertUrl: v.landUseCertUrl || null,
+  description: v.description || '',
+  avatarUrl: v.avatarUrl || null,
+  status: v.status,
+  createdAt: v.createdAt || '',
+  rejectionReason: v.rejectionReason ?? null,
+});
 
 // ===== Chứng nhận: kiểu dữ liệu backend + ánh xạ =====
 
