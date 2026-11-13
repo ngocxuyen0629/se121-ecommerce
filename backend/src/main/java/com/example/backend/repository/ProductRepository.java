@@ -42,4 +42,8 @@ public interface ProductRepository extends JpaRepository<Product, Long>, JpaSpec
     @Query("select p.status, count(p) from Product p where p.vendor.id = :vendorId and p.deleted = false "
             + "group by p.status")
     List<Object[]> countByVendorGroupByStatus(Long vendorId);
+
+    // Tổng quan toàn sàn: số sản phẩm (chưa xóa) theo trạng thái — [ProductStatus, count]
+    @Query("select p.status, count(p) from Product p where p.deleted = false group by p.status")
+    List<Object[]> countGroupByStatus();
 }

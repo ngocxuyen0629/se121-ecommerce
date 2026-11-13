@@ -18,6 +18,7 @@ import type {
   VendorItem,
   VendorStatus,
   VendorAdminAction,
+  AdminDashboard,
 } from '../types/admin';
 
 export interface BackendOrderResponse {
@@ -419,7 +420,46 @@ export const adminService = {
     });
     return mapVendor(res.data);
   },
+
+  // ===== 9. TỔNG QUAN HỆ THỐNG =====
+  /** GET /admin/dashboard?from&to (yyyy-MM-dd, tính trọn ngày); bỏ trống = 7 ngày gần nhất */
+  getDashboard: async (from?: string, to?: string): Promise<AdminDashboard> => {
+    const params = new URLSearchParams();
+    if (from) params.set('from', from);
+    if (to) params.set('to', to);
+    const query = params.toString();
+    const res = await request<ApiResponse<AdminDashboard>>(`/admin/dashboard${query ? `?${query}` : ''}`);
+    return normalizeDashboard(res.data);
+  },
 };
+
+// BigDecimal của backend có thể về dạng chuỗi tùy cấu hình Jackson: ép về number cho chắc
+const num = (v: unknown) => Number(v) || 0;
+const numOrNull = (v: unknown) => (v === null || v === undefined ? null : Number(v));
+
+const normalizeDashboard = (d: AdminDashboard): AdminDashboard => ({
+  ...d,
+  kpis: {
+    ...d.kpis,
+    revenue: num(d.kpis.revenue),
+    revenueChange: numOrNull(d.kpis.revenueChange),
+    grossSales: num(d.kpis.grossSales),
+    discount: num(d.kpis.discount),
+    averageOrderValue: num(d.kpis.averageOrderValue),
+    averageOrderValueChange: numOrNull(d.kpis.averageOrderValueChange),
+    newOrdersChange: numOrNull(d.kpis.newOrdersChange),
+    cancellationRate: numOrNull(d.kpis.cancellationRate),
+    newCustomersChange: numOrNull(d.kpis.newCustomersChange),
+  },
+  series: (d.series || []).map((p) => ({ ...p, revenue: num(p.revenue) })),
+  categories: (d.categories || []).map((c) => ({ ...c, revenue: num(c.revenue), percent: num(c.percent) })),
+  topProducts: (d.topProducts || []).map((p) => ({
+    ...p,
+    quantitySold: num(p.quantitySold),
+    revenue: num(p.revenue),
+  })),
+  topVendors: (d.topVendors || []).map((v) => ({ ...v, revenue: num(v.revenue) })),
+});
 
 // ===== Nhà vườn: kiểu dữ liệu backend + ánh xạ =====
 

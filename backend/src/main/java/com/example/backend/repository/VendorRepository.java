@@ -12,4 +12,6 @@ public interface VendorRepository extends JpaRepository<Vendor, Long> {
     List<Vendor> findAllByOrderByCreatedAtDesc();
 
     List<Vendor> findByStatusOrderByCreatedAtDesc(VendorStatus status);
+
+    long countByStatus(VendorStatus status);
 }

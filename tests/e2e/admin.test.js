@@ -1,4 +1,4 @@
-// Admin E2E: Login → Product → Category → Order → Voucher → Traceability (+ Dashboard / Inventory / User đánh dấu todo nếu chưa có API)
+// Admin E2E: Login → Product → Category → Order → Voucher → Traceability (+ Inventory / User đánh dấu todo nếu chưa có API)
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
 import { api, createAddress, login, registerCustomer, SEED } from '../lib/api.js';
@@ -198,11 +198,34 @@ describe('Admin E2E', () => {
     assert.equal((await set('CONFIRMED')).status, 400, 'đơn đã hủy là trạng thái cuối');
   });
 
-  // Các màn hình quản trị trong kế hoạch Sprint 6; hiện chưa có API tương ứng ở backend
-  test('10. Dashboard: tổng doanh thu / đơn hàng / khách hàng / sản phẩm, doanh thu theo ngày, top sản phẩm', { todo: 'Sprint 6: chưa có API dashboard' }, async () => {
+  test('10. Dashboard: tổng doanh thu / đơn hàng / khách hàng / sản phẩm, doanh thu theo ngày, top sản phẩm', async () => {
+    // Mặc định 7 ngày gần nhất, xem theo ngày, chuỗi đủ 7 điểm
     const r = await api('GET', '/admin/dashboard', { token: s.token });
-    assert.equal(r.status, 200, 'GET /admin/dashboard chưa tồn tại');
+    assert.equal(r.status, 200, r.text);
+    const d = r.data;
+    assert.equal(d.groupBy, 'DAY');
+    assert.equal(d.series.length, 7);
+    for (const key of ['revenue', 'newOrders', 'newCustomers', 'deliveredOrders']) {
+      assert.ok(Number(d.kpis[key]) >= 0, `kpis.${key}`);
+    }
+    assert.ok(d.snapshot.totalCustomers >= 1);
+    assert.ok(d.snapshot.totalProducts >= d.snapshot.activeProducts);
+    assert.equal(Object.keys(d.snapshot.ordersByStatus).length, 6);
+    assert.ok(Array.isArray(d.categories) && Array.isArray(d.topProducts) && Array.isArray(d.topVendors));
+
+    // Khoảng dài hơn 62 ngày gom theo tháng
+    const m = await api('GET', '/admin/dashboard?from=2026-01-01&to=2026-06-30', { token: s.token });
+    assert.equal(m.status, 200, m.text);
+    assert.equal(m.data.groupBy, 'MONTH');
+    assert.equal(m.data.series.length, 6);
+
+    // from > to bị từ chối; khách hàng không gọi được
+    assert.equal((await api('GET', '/admin/dashboard?from=2026-02-01&to=2026-01-01', { token: s.token })).status, 400);
+    const customer = await registerCustomer('dash');
+    assert.equal((await api('GET', '/admin/dashboard', { token: customer.token })).status, 403);
   });
+
+  // Các màn hình quản trị trong kế hoạch Sprint 6; hiện chưa có API tương ứng ở backend
 
   test('11. Tồn kho: quantity/batch/expiry, cảnh báo sắp hết và hết hạn', { todo: 'Sprint 4/6: chưa có API tồn kho' }, async () => {
     const r = await api('GET', '/admin/inventory', { token: s.token });

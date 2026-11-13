@@ -250,13 +250,82 @@ export interface AdminReviewItem {
   status: 'VISIBLE' | 'HIDDEN';
 }
 
-export interface AdminDashboardMetrics {
-  totalRevenue: number;
-  revenueGrowthPercent: number;
-  totalOrders: number;
-  pendingOrdersCount: number;
-  pendingVendorsCount: number;
-  pendingCertificationsCount: number;
-  activeProductsCount: number;
-  activeBatchesCount: number;
+/** GET /admin/dashboard — khớp AdminDashboardDtos của backend */
+export interface AdminDashboardKpis {
+  /** Doanh thu = tiền hàng − voucher của đơn con đã giao (theo ngày giao), không gồm phí ship */
+  revenue: number;
+  /** % so với kỳ trước; null = kỳ trước bằng 0 */
+  revenueChange: number | null;
+  grossSales: number;
+  discount: number;
+  deliveredOrders: number;
+  averageOrderValue: number;
+  averageOrderValueChange: number | null;
+  /** Đơn của khách tạo trong kỳ */
+  newOrders: number;
+  newOrdersChange: number | null;
+  cancelledOrders: number;
+  cancellationRate: number | null;
+  newCustomers: number;
+  newCustomersChange: number | null;
+}
+
+export interface AdminDashboardSnapshot {
+  totalCustomers: number;
+  approvedVendors: number;
+  pendingVendors: number;
+  lockedVendors: number;
+  pendingCertifications: number;
+  pendingProductCertifications: number;
+  activeProducts: number;
+  totalProducts: number;
+  ordersByStatus: Record<OrderStatus, number>;
+  /** Chờ xác nhận + đã xác nhận + đang chuẩn bị */
+  ordersNeedingAction: number;
+}
+
+export interface AdminDashboardSeriesPoint {
+  period: string;
+  revenue: number;
+  deliveredOrders: number;
+  newOrders: number;
+}
+
+export interface AdminDashboardCategoryShare {
+  categoryId: number | null;
+  categoryName: string;
+  /** Tiền hàng trước voucher */
+  revenue: number;
+  percent: number;
+}
+
+export interface AdminDashboardTopProduct {
+  productId: number;
+  productName: string;
+  imageUrl: string | null;
+  vendorName: string | null;
+  quantitySold: number;
+  revenue: number;
+}
+
+export interface AdminDashboardTopVendor {
+  /** null = sàn tự bán */
+  vendorId: number | null;
+  vendorName: string;
+  deliveredOrders: number;
+  revenue: number;
+}
+
+export interface AdminDashboard {
+  from: string;
+  to: string;
+  previousFrom: string;
+  previousTo: string;
+  groupBy: 'DAY' | 'MONTH';
+  kpis: AdminDashboardKpis;
+  snapshot: AdminDashboardSnapshot;
+  series: AdminDashboardSeriesPoint[];
+  categories: AdminDashboardCategoryShare[];
+  topProducts: AdminDashboardTopProduct[];
+  topVendors: AdminDashboardTopVendor[];
 }

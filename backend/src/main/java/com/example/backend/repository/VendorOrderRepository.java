@@ -50,4 +50,26 @@ public interface VendorOrderRepository extends JpaRepository<VendorOrder, Long> 
             + "then 1 else 0 end), 0) from VendorOrder vo "
             + "where vo.vendor.id = :vendorId and vo.createdAt >= :start and vo.createdAt < :end")
     List<Object[]> countCreatedAndCancelled(Long vendorId, LocalDateTime start, LocalDateTime end);
+
+    // ===== Tổng quan toàn sàn (AdminDashboardService): mọi nhà vườn, kể cả phần sàn tự bán (vendor = null) =====
+
+    // Một dòng: [số đơn con đã giao, tổng tiền hàng, tổng voucher được chia] theo deliveredAt trong [start, end)
+    @Query("select count(vo), coalesce(sum(vo.subtotal), 0), coalesce(sum(vo.discountAmount), 0) from VendorOrder vo "
+            + "where vo.status = com.example.backend.enums.OrderStatus.DELIVERED "
+            + "and vo.deliveredAt >= :start and vo.deliveredAt < :end")
+    List<Object[]> sumDeliveredAll(LocalDateTime start, LocalDateTime end);
+
+    // Từng đơn con đã giao: [deliveredAt, subtotal - discountAmount] để gom theo ngày/tháng ở Java
+    @Query("select vo.deliveredAt, vo.subtotal - vo.discountAmount from VendorOrder vo "
+            + "where vo.status = com.example.backend.enums.OrderStatus.DELIVERED "
+            + "and vo.deliveredAt >= :start and vo.deliveredAt < :end")
+    List<Object[]> findDeliveredRevenueRowsAll(LocalDateTime start, LocalDateTime end);
+
+    // Nhà vườn doanh thu cao nhất: [vendorId (null = sàn tự bán), tên gian hàng (snapshot), số đơn đã giao, doanh thu]
+    @Query("select v.id, max(vo.vendorName), count(vo), sum(vo.subtotal - vo.discountAmount) "
+            + "from VendorOrder vo left join vo.vendor v "
+            + "where vo.status = com.example.backend.enums.OrderStatus.DELIVERED "
+            + "and vo.deliveredAt >= :start and vo.deliveredAt < :end "
+            + "group by v.id order by sum(vo.subtotal - vo.discountAmount) desc")
+    List<Object[]> findTopVendors(LocalDateTime start, LocalDateTime end, Pageable pageable);
 }

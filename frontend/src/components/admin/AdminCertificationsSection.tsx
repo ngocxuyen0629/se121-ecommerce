@@ -3,7 +3,7 @@ import {
   Award,
   CheckCircle2,
   XCircle,
-  FileCheck,
+  FileSearch,
   Calendar,
   AlertTriangle,
   Building2,
@@ -11,6 +11,7 @@ import {
 } from 'lucide-react';
 import type { VendorCertificationItem, CertStatus, CertificationType } from '../../types/admin';
 import { AdminReviewDecisionModal } from './AdminReviewDecisionModal';
+import { AdminDocumentPreviewModal } from './AdminDocumentPreviewModal';
 import './AdminCertReview.css';
 
 interface AdminCertificationsSectionProps {
@@ -79,6 +80,7 @@ export const AdminCertificationsSection: React.FC<AdminCertificationsSectionProp
   const [filterType, setFilterType] = useState<'ALL' | CertificationType>('ALL');
   const [filterStatus, setFilterStatus] = useState<StatusFilter>('PENDING');
   const [decision, setDecision] = useState<Decision>(null);
+  const [previewCert, setPreviewCert] = useState<VendorCertificationItem | null>(null);
 
   const counts = useMemo(() => {
     const c: Record<StatusFilter, number> = { ALL: certifications.length, PENDING: 0, APPROVED: 0, REJECTED: 0, EXPIRED: 0 };
@@ -196,17 +198,10 @@ export const AdminCertificationsSection: React.FC<AdminCertificationsSectionProp
                 )}
 
                 {cert.documentUrl ? (
-                  <div className="mt-2">
-                    <a
-                      href={cert.documentUrl}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="text-xs text-leaf font-medium inline-flex items-center hover:underline"
-                    >
-                      <FileCheck size={13} className="mr-1" />
-                      Mở bản scan để đối chiếu danh sách sản phẩm
-                    </a>
-                  </div>
+                  <button type="button" className="acr-doc-btn" onClick={() => setPreviewCert(cert)}>
+                    <FileSearch size={15} />
+                    Xem bản scan để đối chiếu
+                  </button>
                 ) : (
                   <span className="text-xs text-muted mt-2">Không có tài liệu đính kèm</span>
                 )}
@@ -341,6 +336,91 @@ export const AdminCertificationsSection: React.FC<AdminCertificationsSectionProp
           }}
         />
       )}
+
+      {previewCert && (
+        <AdminDocumentPreviewModal
+          url={previewCert.documentUrl}
+          title={`${TYPE_LABEL[previewCert.certificationType] ?? previewCert.certificationType} · Số ${previewCert.certificateCode}`}
+          subtitle={previewCert.vendorName}
+          onClose={() => setPreviewCert(null)}
+          aside={<CertCompareAside cert={previewCert} onDecide={(mode) => {
+            setPreviewCert(null);
+            setDecision({ cert: previewCert, mode });
+          }} />}
+        />
+      )}
     </div>
+  );
+};
+
+/** Cột đối chiếu cạnh bản scan: thông tin vendor khai + thao tác duyệt nhanh khi đang chờ */
+const CertCompareAside: React.FC<{
+  cert: VendorCertificationItem;
+  onDecide: (mode: 'approve' | 'reject') => void;
+}> = ({ cert, onDecide }) => {
+  const st = displayStatus(cert);
+  const scope = cert.scopeItems ?? [];
+  const left = daysLeft(cert.expiryDate);
+  const isExpired = left !== null && left <= 0;
+
+  return (
+    <>
+      <span className={`admin-status-badge badge-${STATUS_BADGE[st]} acr-self-start`}>{STATUS_LABEL[st]}</span>
+
+      <div className="admin-cert-meta-item">
+        <span className="text-muted text-xs">Mã chứng nhận vendor khai:</span>
+        <span className="font-bold text-ink">{cert.certificateCode}</span>
+      </div>
+      <div className="admin-cert-meta-item">
+        <span className="text-muted text-xs">Tổ chức cấp:</span>
+        <span className="font-medium text-ink">{cert.issuer || '—'}</span>
+      </div>
+      <div className="admin-cert-meta-item">
+        <span className="text-muted text-xs">Thời hạn hiệu lực:</span>
+        <span className="font-mono text-xs text-ink">
+          {formatDate(cert.issueDate) || '?'} → {formatDate(cert.expiryDate) || 'Không thời hạn'}
+        </span>
+      </div>
+
+      <div className="acr-scope">
+        <span className="acr-scope-label">Sản phẩm vendor khai trên giấy ({scope.length})</span>
+        {scope.length > 0 ? (
+          <ul className="acr-scope-list">
+            {scope.map((item) => (
+              <li key={item} className="acr-scope-chip">
+                {item}
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <span className="text-xs text-muted">Chưa khai (chứng nhận do quản trị viên tạo)</span>
+        )}
+      </div>
+
+      <p className="text-xs text-muted">
+        Đối chiếu mã số, đơn vị cấp, thời hạn và từng sản phẩm ở trên với nội dung trên bản scan.
+      </p>
+
+      {st === 'PENDING' && (
+        <div className="flex gap-2">
+          <button
+            type="button"
+            className="admin-btn admin-btn-outline admin-btn-sm acr-btn"
+            onClick={() => onDecide('reject')}
+          >
+            <XCircle size={14} /> Từ chối
+          </button>
+          <button
+            type="button"
+            className="admin-btn admin-btn-primary admin-btn-sm acr-btn"
+            disabled={isExpired}
+            title={isExpired ? 'Chứng nhận đã hết hạn' : undefined}
+            onClick={() => onDecide('approve')}
+          >
+            <CheckCircle2 size={14} /> Phê duyệt
+          </button>
+        </div>
+      )}
+    </>
   );
 };

@@ -28,4 +28,21 @@ public interface OrderRepository extends JpaRepository<Order, Long> {
             + "and (vo.status = com.example.backend.enums.OrderStatus.DELIVERED "
             + "or (vo is null and o.status = com.example.backend.enums.OrderStatus.DELIVERED)) order by o.createdAt desc")
     List<Order> findDeliveredByCustomerAndProduct(Long customerId, Long productId);
+
+    // ===== Tổng quan toàn sàn (AdminDashboardService) =====
+
+    // Một dòng: [số đơn tạo trong [start, end), số đơn trong đó đã hủy]
+    @org.springframework.data.jpa.repository.Query("select count(o), coalesce(sum(case when o.status = "
+            + "com.example.backend.enums.OrderStatus.CANCELLED then 1 else 0 end), 0) from Order o "
+            + "where o.createdAt >= :start and o.createdAt < :end")
+    List<Object[]> countCreatedAndCancelled(java.time.LocalDateTime start, java.time.LocalDateTime end);
+
+    // Thời điểm tạo từng đơn trong khoảng, để gom số đơn mới theo ngày/tháng ở Java
+    @org.springframework.data.jpa.repository.Query("select o.createdAt from Order o "
+            + "where o.createdAt >= :start and o.createdAt < :end")
+    List<java.time.LocalDateTime> findCreatedAtBetween(java.time.LocalDateTime start, java.time.LocalDateTime end);
+
+    // Số đơn hiện tại theo trạng thái: [OrderStatus, count]
+    @org.springframework.data.jpa.repository.Query("select o.status, count(o) from Order o group by o.status")
+    List<Object[]> countGroupByStatus();
 }

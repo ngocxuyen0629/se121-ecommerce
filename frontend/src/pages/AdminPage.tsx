@@ -15,7 +15,6 @@ import { AdminUserReviewSection } from '../components/admin/AdminUserReviewSecti
 import { adminService } from '../services/adminService';
 
 import {
-  mockDashboardMetrics,
   mockBatches,
   mockOrders,
   mockVouchers,
@@ -396,7 +395,6 @@ export const AdminPage: React.FC<AdminPageProps> = ({
         <main className="admin-workspace">
           {activeTab === 'overview' && (
             <AdminOverviewSection
-              metrics={mockDashboardMetrics}
               recentOrders={orders}
               pendingVendors={vendors.filter((v) => v.status === 'PENDING_APPROVAL')}
               onNavigateTab={setActiveTab}
