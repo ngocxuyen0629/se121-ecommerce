@@ -4,6 +4,7 @@ import com.example.backend.dto.voucher.VoucherDtos.*;
 import com.example.backend.entity.Voucher;
 import com.example.backend.enums.DiscountType;
 import com.example.backend.exception.ResourceNotFoundException;
+import com.example.backend.repository.OrderRepository;
 import com.example.backend.repository.VoucherRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -19,6 +20,7 @@ import java.util.List;
 public class VoucherService {
 
     private final VoucherRepository voucherRepository;
+    private final OrderRepository orderRepository;
 
     // ===== Admin =====
 
@@ -46,6 +48,10 @@ public class VoucherService {
         if (!voucher.getCode().equalsIgnoreCase(code) && voucherRepository.existsByCodeIgnoreCase(code)) {
             throw new IllegalArgumentException("Mã voucher đã tồn tại");
         }
+        // Đơn hàng lưu voucher_code dạng chuỗi: đổi mã của voucher đã dùng sẽ làm đơn cũ mất liên kết
+        if (!voucher.getCode().equalsIgnoreCase(code) && isUsed(voucher)) {
+            throw new IllegalStateException("Mã đã được sử dụng, không thể đổi mã. Hãy tạo mã mới nếu cần.");
+        }
         voucher.setCode(code);
         applyRequest(voucher, request);
         return toResponse(voucherRepository.save(voucher));
@@ -53,10 +59,18 @@ public class VoucherService {
 
     @Transactional
     public void delete(Long id) {
-        if (!voucherRepository.existsById(id)) {
-            throw new ResourceNotFoundException("Không tìm thấy voucher với id: " + id);
+        Voucher voucher = voucherRepository.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy voucher với id: " + id));
+        // Giữ lịch sử đơn hàng và tránh mã bị tái sử dụng cho voucher khác
+        if (isUsed(voucher)) {
+            throw new IllegalStateException("Mã đã được sử dụng, không thể xóa. Hãy tạm dừng mã thay vì xóa.");
         }
-        voucherRepository.deleteById(id);
+        voucherRepository.delete(voucher);
+    }
+
+    private boolean isUsed(Voucher voucher) {
+        return (voucher.getUsedCount() != null && voucher.getUsedCount() > 0)
+                || orderRepository.existsByVoucherCodeIgnoreCase(voucher.getCode());
     }
 
     // ===== Customer =====
