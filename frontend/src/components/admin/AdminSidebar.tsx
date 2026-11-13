@@ -11,6 +11,7 @@ import {
   TicketPercent,
   MessageSquareCheck,
   ChevronRight,
+  RotateCcw,
 } from 'lucide-react';
 
 export type AdminTabKey =
@@ -22,6 +23,7 @@ export type AdminTabKey =
   | 'products'
   | 'traceability'
   | 'orders'
+  | 'refunds'
   | 'vouchers'
   | 'users_reviews';
 
@@ -32,6 +34,7 @@ interface AdminSidebarProps {
   pendingCertsCount: number;
   pendingCertLinksCount?: number;
   pendingOrdersCount: number;
+  pendingRefundsCount?: number;
 }
 
 export const AdminSidebar: React.FC<AdminSidebarProps> = ({
@@ -41,6 +44,7 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
   pendingCertsCount,
   pendingCertLinksCount = 0,
   pendingOrdersCount,
+  pendingRefundsCount = 0,
 }) => {
   const menuItems: {
     key: AdminTabKey;
@@ -96,6 +100,13 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
         icon: <ShoppingBag size={19} />,
         badge: pendingOrdersCount,
         badgeColor: 'blue',
+      },
+      {
+        key: 'refunds',
+        label: 'Hoàn Tiền',
+        icon: <RotateCcw size={19} />,
+        badge: pendingRefundsCount,
+        badgeColor: 'red',
       },
       {
         key: 'vouchers',

@@ -206,6 +206,33 @@ export interface AdminVendorOrderPart {
   cancelledBy: 'VENDOR' | 'ADMIN' | null;
 }
 
+// ===== Hoàn tiền: khớp RefundDtos.RefundResponse =====
+export type RefundStatus = 'PENDING' | 'COMPLETED';
+export type RefundReason =
+  | 'ORDER_CANCELLED'
+  | 'MANUAL'
+  | 'LATE_PAYMENT'
+  | 'DUPLICATE_PAYMENT'
+  | 'UNDERPAYMENT'
+  | 'OVERPAYMENT';
+
+export interface AdminRefundItem {
+  id: number;
+  orderId: number;
+  orderCode: string;
+  amount: number;
+  reason: RefundReason;
+  status: RefundStatus;
+  sourceTransactionCode: string | null;
+  refundTransactionCode: string | null;
+  senderName: string | null;
+  senderAccount: string | null;
+  note: string | null;
+  completedBy: string | null;
+  createdAt: string;
+  completedAt: string | null;
+}
+
 export type DiscountType = 'PERCENT' | 'FIXED_AMOUNT';
 export type VoucherStatus = 'ACTIVE' | 'EXPIRED' | 'PAUSED';
 
