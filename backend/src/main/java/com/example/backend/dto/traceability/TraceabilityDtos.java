@@ -5,7 +5,6 @@ import com.example.backend.enums.Certification;
 import com.example.backend.enums.CertificationStatus;
 import com.example.backend.enums.FarmingActivityType;
 import jakarta.validation.constraints.DecimalMin;
-import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 import lombok.*;
@@ -123,23 +122,7 @@ public class TraceabilityDtos {
         private Long farmingLogCount;
     }
 
-    // ===== Admin requests =====
-
-    @Getter
-    @Setter
-    @NoArgsConstructor
-    public static class BatchRequest {
-        @NotNull(message = "Sản phẩm không được để trống")
-        private Long productId;
-        @NotBlank(message = "Mã lô không được để trống")
-        private String batchCode;
-        private LocalDate productionDate;
-        private LocalDate harvestDate;
-        private LocalDate expiryDate;
-        private BigDecimal quantity;
-        private BigDecimal remainingQuantity;
-        private BatchStatus status;
-    }
+    // ===== Nhà vườn: nhật ký canh tác =====
 
     @Getter
     @Setter
@@ -193,28 +176,5 @@ public class TraceabilityDtos {
         private long farmingLogCount;
         private LocalDateTime createdAt;
         private LocalDateTime updatedAt;
-    }
-
-    @Getter
-    @Setter
-    @NoArgsConstructor
-    public static class CertificationRequest {
-        @NotNull(message = "Loại chứng nhận không được để trống")
-        private Certification certificationType;
-        @NotBlank(message = "Mã chứng nhận không được để trống")
-        private String certificateCode;
-        private String issuer;
-        private LocalDate issueDate;
-        private LocalDate expiryDate;
-        private String documentUrl;
-        private CertificationStatus status;
-    }
-
-    @Getter
-    @Setter
-    @NoArgsConstructor
-    public static class LinkCertificationsRequest {
-        @NotNull
-        private List<Long> vendorCertificationIds;
     }
 }

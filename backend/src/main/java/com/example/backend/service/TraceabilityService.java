@@ -1,14 +1,10 @@
 package com.example.backend.service;
 
 import com.example.backend.config.CacheConfig;
-import com.example.backend.config.EvictPublicCaches;
 import org.springframework.cache.annotation.Cacheable;
 import com.example.backend.dto.traceability.TraceabilityDtos.*;
 import com.example.backend.entity.*;
-import com.example.backend.enums.BatchStatus;
-import com.example.backend.enums.CertificationStatus;
 import com.example.backend.enums.FarmingActivityType;
-import com.example.backend.enums.ProductCertificationStatus;
 import com.example.backend.exception.ResourceNotFoundException;
 import com.example.backend.mapper.CertificationMapper;
 import com.example.backend.repository.*;
@@ -24,7 +20,6 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.io.ByteArrayOutputStream;
-import java.time.LocalDateTime;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
@@ -48,9 +43,6 @@ public class TraceabilityService {
     private final ProductBatchRepository batchRepository;
     private final TraceabilityRecordRepository recordRepository;
     private final FarmingLogRepository farmingLogRepository;
-    private final ProductRepository productRepository;
-    private final VendorRepository vendorRepository;
-    private final VendorCertificationRepository vendorCertificationRepository;
     private final CertificationMapper certificationMapper;
 
     @Value("${app.frontend-url:http://localhost:5173}")
@@ -106,7 +98,7 @@ public class TraceabilityService {
         }
     }
 
-    // ===== Admin: lô hàng =====
+    // ===== Admin: chỉ xem lô hàng và nhật ký (nhà vườn tạo/sửa qua VendorTraceabilityService) =====
 
     @Transactional(readOnly = true)
     public List<BatchSummary> adminBatches(Long productId) {
@@ -126,145 +118,10 @@ public class TraceabilityService {
                 .toList();
     }
 
-    @Transactional
-    @EvictPublicCaches
-    public BatchSummary createBatch(BatchRequest req) {
-        Product product = productRepository.findByIdAndDeletedFalse(req.getProductId()).orElseThrow(
-                () -> new ResourceNotFoundException("Không tìm thấy sản phẩm với id: " + req.getProductId()));
-        String code = req.getBatchCode().trim().toUpperCase();
-        if (batchRepository.existsByBatchCode(code)) {
-            throw new IllegalArgumentException("Mã lô đã tồn tại: " + code);
-        }
-        ProductBatch batch = ProductBatch.builder()
-                .product(product).batchCode(code)
-                .productionDate(req.getProductionDate()).harvestDate(req.getHarvestDate())
-                .expiryDate(req.getExpiryDate()).quantity(req.getQuantity())
-                .remainingQuantity(req.getRemainingQuantity() != null ? req.getRemainingQuantity() : req.getQuantity())
-                .status(req.getStatus() != null ? req.getStatus() : BatchStatus.IN_STOCK)
-                .build();
-        batch = batchRepository.save(batch);
-        // Mỗi lô có đúng một bản ghi QR
-        recordRepository.save(TraceabilityRecord.builder().batch(batch).qrCode(QR_PREFIX + code)
-                .description("Truy xuất nguồn gốc lô " + code + " - " + product.getName()).build());
-        return toSummary(batch);
-    }
-
-    @Transactional
-    @EvictPublicCaches
-    public BatchSummary updateBatch(Long id, BatchRequest req) {
-        ProductBatch batch = findBatch(id);
-        String code = req.getBatchCode().trim().toUpperCase();
-        if (!code.equals(batch.getBatchCode())) {
-            // Đổi mã lô sẽ làm mã QR đã in không còn hợp lệ
-            throw new IllegalArgumentException("Không thể đổi mã lô vì mã QR đã được phát hành");
-        }
-        batch.setProductionDate(req.getProductionDate());
-        batch.setHarvestDate(req.getHarvestDate());
-        batch.setExpiryDate(req.getExpiryDate());
-        batch.setQuantity(req.getQuantity());
-        batch.setRemainingQuantity(req.getRemainingQuantity());
-        if (req.getStatus() != null) batch.setStatus(req.getStatus());
-        return toSummary(batchRepository.save(batch));
-    }
-
-    // ===== Admin: nhật ký canh tác =====
-
     @Transactional(readOnly = true)
     public List<LogInfo> logs(Long batchId) {
         findBatch(batchId);
         return farmingLogRepository.findByBatchIdOrderByActivityDateAsc(batchId).stream().map(TraceabilityService::toLog).toList();
-    }
-
-    @Transactional
-    @EvictPublicCaches
-    public LogInfo addLog(Long batchId, FarmingLogRequest req) {
-        ProductBatch batch = findBatch(batchId);
-        return toLog(farmingLogRepository.save(FarmingLog.builder().batch(batch)
-                .activityDate(req.getActivityDate()).activityType(req.getActivityType())
-                .description(req.getDescription()).build()));
-    }
-
-    @Transactional
-    @EvictPublicCaches
-    public LogInfo updateLog(Long logId, FarmingLogRequest req) {
-        FarmingLog log = farmingLogRepository.findById(logId)
-                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy nhật ký canh tác với id: " + logId));
-        log.setActivityDate(req.getActivityDate());
-        log.setActivityType(req.getActivityType());
-        log.setDescription(req.getDescription());
-        return toLog(farmingLogRepository.save(log));
-    }
-
-    @Transactional
-    @EvictPublicCaches
-    public void deleteLog(Long logId) {
-        if (!farmingLogRepository.existsById(logId)) {
-            throw new ResourceNotFoundException("Không tìm thấy nhật ký canh tác với id: " + logId);
-        }
-        farmingLogRepository.deleteById(logId);
-    }
-
-    // ===== Admin: chứng nhận =====
-
-    @Transactional(readOnly = true)
-    public List<CertInfo> vendorCertifications(Long vendorId) {
-        return vendorCertificationRepository.findByVendorId(vendorId).stream().map(this::toCert).toList();
-    }
-
-    @Transactional
-    @EvictPublicCaches
-    public CertInfo addCertification(Long vendorId, CertificationRequest req) {
-        Vendor vendor = vendorRepository.findById(vendorId)
-                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy nhà vườn với id: " + vendorId));
-        return toCert(vendorCertificationRepository.save(VendorCertification.builder().vendor(vendor)
-                .certificationType(req.getCertificationType()).certificateCode(req.getCertificateCode().trim())
-                .issuer(req.getIssuer()).issueDate(req.getIssueDate()).expiryDate(req.getExpiryDate())
-                .documentUrl(req.getDocumentUrl())
-                .status(req.getStatus() != null ? req.getStatus() : CertificationStatus.PENDING).build()));
-    }
-
-    @Transactional
-    @EvictPublicCaches
-    public CertInfo updateCertification(Long id, CertificationRequest req) {
-        VendorCertification cert = vendorCertificationRepository.findById(id)
-                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy chứng nhận với id: " + id));
-        cert.setCertificationType(req.getCertificationType());
-        cert.setCertificateCode(req.getCertificateCode().trim());
-        cert.setIssuer(req.getIssuer());
-        cert.setIssueDate(req.getIssueDate());
-        cert.setExpiryDate(req.getExpiryDate());
-        cert.setDocumentUrl(req.getDocumentUrl());
-        if (req.getStatus() != null) cert.setStatus(req.getStatus());
-        return toCert(vendorCertificationRepository.save(cert));
-    }
-
-    // Gán danh sách chứng nhận (của nhà vườn sở hữu sản phẩm) cho sản phẩm
-    @Transactional
-    @EvictPublicCaches
-    public List<CertInfo> linkProductCertifications(Long productId, List<Long> certIds) {
-        Product product = productRepository.findByIdAndDeletedFalse(productId)
-                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy sản phẩm với id: " + productId));
-        List<Long> distinctIds = certIds.stream().distinct().toList();
-        List<VendorCertification> certs = vendorCertificationRepository.findAllById(distinctIds);
-        if (certs.size() != distinctIds.size()) {
-            throw new ResourceNotFoundException("Có chứng nhận không tồn tại");
-        }
-        for (VendorCertification c : certs) {
-            if (product.getVendor() == null || !c.getVendor().getId().equals(product.getVendor().getId())) {
-                throw new IllegalArgumentException(
-                        "Chứng nhận " + c.getCertificateCode() + " không thuộc nhà vườn của sản phẩm");
-            }
-        }
-        product.getProductCertifications().clear();
-        productRepository.flush();
-        // Admin tự gán = đã xác minh
-        LocalDateTime now = LocalDateTime.now();
-        for (VendorCertification c : certs) {
-            product.addCertification(ProductCertification.builder().vendorCertification(c)
-                    .status(ProductCertificationStatus.APPROVED).reviewedAt(now).build());
-        }
-        productRepository.save(product);
-        return certs.stream().map(this::toCert).toList();
     }
 
     // ===== Helpers =====

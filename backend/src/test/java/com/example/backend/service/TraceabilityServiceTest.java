@@ -1,6 +1,5 @@
 package com.example.backend.service;
 
-import com.example.backend.dto.traceability.TraceabilityDtos.BatchRequest;
 import com.example.backend.dto.traceability.TraceabilityDtos.BatchSummary;
 import com.example.backend.dto.traceability.TraceabilityDtos.TraceResponse;
 import com.example.backend.entity.*;
@@ -19,7 +18,6 @@ import com.google.zxing.common.HybridBinarizer;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.Spy;
@@ -33,9 +31,6 @@ import java.util.List;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.*;
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.Mockito.never;
-import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
@@ -47,12 +42,6 @@ class TraceabilityServiceTest {
     private TraceabilityRecordRepository recordRepository;
     @Mock
     private FarmingLogRepository farmingLogRepository;
-    @Mock
-    private ProductRepository productRepository;
-    @Mock
-    private VendorRepository vendorRepository;
-    @Mock
-    private VendorCertificationRepository vendorCertificationRepository;
     @Spy
     private CertificationMapper certificationMapper = new CertificationMapper();
 
@@ -193,68 +182,22 @@ class TraceabilityServiceTest {
     }
 
     @Test
-    void createBatch_normalizesCodeAndCreatesQrRecord() {
-        BatchRequest req = new BatchRequest();
-        req.setProductId(4L);
-        req.setBatchCode("  lot-moi-01 ");
-        req.setQuantity(new java.math.BigDecimal("100"));
-        when(productRepository.findByIdAndDeletedFalse(4L)).thenReturn(Optional.of(product));
-        when(batchRepository.existsByBatchCode("LOT-MOI-01")).thenReturn(false);
-        when(batchRepository.save(any(ProductBatch.class))).thenAnswer(inv -> {
-            ProductBatch b = inv.getArgument(0);
-            b.setId(99L);
-            return b;
-        });
-        when(recordRepository.findByBatchId(99L)).thenReturn(Optional.empty());
-
-        BatchSummary res = service.createBatch(req);
-
-        ArgumentCaptor<TraceabilityRecord> rec = ArgumentCaptor.forClass(TraceabilityRecord.class);
-        verify(recordRepository).save(rec.capture());
-        assertEquals("TRACE-LOT-MOI-01", rec.getValue().getQrCode());
-        assertEquals("LOT-MOI-01", res.getBatchCode());
-        assertEquals(BatchStatus.IN_STOCK, res.getStatus());
-    }
-
-    @Test
-    void createBatch_rejectsDuplicateCode() {
-        BatchRequest req = new BatchRequest();
-        req.setProductId(4L);
-        req.setBatchCode("lot-cachuabi");
-        when(productRepository.findByIdAndDeletedFalse(4L)).thenReturn(Optional.of(product));
-        when(batchRepository.existsByBatchCode("LOT-CACHUABI")).thenReturn(true);
-
-        assertThrows(IllegalArgumentException.class, () -> service.createBatch(req));
-        verify(batchRepository, never()).save(any());
-    }
-
-    @Test
-    void updateBatch_cannotChangeBatchCodeAfterQrIssued() {
-        BatchRequest req = new BatchRequest();
-        req.setProductId(4L);
-        req.setBatchCode("LOT-KHAC");
+    void logs_returnsLabelledLogsOfBatch() {
         when(batchRepository.findById(37L)).thenReturn(Optional.of(batch));
+        when(farmingLogRepository.findByBatchIdOrderByActivityDateAsc(37L)).thenReturn(List.of(
+                FarmingLog.builder().id(1L).batch(batch).activityDate(LocalDate.of(2026, 7, 8))
+                        .activityType(FarmingActivityType.HARVESTING).description("Thu hoạch đợt 1").build()));
 
-        assertThrows(IllegalArgumentException.class, () -> service.updateBatch(37L, req));
-        verify(batchRepository, never()).save(any());
+        var res = service.logs(37L);
+
+        assertEquals(1, res.size());
+        assertEquals("Thu hoạch", res.get(0).getActivityLabel());
     }
 
     @Test
-    void linkProductCertifications_rejectsCertificateOfAnotherVendor() {
-        Vendor other = Vendor.builder().id(8L).name("Vườn khác").build();
-        VendorCertification foreign = VendorCertification.builder().id(55L).vendor(other)
-                .certificationType(Certification.OCOP).certificateCode("OCOP-1").build();
-        when(productRepository.findByIdAndDeletedFalse(4L)).thenReturn(Optional.of(product));
-        when(vendorCertificationRepository.findAllById(List.of(55L))).thenReturn(List.of(foreign));
+    void logs_unknownBatchIsNotFound() {
+        when(batchRepository.findById(404L)).thenReturn(Optional.empty());
 
-        assertThrows(IllegalArgumentException.class, () -> service.linkProductCertifications(4L, List.of(55L)));
-    }
-
-    @Test
-    void linkProductCertifications_unknownCertificateIsNotFound() {
-        when(productRepository.findByIdAndDeletedFalse(4L)).thenReturn(Optional.of(product));
-        when(vendorCertificationRepository.findAllById(List.of(1L, 2L))).thenReturn(List.of());
-
-        assertThrows(ResourceNotFoundException.class, () -> service.linkProductCertifications(4L, List.of(1L, 2L)));
+        assertThrows(ResourceNotFoundException.class, () -> service.logs(404L));
     }
 }

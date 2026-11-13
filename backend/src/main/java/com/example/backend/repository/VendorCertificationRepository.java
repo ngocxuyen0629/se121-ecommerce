@@ -11,8 +11,6 @@ import java.util.List;
 import java.util.Optional;
 
 public interface VendorCertificationRepository extends JpaRepository<VendorCertification, Long> {
-    List<VendorCertification> findByVendorId(Long vendorId);
-
     // Tab "Chứng nhận" của nhà vườn
     @EntityGraph(attributePaths = { "scopeItems" })
     List<VendorCertification> findByVendorIdOrderByCreatedAtDesc(Long vendorId);

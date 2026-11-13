@@ -254,6 +254,9 @@ export const AdminTraceabilitySection: React.FC<AdminTraceabilitySectionProps> =
           <p className="admin-page-desc">
             Hệ thống nhật ký canh tác điện tử và tem mã QR đảm bảo minh bạch chuỗi cung ứng nông sản an toàn.
           </p>
+          <p className="text-xs text-muted mt-1">
+            Lô hàng và nhật ký do nhà vườn tạo trong Kênh người bán; admin chỉ xem và truy xuất.
+          </p>
         </div>
       </div>
 

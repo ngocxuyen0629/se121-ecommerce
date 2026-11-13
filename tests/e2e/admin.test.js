@@ -1,7 +1,11 @@
-// Admin E2E: Login → Product → Category → Order → Voucher → Traceability (+ Inventory / User đánh dấu todo nếu chưa có API)
+// Admin E2E: Login → Product → Category → Order → Voucher → Traceability (chỉ xem) / duyệt chứng nhận (+ Inventory / User đánh dấu todo nếu chưa có API)
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
 import { api, createAddress, login, registerCustomer, SEED } from '../lib/api.js';
+
+const VENDOR1 = { email: 'vendor1@agrimarket.vn', password: 'Vendor@123' };
+const CLOUD_NAME = process.env.CLOUDINARY_CLOUD_NAME;
+const CLOUD_FOLDER = process.env.CLOUDINARY_FOLDER || 'agri-ecommerce';
 
 describe('Admin E2E', () => {
   const s = {};
@@ -127,19 +131,28 @@ describe('Admin E2E', () => {
     assert.equal((await api('PUT', `/admin/orders/${o.id}/status`, { token: s.token, body: {} })).status, 400);
   });
 
-  test('7. Truy xuất nguồn gốc: tạo lô → ghi nhật ký canh tác → khách quét QR thấy nhật ký → chứng nhận', async () => {
-    const prod = (await api('GET', '/products?size=1')).data.content[0];
+  test('7. Truy xuất nguồn gốc: nhà vườn tạo lô + nhật ký → khách quét QR thấy nhật ký → admin chỉ xem', async () => {
+    // Lô hàng và nhật ký canh tác do nhà vườn tạo trong Kênh người bán; admin chỉ xem
+    const vendor = await login(VENDOR1);
+    s.vendorToken = vendor.token;
+    const me = await api('GET', '/vendor/me', { token: vendor.token });
+    assert.equal(me.status, 200, me.text);
+    s.vendorId = me.data.id;
+    const prod = (await api('GET', '/products?size=100')).data.content.find((p) => p.vendorId === s.vendorId);
+    assert.ok(prod, 'nhà vườn seed có sản phẩm');
+    s.vendorProduct = prod;
+
     const code = `LOT-${stamp}`;
-    const b = await api('POST', '/admin/batches', {
-      token: s.token,
+    const b = await api('POST', '/vendor/batches', {
+      token: vendor.token,
       body: { productId: prod.id, batchCode: code, productionDate: '2026-10-01', harvestDate: '2026-10-05', expiryDate: '2026-11-05', quantity: 100, remainingQuantity: 100, status: 'IN_STOCK' },
     });
     assert.equal(b.status, 201, b.text);
     s.batch = b.data;
     assert.ok(s.batch.qrCode, 'lô mới tự sinh mã QR');
 
-    const log = await api('POST', `/admin/batches/${s.batch.id}/farming-logs`, {
-      token: s.token,
+    const log = await api('POST', `/vendor/batches/${s.batch.id}/farming-logs`, {
+      token: vendor.token,
       body: { activityDate: '2026-09-20', activityType: 'FERTILIZING', description: 'Bón phân hữu cơ' },
     });
     assert.equal(log.status, 201, log.text);
@@ -147,29 +160,74 @@ describe('Admin E2E', () => {
     assert.equal(trace.status, 200);
     assert.ok(trace.data.farmingLogs.some((l) => l.description === 'Bón phân hữu cơ'));
 
-    const upd = await api('PUT', `/admin/farming-logs/${log.data.id}`, {
-      token: s.token,
-      body: { activityDate: '2026-09-21', activityType: 'WATERING', description: 'Tưới nước' },
-    });
-    assert.equal(upd.status, 200);
-    assert.equal((await api('DELETE', `/admin/farming-logs/${log.data.id}`, { token: s.token })).status, 200);
+    // Admin xem được danh sách lô và nhật ký của lô
+    const list = await api('GET', `/admin/batches?productId=${prod.id}`, { token: s.token });
+    assert.equal(list.status, 200, list.text);
+    const row = list.data.find((x) => x.id === s.batch.id);
+    assert.ok(row, 'admin thấy lô do nhà vườn tạo');
+    assert.equal(row.batchCode, code);
+    assert.equal(row.vendorId, s.vendorId);
+    assert.equal(row.farmingLogCount, 1);
+    const logs = await api('GET', `/admin/batches/${s.batch.id}/farming-logs`, { token: s.token });
+    assert.equal(logs.status, 200, logs.text);
+    assert.ok(logs.data.some((l) => l.id === log.data.id && l.description === 'Bón phân hữu cơ'));
+    assert.equal((await api('GET', '/admin/batches/99999999/farming-logs', { token: s.token })).status, 404);
 
-    // dữ liệu không hợp lệ
-    assert.equal((await api('POST', '/admin/batches', { token: s.token, body: { productId: prod.id, batchCode: '' } })).status, 400);
-    assert.equal((await api('POST', '/admin/batches', { token: s.token, body: { productId: 99999999, batchCode: 'ZZZ' } })).status, 404);
+    // Admin không còn API tạo / sửa lô và nhật ký
+    const batchBody = { productId: prod.id, batchCode: `ADM-${stamp}` };
+    const logBody = { activityDate: '2026-09-21', activityType: 'WATERING', description: 'Tưới nước' };
+    for (const [m, path, body] of [
+      ['POST', '/admin/batches', batchBody],
+      ['PUT', `/admin/batches/${s.batch.id}`, batchBody],
+      ['POST', `/admin/batches/${s.batch.id}/farming-logs`, logBody],
+      ['PUT', `/admin/farming-logs/${log.data.id}`, logBody],
+      ['DELETE', `/admin/farming-logs/${log.data.id}`],
+    ]) {
+      const r = await api(m, path, { token: s.token, body });
+      assert.ok([404, 405].includes(r.status), `${m} ${path} đã gỡ, phải 404/405, thực tế ${r.status}`);
+    }
+    const after = await api('GET', `/admin/batches/${s.batch.id}/farming-logs`, { token: s.token });
+    assert.equal(after.data.length, 1, 'nhật ký không bị admin sửa / xóa');
   });
 
-  test('8. Chứng nhận nhà vườn: thêm → liên kết với sản phẩm → hiển thị ở trang truy xuất', async () => {
-    const prod = (await api('GET', '/products?size=100')).data.content.find((p) => p.vendorId);
-    assert.ok(prod, 'có sản phẩm thuộc nhà vườn');
-    const cert = await api('POST', `/admin/vendors/${prod.vendorId}/certifications`, {
-      token: s.token,
-      body: { certificationType: 'ORGANIC', certificateCode: `ORG-${stamp}`, issuer: 'Tổ chức A', issueDate: '2026-01-01', expiryDate: '2027-01-01', status: 'APPROVED' },
+  test('8. Chứng nhận: admin xem hàng đợi duyệt; không còn API admin tạo / sửa / gán chứng nhận', async () => {
+    const list = await api('GET', '/admin/certifications', { token: s.token });
+    assert.equal(list.status, 200, list.text);
+    assert.ok(Array.isArray(list.data));
+    const anyCertId = list.data[0]?.id ?? 1;
+    const certBody = { certificationType: 'ORGANIC', certificateCode: `ADM-${stamp}`, status: 'APPROVED' };
+    for (const [m, path, body] of [
+      ['GET', `/admin/vendors/${s.vendorId}/certifications`],
+      ['POST', `/admin/vendors/${s.vendorId}/certifications`, certBody],
+      ['PUT', `/admin/certifications/${anyCertId}`, certBody],
+      ['PUT', `/admin/products/${s.vendorProduct.id}/certifications`, { vendorCertificationIds: [anyCertId] }],
+    ]) {
+      const r = await api(m, path, { token: s.token, body });
+      assert.ok([404, 405].includes(r.status), `${m} ${path} đã gỡ, phải 404/405, thực tế ${r.status}`);
+    }
+  });
+
+  // documentUrl phải là link Cloudinary của đúng cloud/thư mục backend đang cấu hình
+  test('8b. Chứng nhận: nhà vườn nộp → admin thấy trong hàng đợi → từ chối cần lý do → duyệt', { skip: !CLOUD_NAME && 'cần CLOUDINARY_CLOUD_NAME giống backend test' }, async () => {
+    const cert = await api('POST', '/vendor/me/certifications', {
+      token: s.vendorToken,
+      body: {
+        certificationType: 'ORGANIC', certificateCode: `ORG-${stamp}`, issuer: 'Tổ chức A', issueDate: '2026-01-01', expiryDate: '2030-01-01',
+        documentUrl: `https://res.cloudinary.com/${CLOUD_NAME}/image/upload/v1/${CLOUD_FOLDER}/certifications/e2e-${stamp}.pdf`,
+        scopeItems: [s.vendorProduct.name],
+      },
     });
     assert.equal(cert.status, 201, cert.text);
-    const link = await api('PUT', `/admin/products/${prod.id}/certifications`, { token: s.token, body: { vendorCertificationIds: [cert.data.id] } });
-    assert.equal(link.status, 200, link.text);
-    assert.ok(link.data.some((c) => c.certificateCode === `ORG-${stamp}`));
+    assert.equal(cert.data.status, 'PENDING', 'nhà vườn nộp luôn ở trạng thái chờ duyệt');
+
+    const queue = await api('GET', '/admin/certifications?status=PENDING', { token: s.token });
+    assert.equal(queue.status, 200, queue.text);
+    assert.ok(queue.data.some((c) => c.id === cert.data.id), 'admin thấy chứng nhận chờ duyệt');
+    const reject = await api('PATCH', `/admin/certifications/${cert.data.id}/review`, { token: s.token, body: { approved: false } });
+    assert.equal(reject.status, 400, 'từ chối phải có lý do');
+    const ok = await api('PATCH', `/admin/certifications/${cert.data.id}/review`, { token: s.token, body: { approved: true } });
+    assert.equal(ok.status, 200, ok.text);
+    assert.equal(ok.data.status, 'APPROVED');
   });
 
   test('9. Xóa sản phẩm (xóa mềm); danh mục còn tham chiếu bị từ chối rõ ràng (400, không 500); danh mục trống xóa được', async () => {
