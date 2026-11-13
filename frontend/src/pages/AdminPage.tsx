@@ -329,14 +329,10 @@ export const AdminPage: React.FC<AdminPageProps> = ({
       if (selectedOrder && selectedOrder.id === orderId) {
         setSelectedOrder(updated);
       }
-    } catch (e: any) {
-      console.warn('Lỗi khi cập nhật trạng thái đơn hàng trên backend (dùng local fallback):', e);
-      setOrders((prev) =>
-        prev.map((o) => (o.id === orderId ? { ...o, status: newStatus } : o))
-      );
-      if (selectedOrder && selectedOrder.id === orderId) {
-        setSelectedOrder((prev) => (prev ? { ...prev, status: newStatus } : null));
-      }
+    } catch (e) {
+      // Không đổi trạng thái trên giao diện khi backend chưa lưu, tránh hiển thị sai
+      console.error('Lỗi khi cập nhật trạng thái đơn hàng:', e);
+      alert(e instanceof Error && e.message ? e.message : 'Không thể cập nhật trạng thái đơn hàng!');
     }
   };
 
