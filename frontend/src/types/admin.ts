@@ -124,20 +124,27 @@ export interface TraceabilityRecordItem {
   scansCount: number;
 }
 
+export type AdminBatchStatus = 'IN_PRODUCTION' | 'HARVESTED' | 'SELLING' | 'SOLD_OUT' | 'EXPIRED';
+
+// Lô hàng ở trang admin — khớp TraceabilityDtos.BatchSummary (GET /admin/batches).
+// Trường không có dữ liệu: id = null, chuỗi = '' (ngày yyyy-MM-dd), số lượng = null.
 export interface AdminProductBatchItem {
   id: number;
-  productId: number;
+  productId: number | null;
   productName: string;
-  vendorId: number;
+  vendorId: number | null;
   vendorName: string;
   batchCode: string;
+  qrCode?: string;
   productionDate: string;
   harvestDate: string;
   expiryDate: string;
-  quantity: number;
-  remainingQuantity: number;
-  status: 'IN_PRODUCTION' | 'HARVESTED' | 'SELLING' | 'SOLD_OUT' | 'EXPIRED';
-  logs: FarmingLogItem[];
+  quantity: number | null;
+  remainingQuantity: number | null;
+  status: AdminBatchStatus;
+  farmingLogCount?: number;
+  // Nhật ký canh tác được tải riêng khi mở chi tiết lô (GET /admin/batches/{id}/farming-logs)
+  logs?: FarmingLogItem[];
   traceability?: TraceabilityRecordItem;
 }
 

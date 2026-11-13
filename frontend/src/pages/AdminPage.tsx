@@ -15,7 +15,6 @@ import { AdminUserReviewSection } from '../components/admin/AdminUserReviewSecti
 import { adminService } from '../services/adminService';
 
 import {
-  mockBatches,
   mockUsers,
   mockReviews,
 } from '../data/mockAdminData';
@@ -58,7 +57,9 @@ export const AdminPage: React.FC<AdminPageProps> = ({
   const [certLinksError, setCertLinksError] = useState<string | null>(null);
   const [categories, setCategories] = useState<AdminCategoryItem[]>([]);
   const [products, setProducts] = useState<AdminProductItem[]>([]);
-  const [batches, setBatches] = useState<AdminProductBatchItem[]>(mockBatches);
+  const [batches, setBatches] = useState<AdminProductBatchItem[]>([]);
+  const [batchesLoading, setBatchesLoading] = useState(true);
+  const [batchesError, setBatchesError] = useState<string | null>(null);
   const [orders, setOrders] = useState<AdminOrderItem[]>([]);
   const [ordersLoading, setOrdersLoading] = useState(true);
   const [ordersError, setOrdersError] = useState<string | null>(null);
@@ -88,6 +89,19 @@ export const AdminPage: React.FC<AdminPageProps> = ({
       setVendorsError(e instanceof Error ? e.message : 'Không tải được danh sách nhà vườn');
     } finally {
       setVendorsLoading(false);
+    }
+  }, []);
+
+  // Lô hàng & truy xuất QR — dữ liệu thật từ backend
+  const loadBatches = useCallback(async () => {
+    setBatchesLoading(true);
+    setBatchesError(null);
+    try {
+      setBatches(await adminService.getBatches());
+    } catch (e) {
+      setBatchesError(e instanceof Error ? e.message : 'Không tải được danh sách lô hàng');
+    } finally {
+      setBatchesLoading(false);
     }
   }, []);
 
@@ -170,6 +184,11 @@ export const AdminPage: React.FC<AdminPageProps> = ({
       .then((data) => active && setVouchers(data))
       .catch((e) => active && setVouchersError(message(e, 'Không tải được danh sách mã giảm giá')))
       .finally(() => active && setVouchersLoading(false));
+    adminService
+      .getBatches()
+      .then((data) => active && setBatches(data))
+      .catch((e) => active && setBatchesError(message(e, 'Không tải được danh sách lô hàng')))
+      .finally(() => active && setBatchesLoading(false));
     return () => {
       active = false;
     };
@@ -204,30 +223,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({
 
       // 3. Mã giảm giá: tải trong effect phía trên (loadVouchers để thử lại)
 
-      // 4. Tải lô hàng (Cần quyền Admin)
-      try {
-        const fetchedBatches = await adminService.getBatches();
-        if (fetchedBatches.length > 0) {
-          const mappedBatches: AdminProductBatchItem[] = fetchedBatches.map((b) => ({
-            id: b.id,
-            productId: 1,
-            productName: `Lô ${b.batchCode}`,
-            vendorId: 1,
-            vendorName: 'Nông Hộ Liên Kết',
-            batchCode: b.batchCode,
-            productionDate: '2026-03-01',
-            harvestDate: b.harvestDate || '2026-03-15',
-            expiryDate: b.expiryDate || '2026-04-15',
-            quantity: 500,
-            remainingQuantity: 320,
-            status: 'SELLING',
-            logs: [],
-          }));
-          setBatches(mappedBatches);
-        }
-      } catch (batchError) {
-        console.error('Lỗi khi tải lô hàng:', batchError);
-      }
+      // 4. Lô hàng: tải ở effect phía trên (có trạng thái loading / lỗi)
 
       // 5. Đơn hàng: tải trong effect phía trên (loadOrders để thử lại)
     };
@@ -475,7 +471,12 @@ export const AdminPage: React.FC<AdminPageProps> = ({
           )}
 
           {activeTab === 'traceability' && (
-            <AdminTraceabilitySection batches={batches} />
+            <AdminTraceabilitySection
+              batches={batches}
+              loading={batchesLoading}
+              error={batchesError}
+              onReload={() => void loadBatches()}
+            />
           )}
 
           {activeTab === 'orders' && (

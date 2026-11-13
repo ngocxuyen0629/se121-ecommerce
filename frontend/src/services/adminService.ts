@@ -19,7 +19,10 @@ import type {
   VendorStatus,
   VendorAdminAction,
   AdminDashboard,
+  AdminProductBatchItem,
+  AdminBatchStatus,
 } from '../types/admin';
+import type { BatchStatus, FarmingLog } from '../types/vendorTraceability';
 
 export interface BackendOrderResponse {
   id: number;
@@ -111,10 +114,51 @@ export interface BackendBatchSummary {
   id: number;
   batchCode: string;
   qrCode: string;
-  harvestDate?: string;
-  expiryDate?: string;
-  status: string;
+  productId?: number | null;
+  productName?: string | null;
+  vendorId?: number | null;
+  vendorName?: string | null;
+  productionDate?: string | null;
+  harvestDate?: string | null;
+  expiryDate?: string | null;
+  // BigDecimal: có thể là số hoặc chuỗi
+  quantity?: number | string | null;
+  remainingQuantity?: number | string | null;
+  status: BatchStatus;
+  farmingLogCount?: number | null;
 }
+
+const BATCH_STATUS_TO_ADMIN: Record<BatchStatus, AdminBatchStatus> = {
+  PLANTED: 'IN_PRODUCTION',
+  GROWING: 'IN_PRODUCTION',
+  HARVESTED: 'HARVESTED',
+  IN_STOCK: 'SELLING',
+  SOLD_OUT: 'SOLD_OUT',
+  EXPIRED: 'EXPIRED',
+};
+
+const toNumberOrNull = (v: number | string | null | undefined): number | null => {
+  if (v === null || v === undefined || v === '') return null;
+  const n = Number(v);
+  return Number.isFinite(n) ? n : null;
+};
+
+export const mapBackendBatchToAdminItem = (b: BackendBatchSummary): AdminProductBatchItem => ({
+  id: b.id,
+  productId: b.productId ?? null,
+  productName: b.productName ?? '',
+  vendorId: b.vendorId ?? null,
+  vendorName: b.vendorName ?? '',
+  batchCode: b.batchCode,
+  qrCode: b.qrCode,
+  productionDate: b.productionDate ?? '',
+  harvestDate: b.harvestDate ?? '',
+  expiryDate: b.expiryDate ?? '',
+  quantity: toNumberOrNull(b.quantity),
+  remainingQuantity: toNumberOrNull(b.remainingQuantity),
+  status: BATCH_STATUS_TO_ADMIN[b.status] ?? 'IN_PRODUCTION',
+  farmingLogCount: b.farmingLogCount ?? undefined,
+});
 
 export const mapBackendProductToAdminItem = (p: BackendProductResponse): AdminProductItem => {
   const unitMap: Record<string, ProductUnit> = {
@@ -346,9 +390,15 @@ export const adminService = {
   },
 
   // ===== 4. LÔ HÀNG & TRUY XUẤT (BATCHES) =====
-  getBatches: async (productId?: number): Promise<BackendBatchSummary[]> => {
+  getBatches: async (productId?: number): Promise<AdminProductBatchItem[]> => {
     const query = productId ? `?productId=${productId}` : '';
     const res = await request<ApiResponse<BackendBatchSummary[]>>(`/admin/batches${query}`);
+    return (res.data || []).map(mapBackendBatchToAdminItem);
+  },
+
+  // Nhật ký canh tác của 1 lô (khớp LogInfo), cũ → mới
+  getBatchFarmingLogs: async (batchId: number): Promise<FarmingLog[]> => {
+    const res = await request<ApiResponse<FarmingLog[]>>(`/admin/batches/${batchId}/farming-logs`);
     return res.data || [];
   },
 
