@@ -250,19 +250,27 @@ export interface AdminUserItem {
   totalSpent?: number;
 }
 
+export type AdminReviewStatus = 'VISIBLE' | 'HIDDEN';
+
+/** GET /admin/reviews — khớp AdminReviewDtos.AdminReviewResponse của backend */
 export interface AdminReviewItem {
   id: number;
   customerId: number;
   customerName: string;
   customerAvatar?: string;
-  orderItemId: number;
+  productId: number;
   productName: string;
-  vendorName: string;
+  vendorId?: number | null;
+  vendorName?: string | null;
+  /** Đơn DELIVERED làm căn cứ cho phép đánh giá */
+  orderId?: number | null;
   rating: number; // 1-5
-  comment: string;
+  comment?: string | null;
   createdAt: string;
-  updatedAt?: string;
-  status: 'VISIBLE' | 'HIDDEN';
+  /** HIDDEN: không hiển thị ở trang sản phẩm, không tính vào điểm trung bình */
+  status: AdminReviewStatus;
+  hiddenReason?: string | null;
+  hiddenAt?: string | null;
 }
 
 /** GET /admin/dashboard — khớp AdminDashboardDtos của backend */
