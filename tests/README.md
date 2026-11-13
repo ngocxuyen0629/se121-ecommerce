@@ -5,7 +5,7 @@ Bộ test tích hợp chạy trên **DB Postgres cục bộ tách biệt** (Dock
 | Thư mục | Nội dung | Lệnh |
 |---|---|---|
 | `e2e/customer.test.js` | Luồng khách: đăng ký → đăng nhập → profile/địa chỉ → tìm kiếm/lọc → chi tiết → QR → giỏ hàng → voucher → checkout → đơn → admin giao hàng → đánh giá | `npm run test:e2e` |
-| `e2e/admin.test.js` | Luồng admin: danh mục, sản phẩm, voucher (hết hạn/hết lượt), vòng đời đơn, lô/nhật ký/chứng nhận truy xuất. Dashboard, tồn kho, quản lý user là `todo` (chưa có API) | `npm run test:e2e` |
+| `e2e/admin.test.js` | Luồng admin: danh mục, sản phẩm, voucher (hết hạn/hết lượt), vòng đời đơn, xem lô/nhật ký truy xuất (dữ liệu tạo qua API nhà vườn), duyệt chứng nhận và kiểm tra API ghi của admin đã gỡ (404/405). Dashboard, tồn kho, quản lý user là `todo` (chưa có API) | `npm run test:e2e` |
 | `e2e/ai.test.js` | AI service thật + backend thật + LLM giả: chatbot, tra đơn theo JWT, recommendation, LLM sập, AI sập mà core flow vẫn chạy | `npm run test:e2e` |
 | `e2e/payment.test.js` | Chuyển khoản: QR mỗi đơn (CRC/số tiền/nội dung), webhook (khóa bí mật, thiếu/lệch tiền, đơn hủy), idempotency (webhook trùng và đồng thời, `Idempotency-Key`), xác nhận thủ công. Backend test cần `BANK_*` và `PAYMENT_WEBHOOK_SECRET=test-webhook-secret` | `npm run test:e2e` |
 | `e2e/vendor-orders.test.js` | Tách đơn theo nhà vườn: preview chia nhóm + phí ship riêng, mỗi nhà vườn một đơn con, nhà vườn chỉ thấy/sửa phần của mình, hủy một phần (bắt buộc lý do, giảm tiền COD / hoàn tiền nếu đã chuyển khoản), quyền đánh giá theo phần đã giao. Cần backend có `BANK_*` như payment | `npm run test:e2e` |
