@@ -52,6 +52,7 @@ class CategoryServiceTest {
         when(categoryRepository.findById(2L)).thenReturn(Optional.of(traiCay));
         when(categoryRepository.save(any(Category.class))).thenAnswer(inv -> inv.getArgument(0));
         when(productRepository.countVisibleByCategory()).thenReturn(List.<Object[]>of(new Object[] { 1L, 5L }));
+        when(productRepository.countPublicByCategory()).thenReturn(List.<Object[]>of(new Object[] { 1L, 5L }));
     }
 
     @Test
