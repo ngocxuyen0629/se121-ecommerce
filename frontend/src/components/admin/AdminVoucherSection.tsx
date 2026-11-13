@@ -12,6 +12,8 @@ import {
   TicketPercent,
   X,
   Eye,
+  Pencil,
+  Trash2,
 } from 'lucide-react';
 import type { AdminVoucherItem, DiscountType } from '../../types/admin';
 import './AdminCertReview.css';
@@ -23,7 +25,17 @@ interface AdminVoucherSectionProps {
   onReload?: () => void;
   onCreateVoucher: (newVoucher: Omit<AdminVoucherItem, 'id' | 'usedCount'>) => void;
   onToggleVoucherStatus: (voucherId: number) => void;
+  onUpdateVoucher: (voucherId: number, data: Omit<AdminVoucherItem, 'id' | 'usedCount'>) => void;
+  onDeleteVoucher: (voucherId: number) => void;
 }
+
+// ISO → giá trị cho input datetime-local (giờ địa phương)
+const toLocalInput = (iso: string) => {
+  const d = new Date(iso);
+  if (isNaN(d.getTime())) return '';
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+};
 
 export const AdminVoucherSection: React.FC<AdminVoucherSectionProps> = ({
   vouchers,
@@ -32,8 +44,12 @@ export const AdminVoucherSection: React.FC<AdminVoucherSectionProps> = ({
   onReload,
   onCreateVoucher,
   onToggleVoucherStatus,
+  onUpdateVoucher,
+  onDeleteVoucher,
 }) => {
   const [showCreateModal, setShowCreateModal] = useState(false);
+  // Voucher đang sửa (null = tạo mới)
+  const [editingVoucher, setEditingVoucher] = useState<AdminVoucherItem | null>(null);
   const [code, setCode] = useState('');
   const [name, setName] = useState('');
   const [discountType, setDiscountType] = useState<DiscountType>('PERCENT');
@@ -64,6 +80,23 @@ export const AdminVoucherSection: React.FC<AdminVoucherSectionProps> = ({
     setEndAt('');
     setUsageLimit('');
     setVoucherStatus('ACTIVE');
+    setEditingVoucher(null);
+    setShowCreateModal(true);
+  };
+
+  // Mở lại modal tạo với dữ liệu voucher có sẵn để sửa
+  const handleOpenEdit = (v: AdminVoucherItem) => {
+    setCode(v.code);
+    setName(v.name);
+    setDiscountType(v.discountType);
+    setDiscountValue(v.discountValue);
+    setMinOrderAmount(v.minOrderAmount || '');
+    setMaxDiscountAmount(v.maxDiscountAmount || '');
+    setStartAt(toLocalInput(v.startAt));
+    setEndAt(toLocalInput(v.endAt));
+    setUsageLimit(v.usageLimit);
+    setVoucherStatus(v.status === 'ACTIVE' ? 'ACTIVE' : 'PAUSED');
+    setEditingVoucher(v);
     setShowCreateModal(true);
   };
 
@@ -85,7 +118,7 @@ export const AdminVoucherSection: React.FC<AdminVoucherSectionProps> = ({
       alert('Ngày hết hạn phải sau ngày bắt đầu!');
       return;
     }
-    onCreateVoucher({
+    const payload = {
       code: code.trim().toUpperCase(),
       name: name.trim(),
       discountType,
@@ -96,7 +129,12 @@ export const AdminVoucherSection: React.FC<AdminVoucherSectionProps> = ({
       endAt: new Date(endAt).toISOString(),
       usageLimit: Number(usageLimit) || 0,
       status: voucherStatus,
-    });
+    };
+    if (editingVoucher) {
+      onUpdateVoucher(editingVoucher.id, payload);
+    } else {
+      onCreateVoucher(payload);
+    }
     setShowCreateModal(false);
   };
 
@@ -191,7 +229,23 @@ export const AdminVoucherSection: React.FC<AdminVoucherSectionProps> = ({
                 </div>
               </div>
 
-              <div className="admin-voucher-card-footer">
+              <div className="admin-voucher-card-footer gap-1.5">
+                <button
+                  className="admin-btn admin-btn-outline admin-btn-xs"
+                  onClick={() => handleOpenEdit(v)}
+                  title="Sửa voucher"
+                >
+                  <Pencil size={12} className="mr-1" />
+                  Sửa
+                </button>
+                <button
+                  className="admin-btn admin-btn-outline admin-btn-xs text-red-600"
+                  onClick={() => onDeleteVoucher(v.id)}
+                  title="Xóa voucher"
+                >
+                  <Trash2 size={12} className="mr-1" />
+                  Xóa
+                </button>
                 <button
                   className="admin-btn admin-btn-outline admin-btn-xs"
                   onClick={() => onToggleVoucherStatus(v.id)}
@@ -219,9 +273,13 @@ export const AdminVoucherSection: React.FC<AdminVoucherSectionProps> = ({
                   <TicketPercent size={22} />
                 </div>
                 <div className="admin-modal-header-text">
-                  <h2 className="admin-modal-title">Tạo Chương Trình Mã Giảm Giá</h2>
+                  <h2 className="admin-modal-title">
+                    {editingVoucher ? 'Chỉnh Sửa Mã Giảm Giá' : 'Tạo Chương Trình Mã Giảm Giá'}
+                  </h2>
                   <span className="admin-modal-subtitle">
-                    Khởi tạo voucher ưu đãi mua sắm nông sản sạch toàn sàn
+                    {editingVoucher
+                      ? `Cập nhật voucher ${editingVoucher.code} (đã dùng ${editingVoucher.usedCount} lượt)`
+                      : 'Khởi tạo voucher ưu đãi mua sắm nông sản sạch toàn sàn'}
                   </span>
                 </div>
               </div>
@@ -254,10 +312,14 @@ export const AdminVoucherSection: React.FC<AdminVoucherSectionProps> = ({
                             placeholder="VD: AGRIFRESH50..."
                             value={code}
                             onChange={(e) => setCode(e.target.value.toUpperCase())}
+                            readOnly={!!editingVoucher}
                             required
                           />
                         </div>
-                        <span className="admin-form-hint">Mã khách hàng nhập vào khi thanh toán</span>
+                        <span className="admin-form-hint">
+                          {/* Đơn hàng lưu mã dạng chuỗi nên không cho đổi mã khi sửa */}
+                          {editingVoucher ? 'Không thể đổi mã sau khi tạo' : 'Mã khách hàng nhập vào khi thanh toán'}
+                        </span>
                       </div>
 
                       <div className="admin-form-group">
@@ -540,7 +602,7 @@ export const AdminVoucherSection: React.FC<AdminVoucherSectionProps> = ({
                 </button>
                 <button type="submit" className="admin-btn admin-btn-primary">
                   <CheckCircle2 size={16} className="mr-1.5" />
-                  Kích Hoạt & Lưu Voucher
+                  {editingVoucher ? 'Lưu Thay Đổi' : 'Kích Hoạt & Lưu Voucher'}
                 </button>
               </div>
             </form>

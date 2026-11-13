@@ -1,17 +1,19 @@
 import React, { useState } from 'react';
-import { Layers, Search } from 'lucide-react';
+import { Layers, Search, Trash2 } from 'lucide-react';
 import type { AdminProductItem, AdminCategoryItem } from '../../types/admin';
 
 interface AdminProductSectionProps {
   products: AdminProductItem[];
   categories: AdminCategoryItem[];
   onToggleProductStatus: (productId: number) => void;
+  onDeleteProduct: (productId: number) => void;
 }
 
 export const AdminProductSection: React.FC<AdminProductSectionProps> = ({
   products,
   categories,
   onToggleProductStatus,
+  onDeleteProduct,
 }) => {
   const [selectedCategoryId, setSelectedCategoryId] = useState<number>(0);
   const [searchQuery, setSearchQuery] = useState('');
@@ -179,14 +181,24 @@ export const AdminProductSection: React.FC<AdminProductSectionProps> = ({
                     </span>
                   </td>
                   <td>
-                    <button
-                      className={`admin-btn admin-btn-xs ${
-                        p.status === 'ACTIVE' ? 'admin-btn-outline' : 'admin-btn-primary'
-                      }`}
-                      onClick={() => onToggleProductStatus(p.id)}
-                    >
-                      {p.status === 'ACTIVE' ? 'Tạm ẩn' : 'Duyệt bán'}
-                    </button>
+                    <div className="flex items-center gap-1.5">
+                      <button
+                        className={`admin-btn admin-btn-xs ${
+                          p.status === 'ACTIVE' ? 'admin-btn-outline' : 'admin-btn-primary'
+                        }`}
+                        onClick={() => onToggleProductStatus(p.id)}
+                      >
+                        {p.status === 'ACTIVE' ? 'Tạm ẩn' : 'Duyệt bán'}
+                      </button>
+                      <button
+                        className="admin-btn admin-btn-outline admin-btn-xs text-red-600"
+                        onClick={() => onDeleteProduct(p.id)}
+                        title="Xóa sản phẩm"
+                      >
+                        <Trash2 size={12} className="mr-1" />
+                        Xóa
+                      </button>
+                    </div>
                   </td>
                 </tr>
               ))}

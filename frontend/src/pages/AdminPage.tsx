@@ -12,6 +12,7 @@ import { AdminTraceabilitySection } from '../components/admin/AdminTraceabilityS
 import { AdminOrderSection } from '../components/admin/AdminOrderSection';
 import { AdminVoucherSection } from '../components/admin/AdminVoucherSection';
 import { AdminUserReviewSection } from '../components/admin/AdminUserReviewSection';
+import { AdminRefundSection } from '../components/admin/AdminRefundSection';
 import { adminService } from '../services/adminService';
 
 import type {
@@ -27,6 +28,7 @@ import type {
   AdminUserItem,
   AdminReviewItem,
   AdminProductBatchItem,
+  AdminRefundItem,
 } from '../types/admin';
 
 interface AdminPageProps {
@@ -69,6 +71,9 @@ export const AdminPage: React.FC<AdminPageProps> = ({
   const [reviewsLoading, setReviewsLoading] = useState(true);
   const [reviewsError, setReviewsError] = useState<string | null>(null);
   const [, setLoadingProducts] = useState<boolean>(false);
+  const [refunds, setRefunds] = useState<AdminRefundItem[]>([]);
+  const [refundsLoading, setRefundsLoading] = useState(true);
+  const [refundsError, setRefundsError] = useState<string | null>(null);
 
   // Tài khoản admin đang đăng nhập (để ẩn nút tự khóa chính mình)
   const [currentUserId] = useState<number | null>(() => {
@@ -243,6 +248,48 @@ export const AdminPage: React.FC<AdminPageProps> = ({
   }, []);
   const pendingOrdersCount = orders.filter((o) => o.status === 'PENDING' || o.status === 'PROCESSING').length;
 
+  // Hoàn tiền — dữ liệu thật từ backend
+  const loadRefunds = useCallback(async () => {
+    setRefundsLoading(true);
+    setRefundsError(null);
+    try {
+      setRefunds(await adminService.getRefunds());
+    } catch (e) {
+      setRefundsError(e instanceof Error ? e.message : 'Không tải được danh sách hoàn tiền');
+    } finally {
+      setRefundsLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+    adminService
+      .getRefunds()
+      .then((data) => active && setRefunds(data))
+      .catch((e) => active && setRefundsError(e instanceof Error ? e.message : 'Không tải được danh sách hoàn tiền'))
+      .finally(() => active && setRefundsLoading(false));
+    return () => {
+      active = false;
+    };
+  }, []);
+  const pendingRefundsCount = refunds.filter((r) => r.status === 'PENDING').length;
+
+  // Tải lại đơn hàng và hoàn tiền ngầm sau thao tác (không hiện trạng thái loading)
+  const refreshOrdersSilently = useCallback(async () => {
+    const fresh = await adminService.getOrders();
+    setOrders(fresh);
+    setSelectedOrder((prev) => (prev ? fresh.find((o) => o.id === prev.id) ?? prev : prev));
+  }, []);
+
+  const refreshRefundsSilently = useCallback(async () => {
+    try {
+      setRefunds(await adminService.getRefunds());
+      setRefundsError(null);
+    } catch (e) {
+      console.error('Lỗi khi tải lại danh sách hoàn tiền:', e);
+    }
+  }, []);
+
   useEffect(() => {
     const fetchInitialData = async () => {
       setLoadingProducts(true);
@@ -325,6 +372,20 @@ export const AdminPage: React.FC<AdminPageProps> = ({
     }
   };
 
+  // Xóa mềm sản phẩm; thành công thì bỏ khỏi danh sách
+  const handleDeleteProduct = async (productId: number) => {
+    const current = products.find((p) => p.id === productId);
+    if (!current) return;
+    if (!window.confirm(`Xóa sản phẩm "${current.name}"? Sản phẩm sẽ không còn hiển thị trên sàn.`)) return;
+    try {
+      await adminService.deleteProduct(productId);
+      setProducts((prev) => prev.filter((p) => p.id !== productId));
+    } catch (e) {
+      console.error('Lỗi khi xóa sản phẩm:', e);
+      alert(e instanceof Error && e.message ? e.message : 'Không thể xóa sản phẩm!');
+    }
+  };
+
   // Handlers for Category
   const handleCreateCategory = async (newCat: Omit<AdminCategoryItem, 'id' | 'productsCount'>) => {
     try {
@@ -351,6 +412,20 @@ export const AdminPage: React.FC<AdminPageProps> = ({
     } catch (error: any) {
       console.error('Lỗi khi cập nhật danh mục:', error);
       alert(error.message || 'Không thể cập nhật danh mục!');
+    }
+  };
+
+  // Backend từ chối xóa khi danh mục còn sản phẩm — hiển thị nguyên thông báo đó
+  const handleDeleteCategory = async (categoryId: number) => {
+    const current = categories.find((c) => c.id === categoryId);
+    if (!current) return;
+    if (!window.confirm(`Xóa danh mục "${current.name}"? Thao tác này không thể hoàn tác.`)) return;
+    try {
+      await adminService.deleteCategory(categoryId);
+      setCategories((prev) => prev.filter((c) => c.id !== categoryId));
+    } catch (e) {
+      console.error('Lỗi khi xóa danh mục:', e);
+      alert(e instanceof Error && e.message ? e.message : 'Không thể xóa danh mục!');
     }
   };
 
@@ -389,6 +464,45 @@ export const AdminPage: React.FC<AdminPageProps> = ({
     }
   };
 
+  // Đổi trạng thái một kiện (đơn con). Lỗi được ném lại để hộp thoại hiển thị.
+  const handleUpdateVendorOrderStatus = async (
+    orderId: number,
+    vendorOrderId: number,
+    status: OrderStatus,
+    reason?: string
+  ) => {
+    const updated = await adminService.updateVendorOrderStatus(orderId, vendorOrderId, status, reason);
+    setOrders((prev) => prev.map((o) => (o.id === orderId ? updated : o)));
+    setSelectedOrder((prev) => (prev && prev.id === orderId ? updated : prev));
+    // Hủy kiện của đơn đã thanh toán sẽ tự tạo yêu cầu hoàn tiền
+    if (status === 'CANCELLED') void refreshRefundsSilently();
+  };
+
+  // Xác nhận đã nhận tiền chuyển khoản. API trả thông tin thanh toán nên tải lại đơn để cập nhật trạng thái.
+  const handleConfirmPayment = async (orderId: number, transactionCode?: string) => {
+    await adminService.confirmOrderPayment(orderId, transactionCode);
+    try {
+      await refreshOrdersSilently();
+    } catch {
+      throw new Error('Đã xác nhận thanh toán nhưng không tải lại được đơn hàng, vui lòng tải lại trang.');
+    }
+    // Tiền về cho đơn có thể sinh yêu cầu hoàn (chuyển thừa...)
+    void refreshRefundsSilently();
+  };
+
+  // Admin chủ động tạo yêu cầu hoàn tiền cho đơn đã thanh toán
+  const handleCreateRefund = async (orderId: number, amount: number, note: string, idempotencyKey: string) => {
+    const created = await adminService.createManualRefund(orderId, amount, note, idempotencyKey);
+    setRefunds((prev) => [created, ...prev.filter((r) => r.id !== created.id)]);
+  };
+
+  // Đánh dấu đã chuyển trả tiền cho khách; thanh toán của đơn có thể chuyển sang REFUNDED
+  const handleCompleteRefund = async (id: number, refundTransactionCode: string, note?: string) => {
+    const updated = await adminService.completeRefund(id, refundTransactionCode, note);
+    setRefunds((prev) => prev.map((r) => (r.id === id ? updated : r)));
+    refreshOrdersSilently().catch((e) => console.error('Lỗi khi tải lại đơn hàng:', e));
+  };
+
   // Handlers for Vouchers
   const handleCreateVoucher = async (newVoucherData: Omit<AdminVoucherItem, 'id' | 'usedCount'>) => {
     try {
@@ -413,6 +527,36 @@ export const AdminPage: React.FC<AdminPageProps> = ({
     } catch (error: any) {
       console.error('Lỗi khi cập nhật voucher:', error);
       alert(error.message || 'Không thể đổi trạng thái voucher!');
+    }
+  };
+
+  const handleUpdateVoucher = async (voucherId: number, data: Omit<AdminVoucherItem, 'id' | 'usedCount'>) => {
+    const v = vouchers.find((x) => x.id === voucherId);
+    if (!v) return;
+    try {
+      const updated = await adminService.updateVoucher(voucherId, data, v);
+      setVouchers((prev) => prev.map((item) => (item.id === voucherId ? updated : item)));
+      alert('Cập nhật voucher thành công!');
+    } catch (e) {
+      console.error('Lỗi khi cập nhật voucher:', e);
+      alert(e instanceof Error && e.message ? e.message : 'Không thể cập nhật voucher!');
+    }
+  };
+
+  const handleDeleteVoucher = async (voucherId: number) => {
+    const v = vouchers.find((x) => x.id === voucherId);
+    if (!v) return;
+    // Voucher đã dùng: gợi ý tạm dừng thay vì xóa để giữ lịch sử
+    const warning = v.usedCount > 0
+      ? `Voucher ${v.code} đã được dùng ${v.usedCount} lần. Nên "Tạm Dừng Mã" thay vì xóa. Vẫn xóa?`
+      : `Xóa voucher ${v.code}? Thao tác này không thể hoàn tác.`;
+    if (!window.confirm(warning)) return;
+    try {
+      await adminService.deleteVoucher(voucherId);
+      setVouchers((prev) => prev.filter((item) => item.id !== voucherId));
+    } catch (e) {
+      console.error('Lỗi khi xóa voucher:', e);
+      alert(e instanceof Error && e.message ? e.message : 'Không thể xóa voucher!');
     }
   };
 
@@ -469,6 +613,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({
           pendingCertsCount={pendingCertsCount}
           pendingCertLinksCount={pendingCertLinksCount}
           pendingOrdersCount={pendingOrdersCount}
+          pendingRefundsCount={pendingRefundsCount}
         />
 
         {/* Dynamic Center Workspace */}
@@ -526,6 +671,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({
               onCreateCategory={handleCreateCategory}
               onUpdateCategory={handleUpdateCategory}
               onToggleCategoryStatus={handleToggleCategoryStatus}
+              onDeleteCategory={handleDeleteCategory}
             />
           )}
 
@@ -534,6 +680,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({
               products={products}
               categories={categories}
               onToggleProductStatus={handleToggleProductStatus}
+              onDeleteProduct={handleDeleteProduct}
             />
           )}
 
@@ -555,6 +702,30 @@ export const AdminPage: React.FC<AdminPageProps> = ({
               selectedOrder={selectedOrder}
               onSelectOrder={setSelectedOrder}
               onUpdateOrderStatus={handleUpdateOrderStatus}
+              refunds={refunds}
+              onUpdateVendorOrderStatus={handleUpdateVendorOrderStatus}
+              onConfirmPayment={handleConfirmPayment}
+              onCreateRefund={handleCreateRefund}
+            />
+          )}
+
+          {activeTab === 'refunds' && (
+            <AdminRefundSection
+              refunds={refunds}
+              loading={refundsLoading}
+              error={refundsError}
+              onReload={() => void loadRefunds()}
+              onCompleteRefund={handleCompleteRefund}
+              onViewOrder={(orderId) => {
+                const order = orders.find((o) => o.id === orderId);
+                if (!order) {
+                  alert('Không tìm thấy đơn hàng trong danh sách, vui lòng tải lại trang.');
+                  return;
+                }
+                setSelectedOrder(order);
+                setActiveTab('orders');
+                window.history.pushState({ page: 'admin', tab: 'orders' }, '', '/admin?tab=orders');
+              }}
             />
           )}
 
@@ -566,6 +737,8 @@ export const AdminPage: React.FC<AdminPageProps> = ({
               onReload={() => void loadVouchers()}
               onCreateVoucher={handleCreateVoucher}
               onToggleVoucherStatus={handleToggleVoucherStatus}
+              onUpdateVoucher={handleUpdateVoucher}
+              onDeleteVoucher={handleDeleteVoucher}
             />
           )}
 

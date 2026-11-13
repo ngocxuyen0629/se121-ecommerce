@@ -106,6 +106,15 @@ public class ProductService {
         return productMapper.toResponse(updateEntity(findOrThrow(id), request));
     }
 
+    // Chỉ đổi trạng thái (ẩn/hiện), không ghi đè các trường khác của sản phẩm
+    @Transactional
+    @EvictPublicCaches
+    public ProductResponse updateStatus(Long id, ProductStatus status) {
+        Product product = findOrThrow(id);
+        product.setStatus(status);
+        return productMapper.toResponse(productRepository.save(product));
+    }
+
     // ===== Dùng chung cho admin và nhà vườn (VendorProductService) — gọi trong transaction =====
 
     public Product createEntity(ProductRequest request) {

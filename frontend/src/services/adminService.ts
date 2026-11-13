@@ -26,6 +26,8 @@ import type {
   UserStatus,
   AdminReviewItem,
   AdminReviewStatus,
+  AdminRefundItem,
+  RefundStatus,
 } from '../types/admin';
 import type { BatchStatus, FarmingLog } from '../types/vendorTraceability';
 
@@ -386,16 +388,10 @@ export const adminService = {
 
   toggleProductStatus: async (id: number, currentProduct: AdminProductItem): Promise<void> => {
     const nextStatus = currentProduct.status === 'ACTIVE' ? 'HIDDEN' : 'AVAILABLE';
-    await request<ApiResponse<BackendProductResponse>>(`/admin/products/${id}`, {
-      method: 'PUT',
-      body: JSON.stringify({
-        name: currentProduct.name,
-        description: currentProduct.description,
-        categoryId: currentProduct.categoryId,
-        price: currentProduct.price,
-        unit: 'KG',
-        status: nextStatus,
-      }),
+    // Chỉ gửi trạng thái để không ghi đè nhà vườn, đơn vị, vùng... của sản phẩm
+    await request<ApiResponse<BackendProductResponse>>(`/admin/products/${id}/status`, {
+      method: 'PATCH',
+      body: JSON.stringify({ status: nextStatus }),
     });
   },
 
@@ -501,6 +497,65 @@ export const adminService = {
       body: JSON.stringify({ status }),
     });
     return mapBackendOrderToAdminItem(res.data);
+  },
+
+  /** PUT /admin/orders/{id}/vendor-orders/{vendorOrderId}/status — đổi trạng thái riêng một kiện của nhà vườn */
+  updateVendorOrderStatus: async (
+    orderId: number,
+    vendorOrderId: number,
+    status: OrderStatus,
+    reason?: string
+  ): Promise<AdminOrderItem> => {
+    const res = await request<ApiResponse<BackendOrderResponse>>(
+      `/admin/orders/${orderId}/vendor-orders/${vendorOrderId}/status`,
+      { method: 'PUT', body: JSON.stringify({ status, reason: reason || undefined }) }
+    );
+    return mapBackendOrderToAdminItem(res.data);
+  },
+
+  /** PUT /admin/orders/{orderId}/payment/confirm — xác nhận đã nhận tiền chuyển khoản (idempotent) */
+  confirmOrderPayment: async (orderId: number, transactionCode?: string): Promise<void> => {
+    await request<ApiResponse<unknown>>(`/admin/orders/${orderId}/payment/confirm`, {
+      method: 'PUT',
+      body: JSON.stringify({ transactionCode: transactionCode || undefined }),
+    });
+  },
+
+  // ===== HOÀN TIỀN (REFUNDS) =====
+  /** GET /admin/refunds — không truyền status = tất cả (mới nhất trước) */
+  getRefunds: async (status?: RefundStatus): Promise<AdminRefundItem[]> => {
+    const query = status ? `?status=${status}` : '';
+    const res = await request<ApiResponse<BackendRefundResponse[]>>(`/admin/refunds${query}`);
+    return (res.data || []).map(mapAdminRefund);
+  },
+
+  getRefund: async (id: number): Promise<AdminRefundItem> => {
+    const res = await request<ApiResponse<BackendRefundResponse>>(`/admin/refunds/${id}`);
+    return mapAdminRefund(res.data);
+  },
+
+  /** PUT /admin/refunds/{id}/complete — đánh dấu đã chuyển trả tiền cho khách */
+  completeRefund: async (id: number, refundTransactionCode: string, note?: string): Promise<AdminRefundItem> => {
+    const res = await request<ApiResponse<BackendRefundResponse>>(`/admin/refunds/${id}/complete`, {
+      method: 'PUT',
+      body: JSON.stringify({ refundTransactionCode, note: note || undefined }),
+    });
+    return mapAdminRefund(res.data);
+  },
+
+  /** POST /admin/orders/{orderId}/refund — admin chủ động hoàn tiền; cùng Idempotency-Key thì không tạo trùng */
+  createManualRefund: async (
+    orderId: number,
+    amount: number,
+    note: string,
+    idempotencyKey: string
+  ): Promise<AdminRefundItem> => {
+    const res = await request<ApiResponse<BackendRefundResponse>>(`/admin/orders/${orderId}/refund`, {
+      method: 'POST',
+      headers: { 'Idempotency-Key': idempotencyKey },
+      body: JSON.stringify({ amount, note }),
+    });
+    return mapAdminRefund(res.data);
   },
 
   // ===== 6. CHỨNG NHẬN: bước 1 — duyệt giấy chứng nhận =====
@@ -771,3 +826,40 @@ const mapAdminUser = (u: BackendAdminUserResponse): AdminUserItem => {
     totalSpent: Number(u.totalSpent) || 0,
   };
 };
+
+// ===== Hoàn tiền: kiểu dữ liệu backend + ánh xạ =====
+
+/** RefundDtos.RefundResponse (BigDecimal có thể về dạng chuỗi) */
+interface BackendRefundResponse {
+  id: number;
+  orderId: number;
+  orderCode: string;
+  amount: number | string;
+  reason: AdminRefundItem['reason'];
+  status: RefundStatus;
+  sourceTransactionCode?: string | null;
+  refundTransactionCode?: string | null;
+  senderName?: string | null;
+  senderAccount?: string | null;
+  note?: string | null;
+  completedBy?: string | null;
+  createdAt: string;
+  completedAt?: string | null;
+}
+
+const mapAdminRefund = (r: BackendRefundResponse): AdminRefundItem => ({
+  id: r.id,
+  orderId: r.orderId,
+  orderCode: r.orderCode,
+  amount: Number(r.amount) || 0,
+  reason: r.reason,
+  status: r.status,
+  sourceTransactionCode: r.sourceTransactionCode ?? null,
+  refundTransactionCode: r.refundTransactionCode ?? null,
+  senderName: r.senderName ?? null,
+  senderAccount: r.senderAccount ?? null,
+  note: r.note ?? null,
+  completedBy: r.completedBy ?? null,
+  createdAt: r.createdAt,
+  completedAt: r.completedAt ?? null,
+});
