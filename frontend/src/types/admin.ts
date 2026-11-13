@@ -225,20 +225,28 @@ export interface AdminVoucherItem {
 }
 
 export type UserRole = 'ADMIN' | 'VENDOR' | 'CUSTOMER';
-export type UserStatus = 'ACTIVE' | 'INACTIVE' | 'BANNED';
+export type UserStatus = 'ACTIVE' | 'INACTIVE' | 'BANNED' | 'PENDING';
 
+/** Tài khoản trong tab "Người dùng" (GET /admin/users) */
 export interface AdminUserItem {
   id: number;
-  authProvider: 'LOCAL' | 'GOOGLE' | 'FACEBOOK';
+  authProvider: 'LOCAL' | 'GOOGLE' | 'FACEBOOK' | null;
   email: string;
-  phoneNumber: string;
+  phoneNumber: string | null;
   name: string;
-  avatarUrl?: string;
+  avatarUrl?: string | null;
+  /** Tên gian hàng nếu tài khoản có hồ sơ nhà vườn */
+  vendorName?: string | null;
   createdAt: string;
-  updatedAt?: string;
+  updatedAt?: string | null;
   status: UserStatus;
+  /** Vai trò chính (ADMIN > VENDOR > CUSTOMER) */
   role: UserRole;
+  /** Mọi vai trò của tài khoản (một tài khoản có thể vừa là khách vừa là nhà vườn); luôn có khi lấy từ API */
+  roles?: UserRole[];
+  /** Số đơn đã đặt (mọi trạng thái) */
   ordersCount?: number;
+  /** Tiền hàng − voucher của các đơn đã giao (không gồm phí ship) */
   totalSpent?: number;
 }
 

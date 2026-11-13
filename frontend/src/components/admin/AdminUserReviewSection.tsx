@@ -8,10 +8,36 @@ import {
   Mail,
   Phone,
 } from 'lucide-react';
-import type { AdminUserItem, AdminReviewItem } from '../../types/admin';
+import type { AdminUserItem, AdminReviewItem, UserRole, UserStatus } from '../../types/admin';
+import './AdminCertReview.css';
+
+// ===== Người dùng: nhãn hiển thị =====
+const ROLE_LABEL: Record<UserRole, string> = {
+  ADMIN: 'Quản trị viên',
+  VENDOR: 'Nhà vườn',
+  CUSTOMER: 'Khách mua hàng',
+};
+const ROLE_CLASS: Record<UserRole, string> = {
+  ADMIN: 'bg-purple-100 text-purple-800',
+  VENDOR: 'bg-amber-100 text-amber-800',
+  CUSTOMER: 'bg-emerald-100 text-emerald-800',
+};
+const USER_STATUS: Record<UserStatus, { label: string; color: string }> = {
+  ACTIVE: { label: 'Đang hoạt động', color: 'green' },
+  BANNED: { label: 'Bị khóa', color: 'red' },
+  INACTIVE: { label: 'Ngừng hoạt động', color: 'red' },
+  PENDING: { label: 'Chờ kích hoạt', color: 'amber' },
+};
+const PROVIDER_LABEL: Record<string, string> = { LOCAL: 'Email', GOOGLE: 'Google', FACEBOOK: 'Facebook' };
+const formatVnd = (v: number) => `${v.toLocaleString('vi-VN')}đ`;
 
 interface AdminUserReviewSectionProps {
   users: AdminUserItem[];
+  usersLoading?: boolean;
+  usersError?: string | null;
+  onReloadUsers?: () => void;
+  /** Id admin đang đăng nhập: không hiện nút khóa cho chính mình */
+  usersCurrentUserId?: number | null;
   reviews: AdminReviewItem[];
   onToggleUserStatus: (userId: number) => void;
   onToggleReviewStatus: (reviewId: number) => void;
@@ -19,6 +45,10 @@ interface AdminUserReviewSectionProps {
 
 export const AdminUserReviewSection: React.FC<AdminUserReviewSectionProps> = ({
   users,
+  usersLoading = false,
+  usersError = null,
+  onReloadUsers,
+  usersCurrentUserId = null,
   reviews,
   onToggleUserStatus,
   onToggleReviewStatus,
@@ -56,99 +86,122 @@ export const AdminUserReviewSection: React.FC<AdminUserReviewSectionProps> = ({
         </div>
       </div>
 
-      {subTab === 'users' && (
-        <div className="admin-card">
-          <div className="admin-table-responsive">
-            <table className="admin-table">
-              <thead>
-                <tr>
-                  <th>Người Dùng</th>
-                  <th>Email & SĐT</th>
-                  <th>Vai Trò</th>
-                  <th>Phương Thức Đăng Nhập</th>
-                  <th>Ngày Tham Gia</th>
-                  <th>Trạng Thái</th>
-                  <th>Hành Động</th>
-                </tr>
-              </thead>
-              <tbody>
-                {users.map((u) => (
-                  <tr key={u.id} className="hover:bg-sand-light">
-                    <td>
-                      <div className="flex items-center gap-2">
-                        {u.avatarUrl ? (
-                          <img
-                            src={u.avatarUrl}
-                            alt={u.name}
-                            className="w-8 h-8 rounded-full object-cover"
-                          />
-                        ) : (
-                          <div className="w-8 h-8 rounded-full bg-leaf/20 flex items-center justify-center font-bold text-xs text-forest">
-                            {u.name.charAt(0)}
-                          </div>
-                        )}
-                        <span className="font-semibold text-ink text-sm">{u.name}</span>
-                      </div>
-                    </td>
-                    <td>
-                      <div className="text-xs text-ink flex items-center gap-1">
-                        <Mail size={12} className="text-muted" /> {u.email}
-                      </div>
-                      <div className="text-xs text-muted flex items-center gap-1 mt-0.5">
-                        <Phone size={12} className="text-muted" /> {u.phoneNumber}
-                      </div>
-                    </td>
-                    <td>
-                      <span
-                        className={`admin-tag-pill font-bold ${
-                          u.role === 'ADMIN'
-                            ? 'bg-purple-100 text-purple-800'
-                            : u.role === 'VENDOR'
-                            ? 'bg-amber-100 text-amber-800'
-                            : 'bg-emerald-100 text-emerald-800'
-                        }`}
-                      >
-                        {u.role === 'ADMIN' ? 'Quản trị viên' : u.role === 'VENDOR' ? 'Hộ nông dân' : 'Khách mua hàng'}
-                      </span>
-                    </td>
-                    <td>
-                      <span className="text-xs font-mono text-muted">{u.authProvider}</span>
-                    </td>
-                    <td>
-                      <span className="text-xs text-muted">
-                        {new Date(u.createdAt).toLocaleDateString('vi-VN')}
-                      </span>
-                    </td>
-                    <td>
-                      <span
-                        className={`admin-status-badge badge-${
-                          u.status === 'ACTIVE' ? 'green' : 'red'
-                        }`}
-                      >
-                        {u.status === 'ACTIVE' ? 'Đang hoạt động' : 'Bị khóa'}
-                      </span>
-                    </td>
-                    <td>
-                      {u.role !== 'ADMIN' && (
-                        <button
-                          className={`admin-btn admin-btn-xs ${
-                            u.status === 'ACTIVE'
-                              ? 'admin-btn-outline text-red-600'
-                              : 'admin-btn-primary'
-                          }`}
-                          onClick={() => onToggleUserStatus(u.id)}
-                        >
-                          {u.status === 'ACTIVE' ? 'Khoá tài khoản' : 'Mở khoá'}
-                        </button>
-                      )}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+      {subTab === 'users' &&
+        (usersLoading ? (
+          <div className="acr-state">Đang tải danh sách người dùng...</div>
+        ) : usersError ? (
+          <div className="acr-state acr-state--error">
+            {usersError}
+            {onReloadUsers && (
+              <div>
+                <button type="button" className="admin-btn admin-btn-outline admin-btn-sm" onClick={onReloadUsers}>
+                  Thử lại
+                </button>
+              </div>
+            )}
           </div>
-        </div>
-      )}
+        ) : users.length === 0 ? (
+          <div className="acr-state">Chưa có tài khoản nào.</div>
+        ) : (
+          <div className="admin-card">
+            <div className="admin-table-responsive">
+              <table className="admin-table">
+                <thead>
+                  <tr>
+                    <th>Người Dùng</th>
+                    <th>Email & SĐT</th>
+                    <th>Vai Trò</th>
+                    <th>Đăng Nhập Bằng</th>
+                    <th>Đơn Hàng / Chi Tiêu</th>
+                    <th>Ngày Tham Gia</th>
+                    <th>Trạng Thái</th>
+                    <th>Hành Động</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {users.map((u) => {
+                    const roles = u.roles && u.roles.length > 0 ? u.roles : [u.role];
+                    const isAdmin = roles.includes('ADMIN');
+                    const isSelf = usersCurrentUserId !== null && u.id === usersCurrentUserId;
+                    const status = USER_STATUS[u.status] ?? { label: u.status, color: 'red' };
+                    return (
+                      <tr key={u.id} className="hover:bg-sand-light">
+                        <td>
+                          <div className="flex items-center gap-2">
+                            {u.avatarUrl ? (
+                              <img src={u.avatarUrl} alt={u.name} className="w-8 h-8 rounded-full object-cover" />
+                            ) : (
+                              <div className="w-8 h-8 rounded-full bg-leaf/20 flex items-center justify-center font-bold text-xs text-forest">
+                                {u.name.charAt(0).toUpperCase()}
+                              </div>
+                            )}
+                            <div>
+                              <div className="font-semibold text-ink text-sm">
+                                {u.name}
+                                {isSelf && <span className="text-xs text-muted font-normal"> (bạn)</span>}
+                              </div>
+                              {u.vendorName && u.vendorName !== u.name && (
+                                <div className="text-xs text-muted">Gian hàng: {u.vendorName}</div>
+                              )}
+                            </div>
+                          </div>
+                        </td>
+                        <td>
+                          <div className="text-xs text-ink flex items-center gap-1">
+                            <Mail size={12} className="text-muted" /> {u.email || '—'}
+                          </div>
+                          <div className="text-xs text-muted flex items-center gap-1 mt-0.5">
+                            <Phone size={12} className="text-muted" /> {u.phoneNumber || 'Chưa có SĐT'}
+                          </div>
+                        </td>
+                        <td>
+                          <div className="flex flex-wrap gap-1">
+                            {roles.map((r) => (
+                              <span key={r} className={`admin-tag-pill font-bold ${ROLE_CLASS[r]}`}>
+                                {ROLE_LABEL[r]}
+                              </span>
+                            ))}
+                          </div>
+                        </td>
+                        <td>
+                          <span className="text-xs text-muted">
+                            {u.authProvider ? PROVIDER_LABEL[u.authProvider] ?? u.authProvider : '—'}
+                          </span>
+                        </td>
+                        <td>
+                          <div className="text-xs text-ink">{u.ordersCount ?? 0} đơn</div>
+                          <div className="text-xs text-muted mt-0.5" title="Tiền hàng sau voucher của các đơn đã giao">
+                            {formatVnd(u.totalSpent ?? 0)}
+                          </div>
+                        </td>
+                        <td>
+                          <span className="text-xs text-muted">
+                            {u.createdAt ? new Date(u.createdAt).toLocaleDateString('vi-VN') : '—'}
+                          </span>
+                        </td>
+                        <td>
+                          <span className={`admin-status-badge badge-${status.color}`}>{status.label}</span>
+                        </td>
+                        <td>
+                          {!isAdmin && !isSelf && (
+                            <button
+                              className={`admin-btn admin-btn-xs ${
+                                u.status === 'ACTIVE' ? 'admin-btn-outline text-red-600' : 'admin-btn-primary'
+                              }`}
+                              onClick={() => onToggleUserStatus(u.id)}
+                            >
+                              {u.status === 'ACTIVE' ? 'Khoá tài khoản' : 'Mở khoá'}
+                            </button>
+                          )}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        ))}
 
       {subTab === 'reviews' && (
         <div className="admin-reviews-list space-y-3">

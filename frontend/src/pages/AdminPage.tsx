@@ -15,7 +15,6 @@ import { AdminUserReviewSection } from '../components/admin/AdminUserReviewSecti
 import { adminService } from '../services/adminService';
 
 import {
-  mockUsers,
   mockReviews,
 } from '../data/mockAdminData';
 import type {
@@ -66,9 +65,23 @@ export const AdminPage: React.FC<AdminPageProps> = ({
   const [vouchers, setVouchers] = useState<AdminVoucherItem[]>([]);
   const [vouchersLoading, setVouchersLoading] = useState(true);
   const [vouchersError, setVouchersError] = useState<string | null>(null);
-  const [users, setUsers] = useState<AdminUserItem[]>(mockUsers);
+  const [users, setUsers] = useState<AdminUserItem[]>([]);
+  const [usersLoading, setUsersLoading] = useState(true);
+  const [usersError, setUsersError] = useState<string | null>(null);
   const [reviews, setReviews] = useState<AdminReviewItem[]>(mockReviews);
   const [, setLoadingProducts] = useState<boolean>(false);
+
+  // Tài khoản admin đang đăng nhập (để ẩn nút tự khóa chính mình)
+  const [currentUserId] = useState<number | null>(() => {
+    try {
+      const raw = localStorage.getItem('user') || sessionStorage.getItem('user');
+      const saved = raw ? JSON.parse(raw) : null;
+      const id = Number(saved?.userId ?? saved?.id);
+      return saved && Number.isFinite(id) ? id : null;
+    } catch {
+      return null;
+    }
+  });
 
   // Selected modals
   const [selectedVendor, setSelectedVendor] = useState<VendorItem | null>(null);
@@ -155,6 +168,19 @@ export const AdminPage: React.FC<AdminPageProps> = ({
     }
   }, []);
 
+  // Người dùng — dữ liệu thật từ backend
+  const loadUsers = useCallback(async () => {
+    setUsersLoading(true);
+    setUsersError(null);
+    try {
+      setUsers(await adminService.getUsers());
+    } catch (e) {
+      setUsersError(e instanceof Error ? e.message : 'Không tải được danh sách người dùng');
+    } finally {
+      setUsersLoading(false);
+    }
+  }, []);
+
   // Lần tải đầu (trạng thái loading khởi tạo = true); nút "Thử lại" dùng loadCertifications / loadCertLinks
   useEffect(() => {
     let active = true;
@@ -189,6 +215,11 @@ export const AdminPage: React.FC<AdminPageProps> = ({
       .then((data) => active && setBatches(data))
       .catch((e) => active && setBatchesError(message(e, 'Không tải được danh sách lô hàng')))
       .finally(() => active && setBatchesLoading(false));
+    adminService
+      .getUsers()
+      .then((data) => active && setUsers(data))
+      .catch((e) => active && setUsersError(message(e, 'Không tải được danh sách người dùng')))
+      .finally(() => active && setUsersLoading(false));
     return () => {
       active = false;
     };
@@ -360,14 +391,20 @@ export const AdminPage: React.FC<AdminPageProps> = ({
   };
 
   // Handlers for Users & Reviews
-  const handleToggleUserStatus = (userId: number) => {
-    setUsers((prev) =>
-      prev.map((u) =>
-        u.id === userId
-          ? { ...u, status: u.status === 'ACTIVE' ? 'BANNED' : 'ACTIVE' }
-          : u
-      )
-    );
+  // Khóa / mở khóa: chỉ cập nhật giao diện theo phản hồi của server; lỗi thì báo và giữ nguyên
+  const handleToggleUserStatus = async (userId: number) => {
+    const u = users.find((x) => x.id === userId);
+    if (!u) return;
+    const locking = u.status === 'ACTIVE';
+    if (locking && !window.confirm(`Khóa tài khoản ${u.email}? Người dùng sẽ bị đăng xuất và không thể đăng nhập.`)) {
+      return;
+    }
+    try {
+      const updated = await adminService.updateUserStatus(userId, locking ? 'BANNED' : 'ACTIVE');
+      setUsers((prev) => prev.map((x) => (x.id === userId ? updated : x)));
+    } catch (e) {
+      alert(e instanceof Error ? e.message : 'Không thể đổi trạng thái tài khoản!');
+    }
   };
 
   const handleToggleReviewStatus = (reviewId: number) => {
@@ -505,6 +542,10 @@ export const AdminPage: React.FC<AdminPageProps> = ({
           {activeTab === 'users_reviews' && (
             <AdminUserReviewSection
               users={users}
+              usersLoading={usersLoading}
+              usersError={usersError}
+              onReloadUsers={() => void loadUsers()}
+              usersCurrentUserId={currentUserId}
               reviews={reviews}
               onToggleUserStatus={handleToggleUserStatus}
               onToggleReviewStatus={handleToggleReviewStatus}
