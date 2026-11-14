@@ -29,13 +29,14 @@ class OrderPaymentMethodTest {
     @Mock private PaymentService paymentService;
     @Mock private RefundService refundService;
     @Mock private OrderFulfillmentService fulfillmentService;
+    @Mock private StockService stockService;
 
     private OrderService service;
 
     @BeforeEach
     void setUp() {
         service = new OrderService(orderRepository, addressRepository, voucherRepository, cartService, voucherService,
-                paymentRepository, paymentService, refundService, fulfillmentService);
+                paymentRepository, paymentService, refundService, fulfillmentService, stockService);
     }
 
     @ParameterizedTest
