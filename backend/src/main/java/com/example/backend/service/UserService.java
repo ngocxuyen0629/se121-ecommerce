@@ -1,6 +1,7 @@
 package com.example.backend.service;
 
 import com.example.backend.dto.address.AddressResponse;
+import com.example.backend.dto.user.ChangePasswordRequest;
 import com.example.backend.dto.user.UpdateProfileRequest;
 import com.example.backend.dto.user.UserProfileResponse;
 import com.example.backend.entity.Customer;
@@ -11,6 +12,7 @@ import com.example.backend.repository.AddressRepository;
 import com.example.backend.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -25,6 +27,7 @@ public class UserService {
     private final UserRepository userRepository;
     private final AddressRepository addressRepository;
     private final AddressMapper addressMapper;
+    private final PasswordEncoder passwordEncoder;
 
     @Transactional(readOnly = true)
     public UserProfileResponse getMyProfile(Long userId) {
@@ -92,5 +95,25 @@ public class UserService {
         userRepository.save(user);
 
         return getMyProfile(userId);
+    }
+
+    @Transactional
+    public void changeMyPassword(Long userId, ChangePasswordRequest request) {
+        User user = userRepository.findById(userId)
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy người dùng với id: " + userId));
+
+        // Tài khoản đăng nhập bằng Google/Facebook không có mật khẩu cục bộ
+        if (user.getPassword() == null || user.getPassword().isBlank()) {
+            throw new IllegalArgumentException("Tài khoản đăng nhập bằng mạng xã hội không thể đổi mật khẩu");
+        }
+        if (!passwordEncoder.matches(request.getCurrentPassword(), user.getPassword())) {
+            throw new IllegalArgumentException("Mật khẩu hiện tại không chính xác");
+        }
+        if (request.getNewPassword().equals(request.getCurrentPassword())) {
+            throw new IllegalArgumentException("Mật khẩu mới phải khác mật khẩu hiện tại");
+        }
+
+        user.setPassword(passwordEncoder.encode(request.getNewPassword()));
+        userRepository.save(user);
     }
 }

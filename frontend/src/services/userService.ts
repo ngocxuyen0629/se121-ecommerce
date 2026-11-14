@@ -121,4 +121,15 @@ export const userService = {
     });
     return res.data;
   },
+
+  /**
+   * Đổi mật khẩu của người dùng đang đăng nhập
+   * PUT /api/v1/users/me/password
+   */
+  changePassword: async (currentPassword: string, newPassword: string): Promise<void> => {
+    await request<ApiResponse<null>>('/users/me/password', {
+      method: 'PUT',
+      body: JSON.stringify({ currentPassword, newPassword }),
+    });
+  },
 };
