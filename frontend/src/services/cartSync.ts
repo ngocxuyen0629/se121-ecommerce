@@ -1,6 +1,7 @@
 import { ApiError } from './apiClient';
 import { isLoggedIn, shoppingService, type Cart, type CartItem, type OrderLine } from './shoppingService';
 import { clearStoredCartItems, getStoredCartItems, itemKey, lineKey, saveStoredCartItems } from './cartStorage';
+import { getStoredUser } from '../utils/roles';
 
 /*
  * Giỏ hàng local-first: mọi thao tác ghi localStorage ngay (UI tức thì), rồi đồng bộ nền với server.
@@ -42,20 +43,28 @@ const toLine = (i: Pick<CartItem, 'productId' | 'variantId' | 'quantity'>): Orde
 export const toOrderLines = (items: Pick<CartItem, 'productId' | 'variantId' | 'quantity'>[]): OrderLine[] =>
   items.map(toLine);
 
+// Chủ của giỏ local (id/email của user đang đăng nhập), để không đẩy nhầm giỏ sang tài khoản khác
+function currentOwner(): string | null {
+  const u = getStoredUser() as { id?: number | string; email?: string } | null;
+  const owner = u?.id ?? u?.email;
+  return owner == null ? null : String(owner);
+}
+
+// Cờ lưu kèm chủ giỏ; không biết chủ thì ghi '?' (không bao giờ khớp => thà bỏ thay đổi còn hơn đẩy nhầm tài khoản)
 function setDirty(on: boolean): void {
   try {
-    if (on) localStorage.setItem(DIRTY_KEY, '1');
+    if (on) localStorage.setItem(DIRTY_KEY, currentOwner() ?? '?');
     else localStorage.removeItem(DIRTY_KEY);
   } catch {
     // ignore
   }
 }
 
-function isDirty(): boolean {
+function dirtyOwner(): string | null {
   try {
-    return localStorage.getItem(DIRTY_KEY) === '1';
+    return localStorage.getItem(DIRTY_KEY);
   } catch {
-    return false;
+    return null;
   }
 }
 
@@ -280,9 +289,15 @@ export async function loadFromServer(): Promise<CartItem[]> {
   if (!isLoggedIn()) return getStoredCartItems();
   await flush();
   const gen = generation;
-  if (isDirty()) {
-    await serial(() => reconcile(gen, true));
-    return getStoredCartItems();
+  const owner = dirtyOwner();
+  if (owner !== null) {
+    if (owner === currentOwner()) {
+      await serial(() => reconcile(gen, true));
+      return getStoredCartItems();
+    }
+    // Thay đổi chưa đồng bộ của tài khoản khác (hết phiên rồi người khác đăng nhập): bỏ, lấy giỏ của tài khoản này
+    setDirty(false);
+    clearStoredCartItems();
   }
   try {
     const cart = await serial(() => shoppingService.getCart());
