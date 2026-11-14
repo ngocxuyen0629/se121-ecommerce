@@ -107,6 +107,8 @@ export interface ProductVariant {
   price: number;
   /** Giá gốc hiển thị gạch ngang (phải lớn hơn giá bán) */
   originalPrice?: number | null;
+  /** Tồn kho của phân loại; null = không giới hạn */
+  stockQuantity?: number | null;
 }
 
 /** id = undefined: phân loại mới; có id: sửa phân loại đang có. Phân loại không gửi lên sẽ bị xóa. */
@@ -115,6 +117,8 @@ export interface ProductVariantPayload {
   name: string;
   price: number;
   originalPrice?: number;
+  /** Bỏ trống = không giới hạn */
+  stockQuantity?: number;
 }
 
 /** Sản phẩm của nhà vườn — khớp ProductResponse */
@@ -129,6 +133,8 @@ export interface VendorProduct {
   price: number;
   /** Phân loại đang bán (rỗng = bán theo giá chung) */
   variants?: ProductVariant[] | null;
+  /** Tồn kho khi không có phân loại; null = không giới hạn */
+  stockQuantity?: number | null;
   unit: ProductUnit;
   region?: string | null;
   season?: Season | null;
@@ -157,6 +163,8 @@ export interface VendorProductPayload {
   price: number;
   /** Phân loại (giá riêng từng loại); rỗng = bán theo giá chung */
   variants?: ProductVariantPayload[];
+  /** Tồn kho khi không có phân loại; bỏ trống = không giới hạn */
+  stockQuantity?: number;
   unit: ProductUnit;
   region?: string;
   season?: Season;

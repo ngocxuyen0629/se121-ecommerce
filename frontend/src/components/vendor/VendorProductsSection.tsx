@@ -47,6 +47,42 @@ const STATUS_TOAST: Record<ProductStatus, string> = {
   HIDDEN: 'Đã ẩn sản phẩm',
 };
 
+const formatQty = (v: number) => new Intl.NumberFormat('vi-VN', { maximumFractionDigits: 2 }).format(v);
+
+const MAX_STOCK_LINES = 3;
+
+/** Ô tồn kho: null = không giới hạn; có phân loại thì liệt kê từng phân loại (mỗi loại một quy cách nên không cộng dồn) */
+const StockCell: FC<{ product: VendorProduct }> = ({ product: p }) => {
+  const variants = p.variants ?? [];
+  if (variants.length === 0) {
+    if (p.stockQuantity == null) return <span className="vprod-meta">Không giới hạn</span>;
+    return (
+      <span className={p.stockQuantity <= 0 ? 'vprod-field-error' : undefined}>
+        {p.stockQuantity <= 0 ? 'Hết hàng' : `${formatQty(p.stockQuantity)} ${UNIT_LABEL[p.unit]}`}
+      </span>
+    );
+  }
+  if (variants.every((v) => v.stockQuantity == null)) return <span className="vprod-meta">Không giới hạn</span>;
+  return (
+    <>
+      {variants.slice(0, MAX_STOCK_LINES).map((v) => (
+        <span
+          key={v.id}
+          className={v.stockQuantity != null && v.stockQuantity <= 0 ? 'vprod-field-error' : 'vprod-meta'}
+          style={{ display: 'block' }}
+        >
+          {v.name}: {v.stockQuantity == null ? 'không giới hạn' : v.stockQuantity <= 0 ? 'hết' : formatQty(v.stockQuantity)}
+        </span>
+      ))}
+      {variants.length > MAX_STOCK_LINES && (
+        <span className="vprod-meta" style={{ display: 'block' }}>
+          +{variants.length - MAX_STOCK_LINES} phân loại khác
+        </span>
+      )}
+    </>
+  );
+};
+
 const normalize = (s: string) =>
   s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/đ/g, 'd');
 
@@ -266,6 +302,7 @@ export const VendorProductsSection: FC<VendorProductsSectionProps> = ({ onOpenCe
                 <tr>
                   <th>Sản phẩm</th>
                   <th>Giá bán</th>
+                  <th>Tồn kho</th>
                   <th>Trạng thái</th>
                   <th>Cập nhật</th>
                   <th aria-label="Thao tác" />
@@ -322,6 +359,9 @@ export const VendorProductsSection: FC<VendorProductsSectionProps> = ({ onOpenCe
                             {p.variants.length} phân loại
                           </span>
                         )}
+                      </td>
+                      <td data-label="Tồn kho">
+                        <StockCell product={p} />
                       </td>
                       <td data-label="Trạng thái">
                         <span className={`vprod-status vprod-status--${p.status.toLowerCase()}`}>

@@ -70,6 +70,7 @@ public class VendorProductService {
         Vendor vendor = vendorService.getApprovedVendor(userId);
         validateMedia(req, Set.of());
         Map<Long, VendorCertification> certs = loadLinkableCerts(vendor, req.getCertificationLinks());
+        validateStock(req.getStockQuantity(), "Tồn kho không được âm");
         validateVariants(req.getVariants());
         Product product = productService.createEntity(req.toProductRequest(vendor.getId()));
         syncCertificationLinks(product, req.getCertificationLinks(), certs);
@@ -86,6 +87,7 @@ public class VendorProductService {
         product.getMediaList().forEach(m -> currentUrls.add(m.getUrl()));
         validateMedia(req, currentUrls);
         Map<Long, VendorCertification> certs = loadLinkableCerts(vendor, req.getCertificationLinks());
+        validateStock(req.getStockQuantity(), "Tồn kho không được âm");
         validateVariants(req.getVariants());
         productService.updateEntity(product, req.toProductRequest(vendor.getId()));
         syncCertificationLinks(product, req.getCertificationLinks(), certs);
@@ -229,6 +231,7 @@ public class VendorProductService {
             if (v.getOriginalPrice() != null && v.getOriginalPrice().compareTo(v.getPrice()) <= 0) {
                 throw new IllegalArgumentException("Giá gốc của phân loại \"" + name + "\" phải lớn hơn giá bán");
             }
+            validateStock(v.getStockQuantity(), "Tồn kho của phân loại \"" + name + "\" không được âm");
         }
     }
 
@@ -261,6 +264,7 @@ public class VendorProductService {
             variant.setName(normalizeName(req.getName()));
             variant.setPrice(req.getPrice());
             variant.setOriginalPrice(req.getOriginalPrice());
+            variant.setStockQuantity(req.getStockQuantity());
             variant.setDisplayOrder(order++);
         }
         existing.forEach((id, v) -> {
@@ -273,6 +277,13 @@ public class VendorProductService {
                 .map(ProductVariant::getPrice)
                 .min(Comparator.naturalOrder())
                 .ifPresent(product::setPrice);
+    }
+
+    // Tồn kho: để trống (null) = không giới hạn, có nhập thì phải >= 0
+    private static void validateStock(java.math.BigDecimal stock, String message) {
+        if (stock != null && stock.signum() < 0) {
+            throw new IllegalArgumentException(message);
+        }
     }
 
     private static String normalizeName(String name) {

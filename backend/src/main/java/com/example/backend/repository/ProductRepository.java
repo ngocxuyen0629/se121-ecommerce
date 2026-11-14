@@ -21,6 +21,14 @@ public interface ProductRepository extends JpaRepository<Product, Long>, JpaSpec
     org.springframework.data.domain.Page<Product> findAll(org.springframework.data.jpa.domain.Specification<Product> spec,
             org.springframework.data.domain.Pageable pageable);
 
+    /**
+     * Khóa dòng sản phẩm (SELECT ... FOR UPDATE) khi trừ / hoàn tồn kho và trả về tồn kho MỚI NHẤT trong DB.
+     * Trả về giá trị cột thay vì entity: entity có thể đã nằm sẵn trong persistence context (nạp từ giỏ hàng)
+     * và Hibernate không nạp lại dữ liệu cho entity đó, nên đọc entity sẽ ra số cũ.
+     */
+    @Query(value = "select stock_quantity from products where id = :id for update", nativeQuery = true)
+    java.math.BigDecimal findStockByIdForUpdate(@org.springframework.data.repository.query.Param("id") Long id);
+
     boolean existsBySlug(String slug);
 
     boolean existsByCategoryIdAndDeletedFalse(Long categoryId);

@@ -37,6 +37,11 @@ public class ProductRequest {
     @NotNull(message = "Đơn vị tính không được để trống")
     private ProductUnit unit;
 
+    // Tồn kho khi sản phẩm không có phân loại; null = không giới hạn
+    @DecimalMin(value = "0.0", message = "Tồn kho không được âm")
+    @Digits(integer = 13, fraction = 2, message = "Tồn kho không hợp lệ")
+    private BigDecimal stockQuantity;
+
     private String region;
 
     private Season season;

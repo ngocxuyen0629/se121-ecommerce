@@ -99,6 +99,8 @@ public final class CartDtos {
         private BigDecimal lineTotal;
         // false nếu sản phẩm đã ẩn/hết hàng/bị xóa -> FE cảnh báo, BE chặn khi checkout
         private boolean available;
+        // Tồn kho còn lại của sản phẩm / phân loại (null = không giới hạn) để FE giới hạn số lượng
+        private BigDecimal stockQuantity;
     }
 
     @Getter

@@ -41,6 +41,11 @@ public class VendorProductRequest {
     @NotNull(message = "Đơn vị tính không được để trống")
     private ProductUnit unit;
 
+    // Tồn kho khi sản phẩm không có phân loại (có phân loại thì khai ở từng phân loại); null = không giới hạn
+    @DecimalMin(value = "0.0", message = "Tồn kho không được âm")
+    @Digits(integer = 13, fraction = 2, message = "Tồn kho không hợp lệ")
+    private BigDecimal stockQuantity;
+
     @Size(max = 255, message = "Vùng trồng tối đa 255 ký tự")
     private String region;
 
@@ -76,7 +81,7 @@ public class VendorProductRequest {
     public ProductRequest toProductRequest(Long vendorId) {
         return ProductRequest.builder()
                 .name(name).description(description).categoryId(categoryId).vendorId(vendorId)
-                .price(price).unit(unit).region(region).season(season)
+                .price(price).stockQuantity(stockQuantity).unit(unit).region(region).season(season)
                 .cultivationProcess(cultivationProcess).harvestDate(harvestDate).expiryDate(expiryDate)
                 .freshnessNote(freshnessNote).imageUrls(imageUrls).videoUrl(videoUrl).status(status)
                 .build();

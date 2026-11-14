@@ -35,6 +35,7 @@ class OrderPreviewPurchasableTest {
     @Mock private PaymentService paymentService;
     @Mock private RefundService refundService;
     @Mock private OrderFulfillmentService fulfillmentService;
+    @Mock private StockService stockService;
 
     @InjectMocks
     private OrderService service;

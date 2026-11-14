@@ -54,6 +54,8 @@ class OrderCustomerCancelTest {
     private PaymentService paymentService;
     @Mock
     private RefundService refundService;
+    @Mock
+    private StockService stockService;
 
     private OrderService service;
     private Order order;
@@ -63,9 +65,10 @@ class OrderCustomerCancelTest {
 
     @BeforeEach
     void setUp() {
-        OrderFulfillmentService fulfillment = new OrderFulfillmentService(refundService, orderRepository, paymentRepository);
+        OrderFulfillmentService fulfillment = new OrderFulfillmentService(refundService, orderRepository, paymentRepository,
+                stockService);
         service = new OrderService(orderRepository, addressRepository, voucherRepository, cartService, voucherService,
-                paymentRepository, paymentService, refundService, fulfillment);
+                paymentRepository, paymentService, refundService, fulfillment, stockService);
 
         order = Order.builder().id(ORDER_ID).orderCode("ORD26111400001").paymentMethod(PaymentMethod.COD)
                 .customer(Customer.builder().id(CUSTOMER_ID).build()).status(PENDING)

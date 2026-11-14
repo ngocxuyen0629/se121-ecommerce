@@ -47,6 +47,11 @@ public class Product {
     @Column(name = "price", nullable = false, precision = 15, scale = 2)
     private BigDecimal price;
 
+    // Tồn kho (cùng đơn vị với số lượng đặt hàng). null = không giới hạn.
+    // Chỉ dùng khi sản phẩm KHÔNG có phân loại; có phân loại thì tồn kho nằm ở từng phân loại.
+    @Column(name = "stock_quantity", precision = 15, scale = 2)
+    private BigDecimal stockQuantity;
+
     @Enumerated(EnumType.STRING)
     @Column(name = "unit", nullable = false)
     private ProductUnit unit;

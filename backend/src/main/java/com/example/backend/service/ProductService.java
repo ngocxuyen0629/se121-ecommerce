@@ -175,6 +175,8 @@ public class ProductService {
                 .map(com.example.backend.entity.ProductVariant::getPrice)
                 .min(java.util.Comparator.naturalOrder())
                 .ifPresent(product::setPrice);
+        // Tồn kho (null = không giới hạn); chỉ có tác dụng khi sản phẩm không có phân loại
+        product.setStockQuantity(request.getStockQuantity());
         product.setUnit(request.getUnit());
         product.setRegion(request.getRegion());
         product.setSeason(request.getSeason());

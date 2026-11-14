@@ -1,6 +1,7 @@
 package com.example.backend.dto.product;
 
 import jakarta.validation.constraints.DecimalMin;
+import jakarta.validation.constraints.Digits;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
@@ -32,6 +33,11 @@ public final class ProductVariantDtos {
 
         @DecimalMin(value = "0.0", inclusive = false, message = "Giá gốc phải lớn hơn 0")
         private BigDecimal originalPrice;
+
+        // Tồn kho của phân loại; null = không giới hạn
+        @DecimalMin(value = "0.0", message = "Tồn kho của phân loại không được âm")
+        @Digits(integer = 13, fraction = 2, message = "Tồn kho của phân loại không hợp lệ")
+        private BigDecimal stockQuantity;
     }
 
     @Getter
@@ -44,5 +50,7 @@ public final class ProductVariantDtos {
         private String name;
         private BigDecimal price;
         private BigDecimal originalPrice;
+        // null = không giới hạn
+        private BigDecimal stockQuantity;
     }
 }

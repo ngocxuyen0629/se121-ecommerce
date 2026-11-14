@@ -668,7 +668,7 @@
 
 .vprod-variant {
   display: grid;
-  grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr) minmax(0, 1fr) 36px;
+  grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr) minmax(0, 1fr) minmax(0, 0.9fr) 36px;
   gap: 10px;
   align-items: start;
 }
@@ -800,9 +800,9 @@
     grid-template-columns: 1fr;
   }
 
-  /* Phân loại: tên 1 dòng, giá bán + giá gốc + nút xóa dòng dưới */
+  /* Phân loại: tên 1 dòng, giá bán + giá gốc + tồn kho + nút xóa dòng dưới */
   .vprod-variant {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 36px;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr) 36px;
     padding-bottom: 10px;
     border-bottom: 1px solid #edf1e8;
   }

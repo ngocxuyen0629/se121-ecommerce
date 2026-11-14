@@ -55,6 +55,7 @@ public class CartService {
                         && Objects.equals(i.getVariant() != null ? i.getVariant().getId() : null, variantId))
                 .findFirst().orElse(null);
         if (item == null) {
+            StockService.checkAvailable(product, variant, request.getQuantity());
             cart.getItems().add(CartItem.builder().cart(cart).product(product).variant(variant)
                     .quantity(request.getQuantity()).build());
         } else {
@@ -62,6 +63,8 @@ public class CartService {
             if (merged.compareTo(MAX_QUANTITY) > 0) {
                 throw new IllegalArgumentException("Số lượng tối đa mỗi sản phẩm là " + MAX_QUANTITY.toPlainString());
             }
+            // Tổng số lượng sau khi cộng dồn không được vượt tồn kho
+            StockService.checkAvailable(product, variant, merged);
             item.setQuantity(merged);
         }
         return toResponse(cartRepository.save(cart));
@@ -71,6 +74,7 @@ public class CartService {
     public CartResponse updateQuantity(Long customerId, Long itemId, UpdateItemRequest request) {
         Cart cart = getOrCreateCart(customerId);
         CartItem item = findItem(cart, itemId);
+        StockService.checkAvailable(item.getProduct(), item.getVariant(), request.getQuantity());
         item.setQuantity(request.getQuantity());
         return toResponse(cartRepository.save(cart));
     }
@@ -107,7 +111,9 @@ public class CartService {
     @Transactional
     public CartResponse setLine(Long customerId, LineRequest request) {
         Cart cart = getOrCreateCart(customerId);
-        upsertLine(cart, request);
+        // Chỉ chặn vượt tồn kho ở thao tác của khách; replace() (đồng bộ cả giỏ) không chặn để không làm mất dòng,
+        // khách sẽ được báo khi xem trước / đặt hàng
+        StockService.checkAvailable(upsertLine(cart, request));
         return toResponse(cartRepository.save(cart));
     }
 
@@ -186,12 +192,12 @@ public class CartService {
         return new LineKey(i.getProduct().getId(), i.getVariant() != null ? i.getVariant().getId() : null);
     }
 
-    private void upsertLine(Cart cart, LineRequest l) {
+    private CartItem upsertLine(Cart cart, LineRequest l) {
         LineKey key = new LineKey(l.getProductId(), l.getVariantId());
         CartItem existing = cart.getItems().stream().filter(i -> keyOf(i).equals(key)).findFirst().orElse(null);
         if (existing != null) {
             existing.setQuantity(l.getQuantity());
-            return;
+            return existing;
         }
         Product product = productRepository.findByIdAndDeletedFalse(l.getProductId())
                 .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy sản phẩm"));
@@ -199,8 +205,10 @@ public class CartService {
             throw new IllegalArgumentException("Sản phẩm hiện không còn bán");
         }
         ProductVariant variant = resolveVariant(product, l.getVariantId());
-        cart.getItems().add(CartItem.builder().cart(cart).product(product).variant(variant)
-                .quantity(l.getQuantity()).build());
+        CartItem item = CartItem.builder().cart(cart).product(product).variant(variant)
+                .quantity(l.getQuantity()).build();
+        cart.getItems().add(item);
+        return item;
     }
 
     /** Dùng cho OrderService: trả về entity giỏ hàng của khách. */
@@ -282,6 +290,7 @@ public class CartService {
                     .quantity(i.getQuantity())
                     .lineTotal(price.multiply(i.getQuantity()))
                     .available(available)
+                    .stockQuantity(StockService.stockOf(p, i.getVariant()))
                     .build();
         }).toList();
 

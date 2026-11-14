@@ -18,6 +18,7 @@ import {
   isLoggedIn,
   CERT_LABELS,
   SEASON_LABELS,
+  UNIT_LABELS,
   type ProductSummary,
 } from '../services/shoppingService';
 import { aiService } from '../services/aiService';
@@ -35,8 +36,20 @@ import { authService } from '../services/authService';
 
 // Tên nhóm phân loại hiển thị trên trang (sản phẩm có 1 cấp phân loại do nhà vườn khai)
 const VARIANT_ATTR = 'Phân loại';
-// Backend chưa quản lý tồn kho: chỉ giới hạn số lượng mỗi lần thêm như giỏ hàng (CartService.MAX_QUANTITY)
+// Giới hạn số lượng mỗi lần thêm như giỏ hàng (CartService.MAX_QUANTITY); có tồn kho thì lấy số nhỏ hơn
 const MAX_ORDER_QTY = 1000;
+
+/**
+ * Số lượng tối đa chọn được (bước nhảy 1): không theo dõi tồn kho (null) thì như cũ MAX_ORDER_QTY;
+ * có tồn kho thì làm tròn xuống (VD còn 2.5 kg chỉ chọn được tối đa 2).
+ */
+const maxQtyFor = (purchasable: boolean, stock?: number | null) => {
+  if (!purchasable) return 0;
+  if (stock == null) return MAX_ORDER_QTY;
+  return Math.max(0, Math.min(MAX_ORDER_QTY, Math.floor(Number(stock))));
+};
+
+const formatStockQty = (n: number) => new Intl.NumberFormat('vi-VN', { maximumFractionDigits: 2 }).format(n);
 
 // Sản phẩm rỗng: chỉ dùng làm giá trị ban đầu trước khi API trả về (lúc đó trang đang hiện trạng thái tải)
 const EMPTY_PRODUCT: DetailedProduct = {
@@ -87,7 +100,9 @@ const toDetailedProduct = (apiProduct: ProductSummary): DetailedProduct => {
   // Giá, phân loại, trạng thái còn hàng lấy hoàn toàn từ API
   const variants = apiProduct.variants ?? [];
   const purchasable = apiProduct.status === 'AVAILABLE' || apiProduct.status === 'SEASONAL';
-  const stock = purchasable ? MAX_ORDER_QTY : 0;
+  // Sản phẩm không có phân loại dùng tồn kho của sản phẩm; có phân loại thì mỗi SKU dùng tồn kho riêng
+  const productStock = apiProduct.stockQuantity ?? null;
+  const stock = maxQtyFor(purchasable, productStock);
 
   return {
     ...EMPTY_PRODUCT,
@@ -95,6 +110,7 @@ const toDetailedProduct = (apiProduct: ProductSummary): DetailedProduct => {
     name: apiProduct.name,
     price: Number(apiProduct.price),
     stockQuantity: stock,
+    trackedStock: productStock,
     attributes:
       variants.length > 0
         ? [
@@ -111,7 +127,8 @@ const toDetailedProduct = (apiProduct: ProductSummary): DetailedProduct => {
       skuCode: String(v.id),
       price: Number(v.price),
       originalPrice: v.originalPrice != null ? Number(v.originalPrice) : 0,
-      stockQuantity: stock,
+      stockQuantity: maxQtyFor(purchasable, v.stockQuantity),
+      trackedStock: v.stockQuantity ?? null,
       attributes: { [VARIANT_ATTR]: String(v.id) },
     })),
     images,
@@ -341,6 +358,15 @@ export const ProductDetailPage: FC<ProductDetailPageProps> = ({
     ? currentSku.originalPrice
     : product.originalPrice;
   const currentStock = currentSku ? currentSku.stockQuantity : product.stockQuantity;
+  const currentTrackedStock = currentSku ? currentSku.trackedStock ?? null : product.trackedStock ?? null;
+  const unitLabel = UNIT_LABELS[product.unit] ?? product.unit;
+  // Chỉ hiện số còn lại khi nhà vườn có khai tồn kho; không khai thì chỉ báo khi hết hàng như trước
+  const stockNote =
+    currentStock <= 0 && (currentTrackedStock == null || currentTrackedStock <= 0)
+      ? 'Hết hàng'
+      : currentTrackedStock != null
+        ? `Còn ${formatStockQty(currentTrackedStock)}${unitLabel ? ` ${unitLabel}` : ''}`
+        : null;
 
   const discountPercent = useMemo(() => {
     if (currentOriginalPrice && currentOriginalPrice > currentPrice) {
@@ -353,6 +379,10 @@ export const ProductDetailPage: FC<ProductDetailPageProps> = ({
 
   // 4. Quantity Stepper
   const [quantity, setQuantity] = useState<number>(1);
+  // Đổi phân loại / tồn kho giảm: kéo số lượng đang chọn về mức tối đa còn mua được
+  if (currentStock > 0 && quantity > currentStock) {
+    setQuantity(currentStock);
+  }
 
   const handleQtyDecrease = () => {
     setQuantity((prev) => Math.max(1, prev - 1));
@@ -361,8 +391,10 @@ export const ProductDetailPage: FC<ProductDetailPageProps> = ({
   const handleQtyIncrease = () => {
     if (quantity < currentStock) {
       setQuantity((prev) => prev + 1);
+    } else if (currentTrackedStock != null && currentStock < MAX_ORDER_QTY) {
+      showToast(`Sản phẩm chỉ còn ${formatStockQty(currentTrackedStock)}${unitLabel ? ` ${unitLabel}` : ''}.`);
     } else {
-      showToast(`Mỗi lần đặt tối đa ${currentStock}${product.unit ? ` ${product.unit}` : ''}.`);
+      showToast(`Mỗi lần đặt tối đa ${currentStock}${unitLabel ? ` ${unitLabel}` : ''}.`);
     }
   };
 
@@ -565,6 +597,7 @@ export const ProductDetailPage: FC<ProductDetailPageProps> = ({
             discountPercent={discountPercent}
             currentStock={currentStock}
             showStockCount={false}
+            stockNote={stockNote}
             quantity={quantity}
             onQtyDecrease={handleQtyDecrease}
             onQtyIncrease={handleQtyIncrease}

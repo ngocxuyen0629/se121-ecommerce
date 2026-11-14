@@ -12,6 +12,8 @@ export interface ProductSku {
   price: number;
   originalPrice: number;
   stockQuantity: number;
+  /** Tồn kho thật còn lại (có thể lẻ, VD 2.5 kg); null = không theo dõi tồn kho */
+  trackedStock?: number | null;
   imageUrl?: string;
   attributes: Record<string, string>; // e.g. { "Màu sắc": "Đen", "Kích cỡ": "S" }
 }
@@ -77,6 +79,8 @@ export interface DetailedProduct {
   skus: ProductSku[];
   coupons: ProductCoupon[];
   stockQuantity: number;
+  /** Tồn kho thật còn lại (có thể lẻ); null = không theo dõi tồn kho */
+  trackedStock?: number | null;
   certBadge: string;
   certType: 'VIETGAP' | 'OCOP' | 'ORGANIC' | 'GLOBALGAP';
   subBadge?: string;
