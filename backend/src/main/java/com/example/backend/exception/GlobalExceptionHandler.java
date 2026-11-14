@@ -1,6 +1,7 @@
 package com.example.backend.exception;
 
 import com.example.backend.dto.ApiResponse;
+import com.example.backend.dto.order.OrderDtos.PreviewResponse;
 import jakarta.validation.ConstraintViolationException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -77,6 +78,13 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(ConflictException.class)
     public ResponseEntity<ApiResponse<Object>> handleConflict(ConflictException ex) {
         return ApiResponse.error(HttpStatus.CONFLICT, ex.getMessage(), "CONFLICT");
+    }
+
+    // Tổng tiền đã đổi so với lúc khách xem trước: trả kèm số liệu mới để FE hiển thị lại cho khách xác nhận
+    @ExceptionHandler(PriceChangedException.class)
+    public ResponseEntity<ApiResponse<PreviewResponse>> handlePriceChanged(PriceChangedException ex) {
+        return ApiResponse.error(HttpStatus.CONFLICT,
+                "Giá đơn hàng đã thay đổi, vui lòng kiểm tra lại trước khi đặt hàng", ex.getPreview(), "PRICE_CHANGED");
     }
 
     // 7. Request sai định dạng: JSON hỏng, enum/kiểu dữ liệu sai, tham số thiếu hoặc sai kiểu (400). Không trả chi tiết nội bộ của parser.

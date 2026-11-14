@@ -49,6 +49,23 @@ class OrderIdempotencyTest {
     }
 
     @Test
+    void expectedTotalIsNotPartOfFingerprint() {
+        CreateRequest base = request(1, PaymentMethod.COD, "WELCOME10", "giao sáng");
+        CreateRequest guarded = request(1, PaymentMethod.COD, "WELCOME10", "giao sáng");
+        guarded.setExpectedTotal(new java.math.BigDecimal("520000"));
+        CreateRequest otherTotal = request(1, PaymentMethod.COD, "WELCOME10", "giao sáng");
+        otherTotal.setExpectedTotal(new java.math.BigDecimal("1"));
+
+        // Gửi lại cùng Idempotency-Key vẫn khớp đơn cũ dù tổng dự kiến khác hoặc không gửi
+        assertEquals(OrderService.fingerprint(base), OrderService.fingerprint(guarded));
+        assertEquals(OrderService.fingerprint(base), OrderService.fingerprint(otherTotal));
+        // Chuỗi vân tay của đơn đã lưu không đổi
+        assertEquals("1b18bb2ed0ec88e1c3486506aa87280d4038f60ff2efede20e2e6a5333d60960", OrderService.fingerprint(guarded));
+        assertEquals("44aabfd61c88c700d9fc2aef2aa38a440b62b80976ddbae5ec7bad39c21072e5",
+                OrderService.fingerprint(request(1, PaymentMethod.COD, null, null)));
+    }
+
+    @Test
     void keyValidation() {
         assertNull(OrderService.validateIdempotencyKey(null));
         assertNull(OrderService.validateIdempotencyKey("  "));

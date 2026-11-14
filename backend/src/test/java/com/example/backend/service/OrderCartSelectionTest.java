@@ -9,6 +9,7 @@ import com.example.backend.enums.PaymentMethod;
 import com.example.backend.enums.ProductStatus;
 import com.example.backend.enums.ProductUnit;
 import com.example.backend.enums.VendorStatus;
+import com.example.backend.exception.PriceChangedException;
 import com.example.backend.repository.*;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -151,6 +152,70 @@ class OrderCartSelectionTest {
     @Test
     void preview_withForeignId_isRejected() {
         assertThrows(IllegalArgumentException.class, () -> service.preview(CUSTOMER_ID, null, List.of(42L)));
+    }
+
+    // ===== Đối chiếu tổng tiền khách đã thấy (expectedTotal) =====
+    // Cả giỏ: Vườn 1 = 120.000 + phí 30.000, Vườn 2 = 400.000 miễn phí => tổng 550.000
+
+    private CreateRequest guarded(String expectedTotal) {
+        CreateRequest r = request(null);
+        r.setExpectedTotal(expectedTotal == null ? null : new BigDecimal(expectedTotal));
+        return r;
+    }
+
+    @Test
+    void create_withMatchingExpectedTotal_createsOrder_regardlessOfScale() {
+        OrderResponse res = service.create(CUSTOMER_ID, guarded("550000.00"), null);
+
+        assertEquals(0, new BigDecimal("550000").compareTo(res.getTotalAmount()));
+        verify(orderRepository).save(any(Order.class));
+        assertTrue(cart.getItems().isEmpty());
+    }
+
+    @Test
+    void create_withoutExpectedTotal_behavesAsBefore() {
+        OrderResponse res = service.create(CUSTOMER_ID, guarded(null), null);
+
+        assertEquals(0, new BigDecimal("550000").compareTo(res.getTotalAmount()));
+        assertTrue(cart.getItems().isEmpty());
+    }
+
+    @Test
+    void create_withStaleExpectedTotal_isRejectedWithFreshPreview_andNothingSaved() {
+        // Khách thấy 520.000 nhưng nhà vườn đã tăng giá / phí ship đổi
+        PriceChangedException ex = assertThrows(PriceChangedException.class,
+                () -> service.create(CUSTOMER_ID, guarded("520000"), null));
+
+        PreviewResponse p = ex.getPreview();
+        assertEquals(0, new BigDecimal("520000").compareTo(p.getSubtotal()));
+        assertEquals(0, new BigDecimal("30000").compareTo(p.getShippingFee()));
+        assertEquals(0, new BigDecimal("550000").compareTo(p.getTotalAmount()));
+        assertEquals(2, p.getGroups().size());
+        verify(orderRepository, never()).save(any());
+        verify(paymentRepository, never()).save(any());
+        assertEquals(List.of(lineA, lineB, lineC), cart.getItems());
+    }
+
+    @Test
+    void create_withStaleExpectedTotal_andVoucher_returnsServerDiscountInPreview() {
+        Voucher v = Voucher.builder().id(9L).code("FRESH20").build();
+        when(voucherRepository.findByCodeForUpdate("FRESH20")).thenReturn(Optional.of(v));
+        when(voucherService.calculateDiscount(any(Voucher.class), any(BigDecimal.class)))
+                .thenReturn(new BigDecimal("50000"));
+        CreateRequest r = new CreateRequest(5L, PaymentMethod.COD, "FRESH20", null, null);
+        r.setExpectedTotal(new BigDecimal("550000"));
+
+        PriceChangedException ex = assertThrows(PriceChangedException.class,
+                () -> service.create(CUSTOMER_ID, r, null));
+
+        assertEquals("FRESH20", ex.getPreview().getVoucherCode());
+        assertEquals(0, new BigDecimal("50000").compareTo(ex.getPreview().getDiscountAmount()));
+        assertEquals(0, ex.getPreview().getTotalAmount().compareTo(ex.getPreview().getSubtotal()
+                .subtract(ex.getPreview().getDiscountAmount()).add(ex.getPreview().getShippingFee())));
+        // Lần tăng usedCount ở trên được hoàn tác nhờ rollback (ngoại lệ unchecked)
+        assertInstanceOf(RuntimeException.class, ex);
+        verify(orderRepository, never()).save(any());
+        verify(paymentRepository, never()).save(any());
     }
 
     // ===== Đặt theo items (productId, variantId, quantity): FE cập nhật localStorage trước, gọi API ngầm =====
