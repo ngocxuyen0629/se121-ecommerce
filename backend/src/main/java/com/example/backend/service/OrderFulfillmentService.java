@@ -38,6 +38,7 @@ public class OrderFulfillmentService {
     private final RefundService refundService;
     private final OrderRepository orderRepository;
     private final PaymentRepository paymentRepository;
+    private final StockService stockService;
 
     /**
      * Khóa đơn cha trước khi đổi trạng thái đơn con: trạng thái đơn cha và số tiền cần thanh toán phụ thuộc mọi
@@ -102,6 +103,10 @@ public class OrderFulfillmentService {
         vo.setCancelReason(trimmed == null || trimmed.isEmpty() ? null : trimmed);
         vo.setCancelledBy(actor.name());
         vo.setCancelledAt(now);
+
+        // Trả lại tồn kho của các dòng trong đơn con. Chỉ chạy khi đơn con vừa chuyển sang CANCELLED
+        // (validateTransition chặn CANCELLED → CANCELLED) nên không bị cộng hai lần.
+        stockService.restore(vo.getItems());
 
         Order order = vo.getOrder();
         Payment payment = order.getPayment();

@@ -39,6 +39,10 @@ public class ProductVariant {
     @Column(name = "original_price", precision = 15, scale = 2)
     private BigDecimal originalPrice;
 
+    // Tồn kho của riêng phân loại này. null = không giới hạn.
+    @Column(name = "stock_quantity", precision = 15, scale = 2)
+    private BigDecimal stockQuantity;
+
     @Column(name = "display_order", nullable = false)
     @Builder.Default
     private int displayOrder = 0;

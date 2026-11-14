@@ -41,6 +41,7 @@ public class OrderService {
     private final PaymentService paymentService;
     private final RefundService refundService;
     private final OrderFulfillmentService fulfillmentService;
+    private final StockService stockService;
 
     static final String PLATFORM_STORE_NAME = "Nông Sản Việt";
 
@@ -94,6 +95,10 @@ public class OrderService {
         // Chỉ đặt các dòng khách đã chọn: ưu tiên items (productId, variantId, quantity), rồi cartItemIds, không gửi = cả giỏ
         List<CartItem> lines = resolveLines(cart, request.getItems(), request.getCartItemIds());
         BigDecimal subtotal = requireSubtotal(lines);
+
+        // Trừ tồn kho (khóa dòng sản phẩm/phân loại theo thứ tự id). Làm TRƯỚC khi khóa voucher, cùng thứ tự với
+        // luồng hủy đơn (hoàn tồn kho rồi mới trả lượt voucher) để không deadlock. Lỗi phía sau sẽ rollback cả phần này.
+        stockService.reserve(lines);
 
         // Validate lại voucher ở backend (khóa dòng để usedCount chính xác khi đặt đồng thời)
         BigDecimal discount = BigDecimal.ZERO;
@@ -316,6 +321,8 @@ public class OrderService {
                 throw new IllegalArgumentException(
                         "Sản phẩm \"" + i.getProduct().getName() + "\" hiện không còn bán, vui lòng xóa khỏi giỏ hàng");
             }
+            // Báo sớm khi vượt tồn kho (đặt hàng sẽ kiểm tra lại có khóa dòng)
+            StockService.checkAvailable(i);
         }
         return lines.stream()
                 .map(i -> cartService.unitPrice(i).multiply(i.getQuantity()))
@@ -385,6 +392,8 @@ public class OrderService {
         // Hủy đơn đã thanh toán: ghi nhận ngay yêu cầu hoàn tiền (idempotent) để admin chuyển trả khách
         if (newStatus == OrderStatus.CANCELLED) {
             refundService.requestForCancelledOrder(order.getPayment());
+            // validateTransition đã chặn CANCELLED → CANCELLED nên chỉ hoàn tồn kho một lần
+            stockService.restore(order.getItems());
         }
         if (newStatus == OrderStatus.DELIVERED && order.getPayment() != null) {
             order.getPayment().setStatus(PaymentStatus.SUCCESS);
@@ -441,6 +450,7 @@ public class OrderService {
             }
             order.setStatus(OrderStatus.CANCELLED);
             refundService.requestForCancelledOrder(order.getPayment());
+            stockService.restore(order.getItems());
         } else {
             List<VendorOrder> active = order.getVendorOrders().stream().filter(VendorOrder::isActive).toList();
             if (active.isEmpty()) {

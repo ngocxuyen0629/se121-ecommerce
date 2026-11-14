@@ -36,6 +36,8 @@ class OrderFulfillmentServiceTest {
     private OrderRepository orderRepository;
     @Mock
     private PaymentRepository paymentRepository;
+    @Mock
+    private StockService stockService;
 
     @InjectMocks
     private OrderFulfillmentService service;

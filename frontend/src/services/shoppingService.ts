@@ -14,6 +14,8 @@ export interface CartItem {
   quantity: number;
   lineTotal: number;
   available: boolean;
+  /** Tồn kho còn lại của sản phẩm / phân loại; null hoặc không có = không giới hạn */
+  stockQuantity?: number | null;
 }
 
 export interface Cart {
@@ -156,7 +158,18 @@ export interface ProductSummary {
   /** Có phân loại thì là giá thấp nhất trong các phân loại */
   price: number;
   /** Phân loại đang bán, mỗi loại một giá (rỗng = bán theo giá chung) */
-  variants?: { id: number; name: string; price: number; originalPrice?: number | null }[] | null;
+  variants?:
+    | {
+        id: number;
+        name: string;
+        price: number;
+        originalPrice?: number | null;
+        /** Tồn kho của phân loại; null = không giới hạn */
+        stockQuantity?: number | null;
+      }[]
+    | null;
+  /** Tồn kho khi không có phân loại; null = không giới hạn */
+  stockQuantity?: number | null;
   unit: string;
   imageUrls: string[] | null;
   status: string;

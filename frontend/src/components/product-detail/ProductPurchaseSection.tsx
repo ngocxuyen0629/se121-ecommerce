@@ -25,8 +25,10 @@ interface ProductPurchaseSectionProps {
   currentOriginalPrice?: number;
   discountPercent: number;
   currentStock: number;
-  /** false: backend chưa quản lý tồn kho → không hiện "N sản phẩm có sẵn", chỉ báo hết hàng */
+  /** false: không hiện "N sản phẩm có sẵn", chỉ báo hết hàng */
   showStockCount?: boolean;
+  /** Ghi chú tồn kho tự soạn (VD "Còn 5 kg", "Hết hàng"); có thì thay cho hai kiểu hiển thị trên */
+  stockNote?: string | null;
   quantity: number;
   onQtyDecrease: () => void;
   onQtyIncrease: () => void;
@@ -48,6 +50,7 @@ export const ProductPurchaseSection: FC<ProductPurchaseSectionProps> = ({
   discountPercent,
   currentStock,
   showStockCount = true,
+  stockNote,
   quantity,
   onQtyDecrease,
   onQtyIncrease,
@@ -261,7 +264,9 @@ export const ProductPurchaseSection: FC<ProductPurchaseSectionProps> = ({
           </button>
         </div>
 
-        {showStockCount ? (
+        {stockNote ? (
+          <span className="pdetail-stock-note">({stockNote})</span>
+        ) : showStockCount ? (
           <span className="pdetail-stock-note">
             ({currentStock} sản phẩm có sẵn)
           </span>

@@ -27,6 +27,7 @@ import java.util.Optional;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -157,7 +158,7 @@ class VendorProductServiceTest {
 
     private static VariantRequest variant(Long id, String name, String price, String originalPrice) {
         return new VariantRequest(id, name, new BigDecimal(price),
-                originalPrice == null ? null : new BigDecimal(originalPrice));
+                originalPrice == null ? null : new BigDecimal(originalPrice), null);
     }
 
     @Test
@@ -178,6 +179,48 @@ class VendorProductServiceTest {
         List<ProductVariant> active = product.getActiveVariants();
         assertEquals(List.of("Hộp 500g", "Túi 1kg"), active.stream().map(ProductVariant::getName).toList());
         assertEquals(new BigDecimal("38000"), product.getPrice());
+    }
+
+    // ===== Tồn kho =====
+
+    @Test
+    void update_variantStock_isSaved_andNullMeansUnlimited() {
+        ProductVariant box = existingVariant(1L, "Hộp 500g", "35000");
+        VendorProductRequest req = request();
+        VariantRequest boxReq = variant(1L, "Hộp 500g", "35000", null);
+        boxReq.setStockQuantity(new BigDecimal("12"));
+        req.setVariants(List.of(boxReq, variant(null, "Túi 1kg", "72000", null)));
+
+        service.update(3L, 4L, req);
+
+        assertEquals(new BigDecimal("12"), box.getStockQuantity());
+        ProductVariant bag = product.getActiveVariants().get(1);
+        assertNull(bag.getStockQuantity());
+    }
+
+    @Test
+    void update_negativeStock_isRejected() {
+        VendorProductRequest req = request();
+        req.setStockQuantity(new BigDecimal("-1"));
+        assertThrows(IllegalArgumentException.class, () -> service.update(3L, 4L, req));
+
+        VendorProductRequest withVariant = request();
+        VariantRequest v = variant(null, "Hộp 500g", "35000", null);
+        v.setStockQuantity(new BigDecimal("-0.5"));
+        withVariant.setVariants(List.of(v));
+        assertThrows(IllegalArgumentException.class, () -> service.update(3L, 4L, withVariant));
+        verify(productService, never()).updateEntity(any(), any());
+    }
+
+    @Test
+    void update_productStock_isPassedToSharedSaveLogic() {
+        VendorProductRequest req = request();
+        req.setStockQuantity(new BigDecimal("25.5"));
+
+        service.update(3L, 4L, req);
+
+        verify(productService).updateEntity(eq(product),
+                argThat(r -> new BigDecimal("25.5").equals(r.getStockQuantity())));
     }
 
     @Test

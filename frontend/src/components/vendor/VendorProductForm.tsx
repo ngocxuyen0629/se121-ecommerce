@@ -42,14 +42,34 @@ interface VariantRow {
   name: string;
   price: string;
   originalPrice: string;
+  /** Tồn kho; '' = không giới hạn */
+  stockQuantity: string;
 }
 
-type VariantRowError = { name?: string; price?: string; originalPrice?: string };
+type VariantRowError = { name?: string; price?: string; originalPrice?: string; stockQuantity?: string };
 
 let rowSeq = 0;
 const newRowKey = () => `row-${++rowSeq}`;
 
-const emptyVariant = (): VariantRow => ({ key: newRowKey(), name: '', price: '', originalPrice: '' });
+const emptyVariant = (): VariantRow => ({
+  key: newRowKey(),
+  name: '',
+  price: '',
+  originalPrice: '',
+  stockQuantity: '',
+});
+
+/** Tồn kho: bỏ trống = không giới hạn; có nhập thì phải là số >= 0, tối đa 2 chữ số thập phân */
+const stockError = (value: string): string | undefined => {
+  if (!value.trim()) return undefined;
+  const n = Number(value);
+  if (!Number.isFinite(n) || n < 0) return 'Tồn kho phải là số không âm';
+  if (!/^\d+(\.\d{1,2})?$/.test(value.trim())) return 'Tối đa 2 chữ số thập phân';
+  return undefined;
+};
+
+const stockToForm = (n?: number | null) => (n != null ? String(n) : '');
+const stockToPayload = (s: string) => (s.trim() ? Number(s) : undefined);
 
 const normalizeName = (s: string) => s.trim().replace(/\s+/g, ' ');
 
@@ -58,6 +78,8 @@ interface FormState {
   categoryId: string;
   description: string;
   price: string;
+  /** Tồn kho khi không có phân loại; '' = không giới hạn */
+  stockQuantity: string;
   /** Phân loại (mỗi loại 1 giá). Rỗng = bán theo giá chung */
   variants: VariantRow[];
   unit: ProductUnit;
@@ -95,12 +117,14 @@ const toForm = (p: VendorProduct | null | undefined, approved: VendorCertificati
   categoryId: p?.categoryId ? String(p.categoryId) : '',
   description: p?.description ?? '',
   price: p?.price != null ? String(p.price) : '',
+  stockQuantity: stockToForm(p?.stockQuantity),
   variants: (p?.variants ?? []).map((v) => ({
     key: newRowKey(),
     id: v.id,
     name: v.name,
     price: String(v.price),
     originalPrice: v.originalPrice != null ? String(v.originalPrice) : '',
+    stockQuantity: stockToForm(v.stockQuantity),
   })),
   unit: p?.unit ?? 'KG',
   status: p?.status ?? 'AVAILABLE',
@@ -140,6 +164,8 @@ const variantRowErrors = (rows: VariantRow[]): Record<string, VariantRowError> =
       if (!Number.isFinite(orig) || orig <= 0) err.originalPrice = 'Giá gốc không hợp lệ';
       else if (Number.isFinite(price) && orig <= price) err.originalPrice = 'Phải lớn hơn giá bán';
     }
+    const stockErr = stockError(r.stockQuantity);
+    if (stockErr) err.stockQuantity = stockErr;
     if (Object.keys(err).length) out[r.key] = err;
   });
   return out;
@@ -162,6 +188,8 @@ const validate = (f: FormState): Errors => {
     const price = Number(f.price);
     if (!f.price) e.price = 'Vui lòng nhập giá bán';
     else if (!Number.isFinite(price) || price <= 0) e.price = 'Giá bán phải lớn hơn 0';
+    const stockErr = stockError(f.stockQuantity);
+    if (stockErr) e.stockQuantity = stockErr;
   }
   if (f.videoUrl.trim() && !/^https?:\/\//i.test(f.videoUrl.trim())) {
     e.videoUrl = 'Link video phải bắt đầu bằng http:// hoặc https://';
@@ -292,11 +320,14 @@ export const VendorProductForm: FC<VendorProductFormProps> = ({
         description: optional(form.description),
         // Có phân loại: giá chung = giá thấp nhất (backend cũng tự tính lại)
         price: form.variants.length > 0 ? (minVariantPrice(form.variants) ?? 0) : Number(form.price),
+        // Có phân loại thì tồn kho khai ở từng phân loại; bỏ trống = không giới hạn
+        stockQuantity: form.variants.length > 0 ? undefined : stockToPayload(form.stockQuantity),
         variants: form.variants.map((v) => ({
           id: v.id,
           name: normalizeName(v.name),
           price: Number(v.price),
           originalPrice: v.originalPrice ? Number(v.originalPrice) : undefined,
+          stockQuantity: stockToPayload(v.stockQuantity),
         })),
         unit: form.unit,
         status: form.status,
@@ -438,6 +469,28 @@ export const VendorProductForm: FC<VendorProductFormProps> = ({
               )}
             </div>
 
+            {form.variants.length === 0 && (
+              <div className="vprod-row">
+                <label className="vprod-field">
+                  <span className="vprod-label">Tồn kho ({UNIT_LABEL[form.unit]})</span>
+                  <input
+                    type="number"
+                    inputMode="decimal"
+                    min={0}
+                    step="any"
+                    className={fieldClass('stockQuantity')}
+                    value={form.stockQuantity}
+                    placeholder="Không giới hạn"
+                    onChange={(e) => set('stockQuantity', e.target.value)}
+                  />
+                  {errorText('stockQuantity')}
+                  <span className="vprod-hint">
+                    Bỏ trống = không giới hạn. Bán hết sẽ tự chuyển sang &quot;Hết hàng&quot;.
+                  </span>
+                </label>
+              </div>
+            )}
+
             <div className="vprod-field">
               <span className="vprod-label">
                 Phân loại{' '}
@@ -456,6 +509,7 @@ export const VendorProductForm: FC<VendorProductFormProps> = ({
                       Giá bán (VNĐ) <em>*</em>
                     </span>
                     <span>Giá gốc (không bắt buộc)</span>
+                    <span>Tồn kho ({UNIT_LABEL[form.unit]})</span>
                     <span />
                   </div>
                   {form.variants.map((v, i) => {
@@ -501,6 +555,21 @@ export const VendorProductForm: FC<VendorProductFormProps> = ({
                           />
                           {err.originalPrice && <span className="vprod-field-error">{err.originalPrice}</span>}
                         </div>
+                        <div className="vprod-variant__cell">
+                          <input
+                            type="number"
+                            inputMode="decimal"
+                            min={0}
+                            step="any"
+                            className={`vprod-input ${err.stockQuantity ? 'vprod-input--error' : ''}`}
+                            value={v.stockQuantity}
+                            placeholder="Không giới hạn"
+                            title="Bỏ trống = không giới hạn"
+                            aria-label={`Tồn kho phân loại ${i + 1}`}
+                            onChange={(e) => updateVariant(v.key, { stockQuantity: e.target.value })}
+                          />
+                          {err.stockQuantity && <span className="vprod-field-error">{err.stockQuantity}</span>}
+                        </div>
                         <button
                           type="button"
                           className="vprod-variant__remove"
@@ -525,7 +594,7 @@ export const VendorProductForm: FC<VendorProductFormProps> = ({
               <span className="vprod-hint">
                 {form.variants.length === 0
                   ? 'Không có phân loại: người mua mua theo giá bán ở trên.'
-                  : 'Người mua phải chọn 1 phân loại khi mua. Giá gốc (nếu có) hiển thị gạch ngang cạnh giá bán. Xóa một phân loại thì giỏ hàng đang chứa phân loại đó sẽ báo không còn bán.'}
+                  : 'Người mua phải chọn 1 phân loại khi mua. Giá gốc (nếu có) hiển thị gạch ngang cạnh giá bán. Tồn kho bỏ trống = không giới hạn. Xóa một phân loại thì giỏ hàng đang chứa phân loại đó sẽ báo không còn bán.'}
               </span>
             </div>
           </section>

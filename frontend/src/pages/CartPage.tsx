@@ -16,6 +16,8 @@ import {
 import { userService } from '../services/userService';
 import './CartPage.css';
 
+const formatQty = (n: number) => new Intl.NumberFormat('vi-VN', { maximumFractionDigits: 2 }).format(n);
+
 // Đọc thông tin user từ localStorage/sessionStorage
 function readUserFromStorage(): { fullName?: string; email?: string } | null {
   try {
@@ -306,6 +308,13 @@ export const CartPage: FC<CartPageProps> = ({
                             <span className="cart-item-row__cert">
                               Đơn vị: {UNIT_LABELS[item.unit] ?? item.unit}
                             </span>
+                            {item.stockQuantity != null && (
+                              <span className="cart-item-row__cert">
+                                {item.stockQuantity <= 0
+                                  ? 'Hết hàng'
+                                  : `${item.quantity > item.stockQuantity ? 'Chỉ còn' : 'Còn'} ${formatQty(item.stockQuantity)} ${UNIT_LABELS[item.unit] ?? item.unit}`}
+                              </span>
+                            )}
                           </span>
                         </div>
                       </div>
@@ -343,7 +352,11 @@ export const CartPage: FC<CartPageProps> = ({
                         <button
                           type="button"
                           className="cart-qty-btn"
-                          disabled={item.quantity >= MAX_QTY}
+                          // Không vượt giới hạn mỗi dòng, và có theo dõi tồn kho thì không quá số còn lại
+                          disabled={
+                            item.quantity >= MAX_QTY ||
+                            (item.stockQuantity != null && item.quantity + 1 > item.stockQuantity)
+                          }
                           onClick={() => handleUpdateQty(item, item.quantity + 1)}
                         >
                           +

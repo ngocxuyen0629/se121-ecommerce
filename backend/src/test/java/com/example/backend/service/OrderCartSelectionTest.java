@@ -48,6 +48,7 @@ class OrderCartSelectionTest {
     @Mock private CartRepository cartRepository;
     @Mock private CustomerRepository customerRepository;
     @Mock private ProductRepository productRepository;
+    @Mock private StockService stockService;
 
     private OrderService service;
     private Cart cart;
@@ -60,7 +61,7 @@ class OrderCartSelectionTest {
         // CartService thật trên repository giả để kiểm tra đúng các dòng bị bỏ khỏi giỏ
         CartService cartService = new CartService(cartRepository, customerRepository, productRepository);
         service = new OrderService(orderRepository, addressRepository, voucherRepository, cartService, voucherService,
-                paymentRepository, paymentService, refundService, fulfillmentService);
+                paymentRepository, paymentService, refundService, fulfillmentService, stockService);
 
         Customer customer = Customer.builder().id(CUSTOMER_ID).name("Khách").build();
         cart = Cart.builder().id(1L).customer(customer).items(new ArrayList<>()).build();
@@ -99,6 +100,8 @@ class OrderCartSelectionTest {
 
         assertEquals(1, res.getItems().size());
         assertEquals(3L, res.getItems().get(0).getProductId());
+        // Trừ tồn kho đúng các dòng được đặt
+        verify(stockService).reserve(List.of(lineC));
         assertEquals(0, new BigDecimal("400000").compareTo(res.getSubtotal()));
         // Một nhà vườn, từ 300.000đ nên miễn phí vận chuyển
         assertEquals(1, res.getVendorOrders().size());

@@ -32,6 +32,8 @@ public class ProductResponse {
     private BigDecimal price;
     // Phân loại đang bán (rỗng = bán theo giá chung)
     private List<VariantResponse> variants;
+    // Tồn kho của sản phẩm không có phân loại (null = không giới hạn); có phân loại thì xem từng phân loại
+    private BigDecimal stockQuantity;
     private ProductUnit unit;
     private String region;
     private Season season;
