@@ -1,8 +1,16 @@
-import { isLoggedIn, shoppingService } from './shoppingService';
-import type { Cart, CartItem } from './shoppingService';
+import type { CartItem } from './shoppingService';
+
+// Chỉ đọc/ghi giỏ trong localStorage; đồng bộ với server nằm ở cartSync.ts
 
 const CART_STORAGE_KEY = 'nongsanviet_cart_items';
 const CART_COUNT_EVENT = 'nongsanviet_cart_updated';
+
+/** Khóa định danh một dòng giỏ: (productId, variantId) — id dòng chỉ dùng làm key cho React */
+export function lineKey(productId: number, variantId?: number | null): string {
+  return `${productId}:${variantId ?? '-'}`;
+}
+
+export const itemKey = (item: Pick<CartItem, 'productId' | 'variantId'>) => lineKey(item.productId, item.variantId);
 
 /**
  * Lấy danh sách sản phẩm trong giỏ hàng từ localStorage.
@@ -40,7 +48,7 @@ export function getStoredCartCount(): number {
 }
 
 /**
- * Xóa toàn bộ sản phẩm trong giỏ hàng cục bộ (khi đăng xuất)
+ * Xóa toàn bộ sản phẩm trong giỏ hàng cục bộ (đăng xuất thì dùng resetCart trong cartSync)
  */
 export function clearStoredCartItems(): void {
   try {
@@ -49,37 +57,6 @@ export function clearStoredCartItems(): void {
     // ignore
   }
   dispatchCartUpdated(0);
-}
-
-/**
- * Giỏ trên server là nguồn dữ liệu chính; localStorage chỉ là bản sao của lần tải gần nhất
- * (để hiện số trên header và hiển thị ngay khi mở trang).
- */
-export function setCartFromServer(cart: Cart): CartItem[] {
-  const items = cart.items ?? [];
-  saveStoredCartItems(items);
-  return items;
-}
-
-/**
- * Tải lại giỏ từ server và lưu vào bộ nhớ đệm. Lỗi mạng thì giữ nguyên bản đệm.
- */
-export async function refreshCartFromServer(): Promise<CartItem[]> {
-  if (!isLoggedIn()) return getStoredCartItems();
-  try {
-    return setCartFromServer(await shoppingService.getCart());
-  } catch {
-    return getStoredCartItems();
-  }
-}
-
-/**
- * Thêm vào giỏ trên server rồi lưu giỏ server trả về. Lỗi thì ném ra để trang hiển thị.
- */
-export async function addToServerCart(productId: number, quantity = 1, variantId?: number | null): Promise<Cart> {
-  const cart = await shoppingService.addToCart(productId, quantity, variantId);
-  setCartFromServer(cart);
-  return cart;
 }
 
 /**

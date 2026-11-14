@@ -12,7 +12,8 @@ import { OrderSuccessPage } from './pages/OrderSuccessPage';
 import { AdminPage } from './pages/AdminPage';
 import { VendorRegisterPage } from './pages/VendorRegisterPage';
 import { VendorChannelPage } from './pages/VendorChannelPage';
-import { clearStoredCartItems, refreshCartFromServer } from './services/cartStorage';
+import { loadFromServer, resetCart } from './services/cartSync';
+import { isLoggedIn } from './services/shoppingService';
 import { userService } from './services/userService';
 import { authService } from './services/authService';
 import { chatStore } from './components/ai/chatStore';
@@ -175,7 +176,8 @@ function App() {
     authService.endSession();
     chatStore.reset();
     sessionStorage.setItem('is_logged_out', 'true');
-    clearStoredCartItems();
+    // Hủy các thao tác giỏ đang chờ đồng bộ và xóa giỏ local
+    resetCart();
     setCurrentUser(null);
     // Đang ở trang cần đăng nhập (giỏ hàng, thanh toán, tài khoản...) thì rời về trang chủ.
     // Dùng replaceState để bấm Back không quay lại trang đó.
@@ -185,6 +187,11 @@ function App() {
       window.scrollTo({ top: 0 });
     }
   };
+
+  // Mở app khi đã đăng nhập: gửi nốt thao tác giỏ còn chờ rồi lấy giỏ server ghi đè bản local
+  useEffect(() => {
+    if (isLoggedIn()) void loadFromServer();
+  }, []);
 
   // Sync state on browser Back / Forward (popstate)
   useEffect(() => {
@@ -469,8 +476,8 @@ function App() {
         onNavigateHome={handleNavigateHome}
         onLoginSuccess={(user) => {
           setCurrentUser(user);
-          // Giỏ hàng lưu trên server: tải về ngay để số trên header đúng
-          void refreshCartFromServer();
+          // Tải giỏ server về ngay để số trên header đúng
+          void loadFromServer();
         }}
       />
     );

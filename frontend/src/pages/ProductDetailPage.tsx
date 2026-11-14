@@ -21,12 +21,8 @@ import {
   type ProductSummary,
 } from '../services/shoppingService';
 import { aiService } from '../services/aiService';
-import {
-  getStoredCartCount,
-  subscribeCartCount,
-  addToServerCart,
-  clearStoredCartItems,
-} from '../services/cartStorage';
+import { getStoredCartCount, subscribeCartCount } from '../services/cartStorage';
+import { addItem, resetCart, subscribeCartNotice } from '../services/cartSync';
 import { traceabilityService } from '../services/traceabilityService';
 import { reviewService } from '../services/reviewService';
 import { userService } from '../services/userService';
@@ -216,10 +212,20 @@ export const ProductDetailPage: FC<ProductDetailPageProps> = ({
     }, 3200);
   };
 
+  // Đồng bộ giỏ nền gặp lỗi (vd sản phẩm ngừng bán): báo bằng toast
+  useEffect(
+    () =>
+      subscribeCartNotice((msg) => {
+        setToastMessage(msg);
+        setTimeout(() => setToastMessage(null), 3200);
+      }),
+    [],
+  );
+
   const handleLogout = () => {
     authService.endSession();
     setCurrentUser(null);
-    clearStoredCartItems();
+    resetCart();
     showToast('Đã đăng xuất thành công!');
   };
 
@@ -420,52 +426,44 @@ export const ProductDetailPage: FC<ProductDetailPageProps> = ({
     ? product.attributes[0]?.options.find((o) => o.value === String(selectedVariantId))?.name ?? null
     : null;
 
-  const [isAddingCart, setIsAddingCart] = useState<boolean>(false);
+  // Thông tin hiển thị cho dòng giỏ local (giỏ server sẽ ghi đè khi đồng bộ)
+  const cartInfo = {
+    productId: product.id,
+    variantId: selectedVariantId,
+    productName: product.name,
+    variantName: selectedVariantName,
+    imageUrl: product.images[0]?.imageUrl ?? null,
+    unit: product.unit,
+    unitPrice: currentPrice,
+  };
 
-  const handleAddToCart = async (e?: MouseEvent) => {
+  const handleAddToCart = (e?: MouseEvent) => {
     if (e) e.stopPropagation();
     if (!isLoggedIn()) {
       onNavigateAuth('login');
       return;
     }
 
-    setIsAddingCart(true);
-    try {
-      await addToServerCart(product.id, quantity, selectedVariantId);
-      showToast(
-        `Đã thêm ${quantity} x "${product.name}${selectedVariantName ? ` (${selectedVariantName})` : ''}" vào giỏ hàng thành công!`,
-      );
-    } catch (err) {
-      showToast(err instanceof Error ? err.message : 'Không thể thêm vào giỏ hàng, vui lòng thử lại.');
-    } finally {
-      setIsAddingCart(false);
-    }
+    // Thêm ngay vào giỏ local, đồng bộ server chạy nền (lỗi được báo qua subscribeCartNotice)
+    addItem(cartInfo, quantity);
+    showToast(
+      `Đã thêm ${quantity} x "${product.name}${selectedVariantName ? ` (${selectedVariantName})` : ''}" vào giỏ hàng thành công!`,
+    );
   };
 
-  const handleBuyNow = async () => {
+  const handleBuyNow = () => {
     if (!isLoggedIn()) {
       onNavigateAuth('login');
       return;
     }
 
-    if (isAddingCart) return;
-    setIsAddingCart(true);
-    try {
-      const cart = await addToServerCart(product.id, quantity, selectedVariantId);
-      // Chỉ thanh toán đúng dòng vừa mua, các sản phẩm khác vẫn nằm trong giỏ
-      const line = cart.items.find(
-        (i) => i.productId === product.id && (i.variantId ?? null) === (selectedVariantId ?? null),
-      );
-      if (line && onNavigateCheckout) {
-        sessionStorage.setItem('checkout_selected_items', JSON.stringify([line]));
-        onNavigateCheckout();
-      } else {
-        onNavigateCart();
-      }
-    } catch (err) {
-      showToast(err instanceof Error ? err.message : 'Không thể thêm vào giỏ hàng, vui lòng thử lại.');
-    } finally {
-      setIsAddingCart(false);
+    // Thêm vào giỏ local rồi chỉ thanh toán đúng dòng vừa mua, các sản phẩm khác vẫn nằm trong giỏ
+    const line = addItem(cartInfo, quantity);
+    if (onNavigateCheckout) {
+      sessionStorage.setItem('checkout_selected_items', JSON.stringify([line]));
+      onNavigateCheckout();
+    } else {
+      onNavigateCart();
     }
   };
 
@@ -570,7 +568,7 @@ export const ProductDetailPage: FC<ProductDetailPageProps> = ({
             onQtyIncrease={handleQtyIncrease}
             isFavorite={isFavorite}
             onToggleFavorite={handleToggleFavorite}
-            isAddingCart={isAddingCart}
+            isAddingCart={false}
             onAddToCart={handleAddToCart}
             onBuyNow={handleBuyNow}
             onCopyVoucher={handleCopyVoucher}
