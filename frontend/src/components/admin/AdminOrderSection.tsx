@@ -575,7 +575,7 @@ export const AdminOrderSection: React.FC<AdminOrderSectionProps> = ({
                               {getOrderStatusPill(vo.status)}
                               {vo.cancelReason && (
                                 <div className="text-xs text-muted mt-0.5">
-                                  {vo.cancelledBy === 'VENDOR' ? 'Nhà vườn hủy' : 'Sàn hủy'}: {vo.cancelReason}
+                                  {vo.cancelledBy === 'VENDOR' ? 'Nhà vườn hủy' : vo.cancelledBy === 'CUSTOMER' ? 'Khách hủy' : 'Sàn hủy'}: {vo.cancelReason}
                                 </div>
                               )}
                             </td>
