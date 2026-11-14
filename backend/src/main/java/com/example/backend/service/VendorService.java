@@ -6,18 +6,23 @@ import com.example.backend.dto.vendor.VendorResponse;
 import com.example.backend.dto.vendor.VendorUpdateRequest;
 import com.example.backend.entity.User;
 import com.example.backend.entity.Vendor;
+import com.example.backend.enums.OrderStatus;
 import com.example.backend.enums.Role;
 import com.example.backend.enums.UploadType;
 import com.example.backend.enums.VendorStatus;
 import com.example.backend.exception.ResourceNotFoundException;
 import com.example.backend.mapper.VendorMapper;
 import com.example.backend.repository.UserRepository;
+import com.example.backend.repository.VendorOrderRepository;
 import com.example.backend.repository.VendorRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 
 @Service
 @RequiredArgsConstructor
@@ -27,6 +32,11 @@ public class VendorService {
     private final UserRepository userRepository;
     private final VendorMapper vendorMapper;
     private final CloudinaryService cloudinaryService;
+    private final VendorOrderRepository vendorOrderRepository;
+
+    // Trạng thái đơn con còn đang xử lý: khóa gian hàng thì nhà vườn không xử lý tiếp được, admin phải xử lý thay
+    static final Set<OrderStatus> OPEN_ORDER_STATUSES = Set.of(
+            OrderStatus.PENDING, OrderStatus.CONFIRMED, OrderStatus.PROCESSING, OrderStatus.SHIPPING);
 
     // ===== Dùng chung =====
 
@@ -118,12 +128,33 @@ public class VendorService {
         List<Vendor> vendors = status == null
                 ? vendorRepository.findAllByOrderByCreatedAtDesc()
                 : vendorRepository.findByStatusOrderByCreatedAtDesc(status);
-        return vendors.stream().map(vendorMapper::toResponse).toList();
+        if (vendors.isEmpty()) {
+            return List.of();
+        }
+
+        // Đếm đơn đang xử lý của cả danh sách bằng một truy vấn gom nhóm
+        Map<Long, Long> openCounts = new HashMap<>();
+        for (Object[] row : vendorOrderRepository.countByVendorIdsAndStatusIn(
+                vendors.stream().map(Vendor::getId).toList(), OPEN_ORDER_STATUSES)) {
+            openCounts.put((Long) row[0], ((Number) row[1]).longValue());
+        }
+        return vendors.stream().map(v -> {
+            VendorResponse response = vendorMapper.toResponse(v);
+            response.setOpenOrderCount(openCounts.getOrDefault(v.getId(), 0L));
+            return response;
+        }).toList();
     }
 
     @Transactional(readOnly = true)
     public VendorResponse getVendorForAdmin(Long vendorId) {
-        return vendorMapper.toResponse(getVendor(vendorId));
+        return toAdminResponse(getVendor(vendorId));
+    }
+
+    // Response cho admin: kèm số đơn đang xử lý
+    private VendorResponse toAdminResponse(Vendor vendor) {
+        VendorResponse response = vendorMapper.toResponse(vendor);
+        response.setOpenOrderCount(vendorOrderRepository.countByVendorIdAndStatusIn(vendor.getId(), OPEN_ORDER_STATUSES));
+        return response;
     }
 
     @Transactional
@@ -139,7 +170,7 @@ public class VendorService {
         // Thêm role VENDOR, giữ nguyên CUSTOMER để vẫn mua hàng bình thường
         User user = vendor.getUser();
         user.addRole(Role.VENDOR);
-        return vendorMapper.toResponse(vendorRepository.save(vendor));
+        return toAdminResponse(vendorRepository.save(vendor));
     }
 
     @Transactional
@@ -151,7 +182,7 @@ public class VendorService {
         }
         vendor.setStatus(VendorStatus.REJECTED);
         vendor.setRejectionReason(reason);
-        return vendorMapper.toResponse(vendorRepository.save(vendor));
+        return toAdminResponse(vendorRepository.save(vendor));
     }
 
     @Transactional
@@ -162,7 +193,7 @@ public class VendorService {
             throw new IllegalStateException("Chỉ khóa được gian hàng đang hoạt động");
         }
         vendor.setStatus(VendorStatus.LOCKED);
-        return vendorMapper.toResponse(vendorRepository.save(vendor));
+        return toAdminResponse(vendorRepository.save(vendor));
     }
 
     @Transactional
@@ -173,7 +204,7 @@ public class VendorService {
             throw new IllegalStateException("Gian hàng này không bị khóa");
         }
         vendor.setStatus(VendorStatus.APPROVED);
-        return vendorMapper.toResponse(vendorRepository.save(vendor));
+        return toAdminResponse(vendorRepository.save(vendor));
     }
 
     private void validateDocumentUrl(String url) {
