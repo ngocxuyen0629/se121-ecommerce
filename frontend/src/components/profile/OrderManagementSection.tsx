@@ -2,7 +2,7 @@ import { useState, useMemo, useEffect, type FC } from 'react';
 import { Download, ChevronLeft, ChevronRight, Inbox, Loader2, RefreshCw } from 'lucide-react';
 import type { Order, OrderStatus, MetricCardData, UserProfile } from '../../types/profile';
 import { shoppingService, UNIT_LABELS, type Order as BackendOrder } from '../../services/shoppingService';
-import { addToServerCart } from '../../services/cartStorage';
+import { addItem } from '../../services/cartSync';
 import { ProfileMetrics } from './ProfileMetrics';
 import { OrderFilterTabs } from './OrderFilterTabs';
 import { OrderCard } from './OrderCard';
@@ -344,35 +344,37 @@ export const OrderManagementSection: FC<OrderManagementSectionProps> = ({
     return filteredOrders.slice(start, start + PAGE_SIZE);
   }, [filteredOrders, safeCurrentPage]);
 
-  const handleReorder = async (order: Order) => {
+  const handleReorder = (order: Order) => {
     if (!order.items || order.items.length === 0) {
       onShowToast('Đơn hàng không có sản phẩm nào để mua lại.');
       return;
     }
 
+    // Thêm ngay vào giỏ local (cộng dồn), đồng bộ server chạy nền; dòng không còn bán sẽ được báo sau khi đồng bộ
     let added = 0;
-    let lastError = '';
-    // Thêm lần lượt vào giỏ trên server; giỏ server trả về được lưu lại sau mỗi lần thêm
     for (const item of order.items) {
       const pId = item.productId || Number(item.id);
       const qty = item.quantity && item.quantity > 0 ? item.quantity : 1;
       if (!pId || isNaN(pId)) continue;
-      try {
-        await addToServerCart(pId, qty, item.variantId);
-        added++;
-      } catch (err) {
-        lastError = err instanceof Error ? err.message : '';
-      }
+      addItem(
+        {
+          productId: pId,
+          variantId: item.variantId ?? null,
+          productName: item.name,
+          variantName: item.variantName ?? null,
+          imageUrl: item.imageUrl ?? null,
+          unit: item.unit,
+          unitPrice: item.unitPrice,
+        },
+        qty,
+      );
+      added++;
     }
 
-    if (added === order.items.length) {
+    if (added > 0) {
       onShowToast(`Đã thêm ${added} món từ đơn ${order.orderCode} vào giỏ hàng!`);
-    } else if (added > 0) {
-      onShowToast(
-        `Đã thêm ${added}/${order.items.length} món vào giỏ hàng. Một số sản phẩm không thêm được${lastError ? `: ${lastError}` : '.'}`,
-      );
     } else {
-      onShowToast(lastError || 'Không thể thêm sản phẩm vào giỏ hàng. Vui lòng thử lại!');
+      onShowToast('Không thể thêm sản phẩm vào giỏ hàng. Vui lòng thử lại!');
     }
   };
 

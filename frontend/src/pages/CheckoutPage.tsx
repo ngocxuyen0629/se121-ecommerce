@@ -22,14 +22,22 @@ import {
   type CheckoutGroup,
   type CheckoutPreview,
   type CheckoutPaymentMethod,
+  type CreateOrderPayload,
   type Order,
+  type OrderLine,
 } from '../services/shoppingService';
+import { ApiError } from '../services/apiClient';
+import { getStoredCartCount, subscribeCartCount, itemKey } from '../services/cartStorage';
 import {
-  getStoredCartCount,
-  subscribeCartCount,
-  setCartFromServer,
-  refreshCartFromServer,
-} from '../services/cartStorage';
+  clampQty,
+  flush as flushCart,
+  loadFromServer,
+  removeItem as removeCartItem,
+  removeLines,
+  setQuantity,
+  subscribeCartNotice,
+  toOrderLines,
+} from '../services/cartSync';
 import type { AddressItem } from '../types/profile';
 import './CheckoutPage.css';
 
@@ -147,8 +155,13 @@ export const CheckoutPage: FC<CheckoutPageProps> = ({
   // Danh sách đang thanh toán đã lệch với giỏ trên server: gợi ý quay lại giỏ hàng
   const [staleCart, setStaleCart] = useState(false);
 
-  // Chỉ tính tiền / đặt hàng các dòng giỏ đang thanh toán
-  const cartItemIds = items.map((i) => i.id);
+  // Các dòng đang thanh toán gửi lên server (định danh bằng productId + variantId, không dùng id dòng giỏ)
+  const orderLines = toOrderLines(items);
+  const linesSignature = JSON.stringify(orderLines);
+  // Số thứ tự lần gọi preview: chỉ áp dụng kết quả mới nhất
+  const previewSeqRef = useRef(0);
+  // Chữ ký (dòng + voucher) của preview đang hiển thị, để biết expectedTotal còn khớp không
+  const previewSigRef = useRef<string | null>(null);
 
   const loggedIn = isLoggedIn();
 
@@ -161,6 +174,9 @@ export const CheckoutPage: FC<CheckoutPageProps> = ({
   useEffect(() => {
     return subscribeCartCount(setCartCount);
   }, []);
+
+  // Đồng bộ giỏ nền gặp lỗi: hiện thông báo, không chặn thanh toán
+  useEffect(() => subscribeCartNotice(setError), []);
 
   // Tải danh sách sản phẩm: ưu tiên từ sessionStorage (khi chọn từ giỏ), nếu không có thì gọi trực tiếp API giỏ hàng
   useEffect(() => {
@@ -180,12 +196,12 @@ export const CheckoutPage: FC<CheckoutPageProps> = ({
           }
         }
 
-        // Nếu không có trong sessionStorage nhưng đã đăng nhập, lấy trực tiếp từ API giỏ hàng thực tế
+        // Không có trong sessionStorage nhưng đã đăng nhập: đồng bộ giỏ rồi thanh toán cả giỏ
         if (loggedIn) {
-          const cart = await shoppingService.getCart();
-          if (isMounted && cart && cart.items && cart.items.length > 0) {
-            setItems(cart.items);
-            sessionStorage.setItem('checkout_selected_items', JSON.stringify(cart.items));
+          const cartItems = await loadFromServer();
+          if (isMounted && cartItems.length > 0) {
+            setItems(cartItems);
+            sessionStorage.setItem('checkout_selected_items', JSON.stringify(cartItems));
           } else if (isMounted) {
             setItems([]);
           }
@@ -302,8 +318,11 @@ export const CheckoutPage: FC<CheckoutPageProps> = ({
     }
   };
 
-  // Áp dụng kết quả tính tiền từ backend
-  const applyPreview = (preview: CheckoutPreview) => {
+  const previewSignature = (lines: OrderLine[], vCode?: string) => JSON.stringify({ lines, voucher: vCode || null });
+
+  // Áp dụng kết quả tính tiền từ backend (sig: dòng + voucher mà preview này tính cho)
+  const applyPreview = (preview: CheckoutPreview, sig: string) => {
+    previewSigRef.current = sig;
     setServerSubtotal(preview.subtotal);
     setServerShipping(preview.shippingFee);
     setShipGroups(preview.groups ?? []);
@@ -312,6 +331,18 @@ export const CheckoutPage: FC<CheckoutPageProps> = ({
     if (preview.voucherCode) {
       setVoucherApplied(true);
       setAppliedVoucherCode(preview.voucherCode);
+    }
+  };
+
+  // Gọi preview; trả về null nếu đã có lần gọi mới hơn (bỏ kết quả cũ về muộn)
+  const requestPreview = async (vCode: string | undefined, lines: OrderLine[]): Promise<CheckoutPreview | null> => {
+    const seq = ++previewSeqRef.current;
+    try {
+      const preview = await shoppingService.previewCheckout(vCode, lines);
+      return seq === previewSeqRef.current ? preview : null;
+    } catch (err) {
+      if (seq !== previewSeqRef.current) return null;
+      throw err;
     }
   };
 
@@ -326,65 +357,56 @@ export const CheckoutPage: FC<CheckoutPageProps> = ({
       setAppliedVoucherCode('');
       setVoucherDiscount(0);
       setVoucherError(err instanceof Error ? err.message : 'Mã giảm giá không hợp lệ hoặc đã hết hạn');
+    } else if (err instanceof Error) {
+      setError(err.message);
     }
   };
 
   // Đồng bộ lại tính tiền từ backend
-  const refreshPreview = async (vCode?: string) => {
-    if (!loggedIn || items.length === 0) return;
+  const refreshPreview = async (vCode: string | undefined, lines: OrderLine[]) => {
+    if (!loggedIn || lines.length === 0) return;
     try {
-      applyPreview(await shoppingService.previewCheckout(vCode || undefined, cartItemIds));
+      const preview = await requestPreview(vCode, lines);
+      if (preview) applyPreview(preview, previewSignature(lines, vCode));
     } catch (err) {
       handlePreviewError(err, vCode);
     }
   };
 
   // Effect event: dùng mã voucher mới nhất nhưng không chạy lại effect khi mã voucher đổi
-  const getAppliedVoucherCode = useEffectEvent(() => appliedVoucherCode || undefined);
-  const getCartItemIds = useEffectEvent(() => cartItemIds);
-  const onPreviewLoaded = useEffectEvent((preview: CheckoutPreview) => applyPreview(preview));
-  const onPreviewFailed = useEffectEvent((err: unknown, vCode?: string) => handlePreviewError(err, vCode));
+  const onLinesChanged = useEffectEvent((lines: OrderLine[]) => {
+    void refreshPreview(appliedVoucherCode || undefined, lines);
+  });
 
+  // Tính lại tiền mỗi khi dòng / số lượng thay đổi (debounce nhẹ khi bấm +/- liên tục)
   useEffect(() => {
-    if (!loggedIn || items.length === 0) return;
-    const vCode = getAppliedVoucherCode();
-    shoppingService
-      .previewCheckout(vCode, getCartItemIds())
-      .then(onPreviewLoaded)
-      .catch((err) => onPreviewFailed(err, vCode));
-  }, [items.length, loggedIn]);
+    if (!loggedIn) return;
+    const lines = JSON.parse(linesSignature) as OrderLine[];
+    if (lines.length === 0) return;
+    const timer = setTimeout(() => onLinesChanged(lines), 300);
+    return () => clearTimeout(timer);
+  }, [linesSignature, loggedIn]);
 
-  // Cập nhật số lượng
-  const handleUpdateQty = async (itemId: number, newQty: number) => {
-    if (newQty < 1) return;
+  // Cập nhật số lượng: sửa danh sách thanh toán và giỏ local ngay, server đồng bộ nền
+  const handleUpdateQty = (item: CheckoutItem, newQty: number) => {
+    const q = clampQty(newQty);
+    if (q === item.quantity) return;
+    const key = itemKey(item);
     const updated = items.map((i) =>
-      i.id === itemId
-        ? { ...i, quantity: newQty, lineTotal: i.unitPrice * newQty }
-        : i,
+      itemKey(i) === key ? { ...i, quantity: q, lineTotal: i.unitPrice * q } : i,
     );
     setItems(updated);
     sessionStorage.setItem('checkout_selected_items', JSON.stringify(updated));
-    try {
-      setCartFromServer(await shoppingService.updateQuantity(itemId, newQty));
-      refreshPreview(appliedVoucherCode);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Không thể cập nhật số lượng, vui lòng thử lại.');
-      setStaleCart(true);
-    }
+    setQuantity(item.productId, item.variantId, q);
   };
 
-  // Xóa sản phẩm
-  const handleRemoveItem = async (itemId: number) => {
-    const updated = items.filter((i) => i.id !== itemId);
+  // Xóa sản phẩm (khỏi danh sách thanh toán và khỏi giỏ)
+  const handleRemoveItem = (item: CheckoutItem) => {
+    const key = itemKey(item);
+    const updated = items.filter((i) => itemKey(i) !== key);
     setItems(updated);
     sessionStorage.setItem('checkout_selected_items', JSON.stringify(updated));
-    try {
-      setCartFromServer(await shoppingService.removeItem(itemId));
-      // Preview tự chạy lại khi số dòng thay đổi
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Không thể xóa sản phẩm, vui lòng thử lại.');
-      setStaleCart(true);
-    }
+    removeCartItem(item.productId, item.variantId);
   };
 
   // Xử lý áp dụng voucher trực tiếp từ API backend
@@ -406,15 +428,13 @@ export const CheckoutPage: FC<CheckoutPageProps> = ({
     setIsValidatingVoucher(true);
     setVoucherError(null);
     try {
-      const preview = await shoppingService.previewCheckout(code, cartItemIds);
-      setVoucherApplied(true);
-      setAppliedVoucherCode(code);
-      setVoucherDiscount(preview.discountAmount);
-      setServerSubtotal(preview.subtotal);
-      setServerShipping(preview.shippingFee);
-      setShipGroups(preview.groups ?? []);
-      setServerTotal(preview.totalAmount);
-      setVoucherError(null);
+      const preview = await requestPreview(code, orderLines);
+      if (preview) {
+        setVoucherApplied(true);
+        setAppliedVoucherCode(code);
+        applyPreview(preview, previewSignature(orderLines, code));
+        setVoucherError(null);
+      }
     } catch (err) {
       setVoucherApplied(false);
       setAppliedVoucherCode('');
@@ -436,13 +456,10 @@ export const CheckoutPage: FC<CheckoutPageProps> = ({
     setAppliedVoucherCode('');
     setVoucherDiscount(0);
     setVoucherError(null);
-    if (loggedIn && items.length > 0) {
+    if (loggedIn && orderLines.length > 0) {
       try {
-        const preview = await shoppingService.previewCheckout(undefined, cartItemIds);
-        setServerSubtotal(preview.subtotal);
-        setServerShipping(preview.shippingFee);
-        setShipGroups(preview.groups ?? []);
-        setServerTotal(preview.totalAmount);
+        const preview = await requestPreview(undefined, orderLines);
+        if (preview) applyPreview(preview, previewSignature(orderLines));
       } catch {
         // ignore
       }
@@ -482,24 +499,52 @@ export const CheckoutPage: FC<CheckoutPageProps> = ({
     setSubmitting(true);
     setError(null);
 
+    const lines = orderLines;
+    const orderedKeys = items.map(itemKey);
+    const voucher = voucherApplied && appliedVoucherCode ? appliedVoucherCode : undefined;
+    const sig = previewSignature(lines, voucher);
     try {
-      const payload = {
+      // Gửi hết thao tác giỏ đang chờ trước, để không request nào thêm lại dòng sắp đặt
+      await flushCart();
+
+      // Preview đang hiển thị chưa khớp (vừa đổi số lượng): tính lại, tiền đổi thì để khách xem lại
+      let expectedTotal = total;
+      if (previewSigRef.current !== sig) {
+        const fresh = await requestPreview(voucher, lines);
+        if (fresh) {
+          applyPreview(fresh, sig);
+          if (fresh.totalAmount !== total) {
+            setError('Tổng tiền vừa được cập nhật, vui lòng kiểm tra lại rồi bấm Đặt hàng.');
+            return;
+          }
+          expectedTotal = fresh.totalAmount;
+        }
+      }
+
+      const payload: CreateOrderPayload = {
         addressId: selectedAddressId,
         paymentMethod,
-        voucherCode: voucherApplied && appliedVoucherCode ? appliedVoucherCode : undefined,
+        voucherCode: voucher,
         note: driverNote,
-        cartItemIds,
+        items: lines,
+        expectedTotal,
       };
       const signature = JSON.stringify(payload);
       if (idempotencyRef.current?.signature !== signature) {
         idempotencyRef.current = { signature, key: crypto.randomUUID() };
       }
       const order = await shoppingService.createOrder(payload, idempotencyRef.current.key);
+      // Server đã bỏ các dòng vừa đặt: bỏ đúng các dòng đó ở local và hủy thao tác đang chờ của chúng
+      removeLines(orderedKeys);
       sessionStorage.removeItem('checkout_selected_items');
-      // Server chỉ bỏ các dòng vừa đặt: tải lại để giỏ còn đúng các sản phẩm chưa đặt
-      await refreshCartFromServer();
       onOrderCreated(order);
     } catch (e) {
+      // Giá đã đổi so với lần preview khách thấy: cập nhật số tiền, báo lỗi, khách bấm lại
+      if (e instanceof ApiError && e.status === 409 && e.errorCode === 'PRICE_CHANGED') {
+        if (e.data) applyPreview(e.data as CheckoutPreview, sig);
+        setError(e.message);
+        return;
+      }
       if (isStaleCartError(e)) setStaleCart(true);
       setError(e instanceof Error ? e.message : 'Đặt hàng thất bại. Vui lòng kiểm tra lại thông tin.');
     } finally {
@@ -694,7 +739,7 @@ export const CheckoutPage: FC<CheckoutPageProps> = ({
                   </div>
                 ) : (
                   items.map((item) => (
-                    <div className="checkout-item" key={item.id}>
+                    <div className="checkout-item" key={itemKey(item)}>
                       <input type="checkbox" checked readOnly className="cart-checkbox" />
 
                       <div className="checkout-item__img-wrap">
@@ -734,7 +779,7 @@ export const CheckoutPage: FC<CheckoutPageProps> = ({
                         <button
                           type="button"
                           className="checkout-item__qty-btn"
-                          onClick={() => handleUpdateQty(item.id, item.quantity - 1)}
+                          onClick={() => handleUpdateQty(item, item.quantity - 1)}
                         >
                           −
                         </button>
@@ -742,7 +787,7 @@ export const CheckoutPage: FC<CheckoutPageProps> = ({
                         <button
                           type="button"
                           className="checkout-item__qty-btn"
-                          onClick={() => handleUpdateQty(item.id, item.quantity + 1)}
+                          onClick={() => handleUpdateQty(item, item.quantity + 1)}
                         >
                           +
                         </button>
@@ -757,7 +802,7 @@ export const CheckoutPage: FC<CheckoutPageProps> = ({
                       <button
                         type="button"
                         className="checkout-item__del"
-                        onClick={() => handleRemoveItem(item.id)}
+                        onClick={() => handleRemoveItem(item)}
                         title="Xóa"
                       >
                         <Trash2 size={16} />

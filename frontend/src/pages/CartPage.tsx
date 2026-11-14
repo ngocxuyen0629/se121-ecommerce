@@ -1,21 +1,18 @@
-import { useCallback, useEffect, useState, type FC } from 'react';
-import { Trash2, ShoppingBag, ArrowRight, ArrowLeft, Ticket } from 'lucide-react';
+import { useEffect, useState, type FC } from 'react';
+import { Trash2, ShoppingBag, ArrowRight, ArrowLeft } from 'lucide-react';
 import { HomeHeader } from '../components/home/HomeHeader';
 import { HomeFooter } from '../components/home/HomeFooter';
+import { isLoggedIn, formatVnd, UNIT_LABELS, type CartItem } from '../services/shoppingService';
+import { getStoredCartItems, subscribeCartCount, getStoredCartCount, itemKey } from '../services/cartStorage';
 import {
-  shoppingService,
-  isLoggedIn,
-  formatVnd,
-  UNIT_LABELS,
-  type CartItem,
-} from '../services/shoppingService';
-import {
-  getStoredCartItems,
-  setCartFromServer,
-  refreshCartFromServer,
-  subscribeCartCount,
-  getStoredCartCount,
-} from '../services/cartStorage';
+  clampQty,
+  loadFromServer,
+  removeItem,
+  setQuantity,
+  subscribeCartNotice,
+  MAX_QTY,
+  MIN_QTY,
+} from '../services/cartSync';
 import { userService } from '../services/userService';
 import './CartPage.css';
 
@@ -92,114 +89,83 @@ export const CartPage: FC<CartPageProps> = ({
     }).catch(() => {});
   }, [loggedIn]);
 
+  // Giỏ local là nguồn hiển thị (cập nhật tức thì); đồng bộ server chạy nền trong cartSync
   const [items, setItems] = useState<CartItem[]>(() => getStoredCartItems());
-  const [selectedIds, setSelectedIds] = useState<Set<number>>(() => new Set(getStoredCartItems().map((i) => i.id)));
-
-  // Giỏ trên server là nguồn chính: mỗi lần mở trang đều tải lại và ghi đè bản lưu tạm
-  // (danh sách tự cập nhật qua subscribeCartCount bên dưới)
-  useEffect(() => {
-    if (!loggedIn) return;
-    void refreshCartFromServer();
-  }, [loggedIn]);
-
-  const [appliedVoucher, setAppliedVoucher] = useState(false);
-  const [loading, setLoading] = useState(false);
+  // Lưu các dòng BỎ chọn theo khóa (productId, variantId): dòng mới thêm mặc định được chọn
+  const [deselected, setDeselected] = useState<Set<string>>(() => new Set());
+  // Số lượng đang gõ dở theo dòng (chỉ ghi vào giỏ khi rời ô / Enter)
+  const [qtyDrafts, setQtyDrafts] = useState<Record<string, string>>({});
   const [cartCount, setCartCount] = useState<number>(() => getStoredCartCount());
   const [error, setError] = useState<string | null>(null);
 
-  // Reload items from localStorage and update state
-  const reloadFromStorage = useCallback(() => {
-    const stored = getStoredCartItems();
-    setItems(stored);
-    setSelectedIds((prev) => {
-      // Keep existing selections but add new items as selected by default
-      const next = new Set(prev);
-      stored.forEach((item) => {
-        if (!next.has(item.id)) next.add(item.id);
+  // Mỗi lần mở trang: gửi nốt thao tác đang chờ rồi lấy giỏ server ghi đè bản local
+  useEffect(() => {
+    if (!loggedIn) return;
+    void loadFromServer();
+  }, [loggedIn]);
+
+  // Lắng nghe thay đổi giỏ (header, tab khác, phản hồi server)
+  useEffect(() => {
+    return subscribeCartCount((count) => {
+      setCartCount(count);
+      const stored = getStoredCartItems();
+      setItems(stored);
+      setDeselected((prev) => {
+        if (prev.size === 0) return prev;
+        const keys = new Set(stored.map(itemKey));
+        return new Set([...prev].filter((k) => keys.has(k)));
       });
-      // Remove ids that no longer exist
-      next.forEach((id) => {
-        if (!stored.find((i) => i.id === id)) next.delete(id);
-      });
-      return next;
     });
-    setLoading(false);
   }, []);
 
-  // Subscribe to cart storage events for real-time sync
-  useEffect(() => {
-    const unsubscribe = subscribeCartCount((count) => {
-      setCartCount(count);
-      // Also reload the items list whenever cart changes
-      reloadFromStorage();
-    });
-    return unsubscribe;
-  }, [reloadFromStorage]);
+  // Đồng bộ nền gặp lỗi (vd sản phẩm ngừng bán): hiện thông báo, không chặn thao tác
+  useEffect(() => subscribeCartNotice(setError), []);
 
   // Checkbox handlers
-  const toggleItem = (id: number) => {
-    setSelectedIds((prev) => {
+  const toggleItem = (key: string) => {
+    setDeselected((prev) => {
       const next = new Set(prev);
-      if (next.has(id)) next.delete(id);
-      else next.add(id);
+      if (next.has(key)) next.delete(key);
+      else next.add(key);
       return next;
     });
   };
 
-  const isAllSelected = items.length > 0 && selectedIds.size === items.length;
+  const selectedItems = items.filter((i) => !deselected.has(itemKey(i)));
+  const isAllSelected = items.length > 0 && selectedItems.length === items.length;
 
   const toggleSelectAll = () => {
-    if (isAllSelected) {
-      setSelectedIds(new Set());
-    } else {
-      setSelectedIds(new Set(items.map((i) => i.id)));
-    }
+    setDeselected(isAllSelected ? new Set(items.map(itemKey)) : new Set());
   };
 
-  // Lỗi khi sửa giỏ: báo lỗi rồi tải lại giỏ từ server để hiển thị đúng
-  const handleCartError = async (err: unknown) => {
-    setError(err instanceof Error ? err.message : 'Không thể cập nhật giỏ hàng, vui lòng thử lại.');
-    await refreshCartFromServer();
-    reloadFromStorage();
+  // Số lượng: cập nhật local ngay, server đồng bộ sau (debounce + hàng đợi)
+  const handleUpdateQty = (item: CartItem, newQty: number) => {
+    setError(null);
+    setQuantity(item.productId, item.variantId, clampQty(newQty));
   };
 
-  // Quantity handlers
-  const handleUpdateQty = async (itemId: number, newQty: number) => {
-    if (newQty < 1) return;
-    // Hiển thị ngay, sau đó lấy giỏ server trả về làm chuẩn
-    setItems((prev) =>
-      prev.map((i) => (i.id === itemId ? { ...i, quantity: newQty, lineTotal: i.unitPrice * newQty } : i)),
-    );
-    try {
-      setCartFromServer(await shoppingService.updateQuantity(itemId, newQty));
-      setError(null);
-    } catch (err) {
-      await handleCartError(err);
-    }
-  };
-
-  // Remove item
-  const handleRemoveItem = async (itemId: number) => {
-    setItems((prev) => prev.filter((i) => i.id !== itemId));
-    setSelectedIds((prev) => {
-      const next = new Set(prev);
-      next.delete(itemId);
+  const commitQtyDraft = (item: CartItem) => {
+    const key = itemKey(item);
+    const draft = qtyDrafts[key];
+    if (draft === undefined) return;
+    setQtyDrafts((prev) => {
+      const next = { ...prev };
+      delete next[key];
       return next;
     });
-    try {
-      setCartFromServer(await shoppingService.removeItem(itemId));
-      setError(null);
-    } catch (err) {
-      await handleCartError(err);
-    }
+    const n = Number(draft);
+    if (draft.trim() !== '' && Number.isFinite(n) && clampQty(n) !== item.quantity) handleUpdateQty(item, n);
   };
 
-  // Summary calculations based on SELECTED items
-  const selectedItems = items.filter((i) => selectedIds.has(i.id));
+  const handleRemoveItem = (item: CartItem) => {
+    setError(null);
+    removeItem(item.productId, item.variantId);
+  };
+
+  // Tạm tính theo các dòng đang chọn; voucher áp dụng ở bước thanh toán (server tính)
   const selectedCount = selectedItems.length;
   const subtotal = selectedItems.reduce((sum, i) => sum + i.unitPrice * i.quantity, 0);
-  const voucherDiscount = appliedVoucher && subtotal >= 1000000 ? 50000 : 0;
-  const total = Math.max(0, subtotal - voucherDiscount);
+  const total = subtotal;
 
   // Proceed to Checkout
   const handleProceedCheckout = () => {
@@ -250,14 +216,7 @@ export const CartPage: FC<CartPageProps> = ({
 
         {error && <div className="shop-error">{error}</div>}
 
-        {loading ? (
-          <div className="cart-empty">
-            <div className="cart-empty__icon-box">
-              <ShoppingBag size={36} />
-            </div>
-            <p className="cart-empty__title">Đang tải giỏ hàng...</p>
-          </div>
-        ) : items.length === 0 ? (
+        {items.length === 0 ? (
           <div className="cart-table">
             <div className="cart-empty">
               <button
@@ -309,10 +268,11 @@ export const CartPage: FC<CartPageProps> = ({
               {/* Items List */}
               <div className="cart-items-list">
                 {items.map((item) => {
-                  const isChecked = selectedIds.has(item.id);
+                  const key = itemKey(item);
+                  const isChecked = !deselected.has(key);
                   return (
                     <div
-                      key={item.id}
+                      key={key}
                       className={`cart-item-row ${isChecked ? 'cart-item-row--selected' : ''}`}
                     >
                       {/* Checkbox */}
@@ -321,7 +281,7 @@ export const CartPage: FC<CartPageProps> = ({
                           type="checkbox"
                           className="cart-checkbox"
                           checked={isChecked}
-                          onChange={() => toggleItem(item.id)}
+                          onChange={() => toggleItem(key)}
                         />
                       </div>
 
@@ -369,23 +329,35 @@ export const CartPage: FC<CartPageProps> = ({
                         <button
                           type="button"
                           className="cart-qty-btn"
-                          disabled={item.quantity <= 1}
-                          onClick={() => handleUpdateQty(item.id, item.quantity - 1)}
+                          disabled={item.quantity <= MIN_QTY}
+                          onClick={() => handleUpdateQty(item, item.quantity - 1)}
                         >
                           −
                         </button>
                         <input
                           type="text"
+                          inputMode="numeric"
                           className="cart-qty-input"
-                          value={item.quantity}
-                          readOnly
+                          value={qtyDrafts[key] ?? String(item.quantity)}
+                          onChange={(e) => {
+                            const v = e.target.value.replace(/\D/g, '').slice(0, 4);
+                            setQtyDrafts((prev) => ({ ...prev, [key]: v }));
+                          }}
+                          onBlur={() => commitQtyDraft(item)}
+                          onKeyDown={(e) => {
+                            if (e.key === 'Enter') e.currentTarget.blur();
+                          }}
+                          aria-label="Số lượng"
                         />
                         <button
                           type="button"
                           className="cart-qty-btn"
-                          // Có theo dõi tồn kho thì không cho tăng quá số còn lại
-                          disabled={item.stockQuantity != null && item.quantity + 1 > item.stockQuantity}
-                          onClick={() => handleUpdateQty(item.id, item.quantity + 1)}
+                          // Không vượt giới hạn mỗi dòng, và có theo dõi tồn kho thì không quá số còn lại
+                          disabled={
+                            item.quantity >= MAX_QTY ||
+                            (item.stockQuantity != null && item.quantity + 1 > item.stockQuantity)
+                          }
+                          onClick={() => handleUpdateQty(item, item.quantity + 1)}
                         >
                           +
                         </button>
@@ -400,7 +372,7 @@ export const CartPage: FC<CartPageProps> = ({
                       <button
                         type="button"
                         className="cart-item-row__del-btn"
-                        onClick={() => handleRemoveItem(item.id)}
+                        onClick={() => handleRemoveItem(item)}
                         title="Xóa sản phẩm"
                       >
                         <Trash2 size={18} />
@@ -425,15 +397,6 @@ export const CartPage: FC<CartPageProps> = ({
                   <span>Phí vận chuyển</span>
                   <span className="cart-summary-row__val cart-summary-row__val--free">Miễn phí</span>
                 </div>
-
-                {voucherDiscount > 0 && (
-                  <div className="cart-summary-row">
-                    <span>Mã giảm giá</span>
-                    <span className="cart-summary-row__val cart-summary-row__val--discount">
-                      -{formatVnd(voucherDiscount)}
-                    </span>
-                  </div>
-                )}
 
                 <div className="cart-summary-divider" />
 
@@ -462,26 +425,6 @@ export const CartPage: FC<CartPageProps> = ({
                 >
                   <ArrowLeft size={16} />
                   <span>Tiếp tục mua sắm</span>
-                </button>
-              </div>
-
-              {/* Voucher Suggestion Box (Style based on Image 1) */}
-              <div className="cart-voucher-card">
-                <div className="cart-voucher-card__left">
-                  <div className="cart-voucher-card__icon">
-                    <Ticket size={20} />
-                  </div>
-                  <div>
-                    <div className="cart-voucher-card__title">Voucher Giảm 50K</div>
-                    <div className="cart-voucher-card__sub">Cho đơn hàng từ 1 Triệu</div>
-                  </div>
-                </div>
-                <button
-                  type="button"
-                  className="cart-voucher-card__btn"
-                  onClick={() => setAppliedVoucher(!appliedVoucher)}
-                >
-                  {appliedVoucher ? 'Đã áp dụng' : 'Áp dụng'}
                 </button>
               </div>
             </div>

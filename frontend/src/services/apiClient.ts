@@ -1,5 +1,20 @@
 const BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8080/api/v1';
 
+/** Lỗi gọi API: giữ nguyên message như trước, thêm mã HTTP (0 = lỗi mạng), errorCode và data của backend */
+export class ApiError extends Error {
+  readonly status: number;
+  readonly errorCode: string | null;
+  readonly data: unknown;
+
+  constructor(message: string, status: number, errorCode: string | null = null, data: unknown = null) {
+    super(message);
+    this.name = 'ApiError';
+    this.status = status;
+    this.errorCode = errorCode;
+    this.data = data;
+  }
+}
+
 const findStorage = (): Storage | null =>
   localStorage.getItem('accessToken') ? localStorage : sessionStorage.getItem('accessToken') ? sessionStorage : null;
 
@@ -43,7 +58,7 @@ export async function request<T>(endpoint: string, options: RequestInit = {}, re
       headers,
     });
   } catch {
-    throw new Error('Không thể kết nối đến máy chủ Backend (Port 8080 chưa khởi động hoặc mất mạng).');
+    throw new ApiError('Không thể kết nối đến máy chủ Backend (Port 8080 chưa khởi động hoặc mất mạng).', 0);
   }
 
   // Đọc text trước để tránh lỗi "Unexpected end of JSON input" nếu Backend trả về rỗng (VD: 401 Unauthorized, 204 No Content)
@@ -57,7 +72,10 @@ export async function request<T>(endpoint: string, options: RequestInit = {}, re
     }
   }
 
-  const errorMessage = (resData as { message?: string } | null)?.message;
+  const envelope = resData as { message?: string; errorCode?: string | null; data?: unknown } | null;
+  const errorMessage = envelope?.message;
+  const fail = (fallback: string) =>
+    new ApiError(errorMessage || fallback, response.status, envelope?.errorCode ?? null, envelope?.data ?? null);
 
   // Token hết hạn: thử làm mới một lần rồi gọi lại (bỏ qua các endpoint /auth)
   if (response.status === 401 && token && !retried && !endpoint.startsWith('/auth/')) {
@@ -69,11 +87,11 @@ export async function request<T>(endpoint: string, options: RequestInit = {}, re
   if (response.status === 401) {
     localStorage.removeItem('accessToken');
     sessionStorage.removeItem('accessToken');
-    throw new Error(errorMessage || 'Phiên đăng nhập đã hết hạn hoặc không hợp lệ. Vui lòng đăng nhập lại!');
+    throw fail('Phiên đăng nhập đã hết hạn hoặc không hợp lệ. Vui lòng đăng nhập lại!');
   }
 
   if (!response.ok) {
-    throw new Error(errorMessage || `Yêu cầu thất bại với mã lỗi HTTP ${response.status}`);
+    throw fail(`Yêu cầu thất bại với mã lỗi HTTP ${response.status}`);
   }
 
   return resData as T;
