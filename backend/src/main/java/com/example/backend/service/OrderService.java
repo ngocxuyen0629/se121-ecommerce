@@ -6,6 +6,7 @@ import com.example.backend.entity.*;
 import com.example.backend.enums.OrderStatus;
 import com.example.backend.enums.PaymentMethod;
 import com.example.backend.enums.PaymentStatus;
+import com.example.backend.exception.PriceChangedException;
 import com.example.backend.exception.ResourceNotFoundException;
 import com.example.backend.repository.AddressRepository;
 import com.example.backend.repository.OrderRepository;
@@ -64,8 +65,13 @@ public class OrderService {
         }
         List<OrderSplit.Group> groups = split(lines, discount);
         BigDecimal shipping = totalShipping(groups);
+        return buildPreview(subtotal, code, discount, shipping, groups);
+    }
+
+    private static PreviewResponse buildPreview(BigDecimal subtotal, String voucherCode, BigDecimal discount,
+            BigDecimal shipping, List<OrderSplit.Group> groups) {
         return PreviewResponse.builder()
-                .subtotal(subtotal).voucherCode(code).discountAmount(discount)
+                .subtotal(subtotal).voucherCode(voucherCode).discountAmount(discount)
                 .shippingFee(shipping).totalAmount(subtotal.subtract(discount).add(shipping))
                 .groups(groups.stream().map(g -> PreviewGroup.builder()
                         .vendorId(g.vendorId()).vendorName(storeName(g))
@@ -101,6 +107,13 @@ public class OrderService {
         }
         List<OrderSplit.Group> groups = split(lines, discount);
         BigDecimal shipping = totalShipping(groups);
+        BigDecimal total = subtotal.subtract(discount).add(shipping);
+
+        // Giá/voucher đổi sau khi khách xem trước: dừng lại, trả về số liệu mới để khách xác nhận.
+        // Ngoại lệ unchecked nên transaction rollback, kể cả usedCount của voucher đã tăng ở trên
+        if (request.getExpectedTotal() != null && request.getExpectedTotal().compareTo(total) != 0) {
+            throw new PriceChangedException(buildPreview(subtotal, voucherCode, discount, shipping, groups));
+        }
 
         Order order = Order.builder()
                 .orderCode(generateOrderCode())
@@ -115,7 +128,7 @@ public class OrderService {
                 .subtotal(subtotal)
                 .discountAmount(discount)
                 .shippingFee(shipping)
-                .totalAmount(subtotal.subtract(discount).add(shipping))
+                .totalAmount(total)
                 .idempotencyKey(idempotencyKey)
                 .idempotencyHash(idempotencyKey == null ? null : fingerprint(request))
                 .build();
@@ -215,6 +228,7 @@ public class OrderService {
 
     // Dấu vân tay nội dung đặt hàng (không gồm nội dung giỏ, vì các dòng đã đặt bị bỏ khỏi giỏ sau lần đặt đầu;
     // có gồm danh sách id dòng được chọn). Không chọn dòng nào thì giữ nguyên chuỗi cũ để khớp đơn đã lưu.
+    // Không gồm expectedTotal: đó chỉ là điều kiện kiểm tra, không phải nội dung đơn; gửi lại cùng khóa vẫn trả về đơn cũ.
     static String fingerprint(CreateRequest r) {
         String canonical = r.getAddressId() + "|" + r.getPaymentMethod() + "|"
                 + (r.getVoucherCode() == null ? "" : r.getVoucherCode().trim().toUpperCase()) + "|"

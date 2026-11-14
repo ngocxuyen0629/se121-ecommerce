@@ -4,6 +4,7 @@ import com.example.backend.dto.cart.CartDtos.LineRequest;
 import com.example.backend.enums.OrderStatus;
 import com.example.backend.enums.PaymentMethod;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 import lombok.*;
@@ -80,10 +81,19 @@ public final class OrderDtos {
         @Size(max = 200, message = "Chọn tối đa 200 sản phẩm mỗi lần đặt")
         @Valid
         private List<LineRequest> items;
+        // Tổng tiền khách đã thấy ở trang thanh toán, chỉ để đối chiếu: server vẫn tự tính mọi khoản.
+        // Lệch với tổng server tính => từ chối (409 PRICE_CHANGED) thay vì âm thầm tạo đơn với giá khác
+        @DecimalMin(value = "0", message = "Tổng tiền dự kiến không được âm")
+        private BigDecimal expectedTotal;
 
         public CreateRequest(Long addressId, PaymentMethod paymentMethod, String voucherCode, String note,
                 List<Long> cartItemIds) {
             this(addressId, paymentMethod, voucherCode, note, cartItemIds, null);
+        }
+
+        public CreateRequest(Long addressId, PaymentMethod paymentMethod, String voucherCode, String note,
+                List<Long> cartItemIds, List<LineRequest> items) {
+            this(addressId, paymentMethod, voucherCode, note, cartItemIds, items, null);
         }
     }
 
