@@ -48,4 +48,13 @@ public interface OrderRepository extends JpaRepository<Order, Long> {
     // Số đơn hiện tại theo trạng thái: [OrderStatus, count]
     @org.springframework.data.jpa.repository.Query("select o.status, count(o) from Order o group by o.status")
     List<Object[]> countGroupByStatus();
+
+    // Id các đơn chuyển khoản chưa thanh toán, tạo trước mốc cutoff và còn hủy được (job tự hủy đơn quá hạn).
+    // Chỉ lấy id: từng đơn được khóa và kiểm tra lại trong transaction riêng.
+    @org.springframework.data.jpa.repository.Query("select o.id from Order o join o.payment p "
+            + "where o.paymentMethod = com.example.backend.enums.PaymentMethod.BANK_TRANSFER "
+            + "and p.status = com.example.backend.enums.PaymentStatus.PENDING "
+            + "and o.status in :statuses and o.createdAt < :cutoff order by o.createdAt")
+    List<Long> findUnpaidBankTransferIdsCreatedBefore(java.util.Collection<com.example.backend.enums.OrderStatus> statuses,
+            java.time.LocalDateTime cutoff);
 }
