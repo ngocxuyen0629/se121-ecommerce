@@ -443,6 +443,18 @@ public class OrderService {
             throw new IllegalArgumentException("Đơn hàng đã được hủy trước đó");
         }
 
+        cancelWholeOrder(order, trimmed, OrderFulfillmentService.Actor.CUSTOMER);
+        return toResponse(orderRepository.save(order), true);
+    }
+
+    /**
+     * Luồng hủy cả đơn dùng chung cho khách tự hủy và hệ thống tự hủy đơn quá hạn thanh toán.
+     * Đơn phải đã được khóa ({@link OrderFulfillmentService#lockOrder}) và chưa bị hủy. Chỉ hủy khi mọi đơn con còn
+     * hiệu lực đang PENDING/CONFIRMED; từng đơn con đi qua {@link OrderFulfillmentService#changeStatus} (hoàn tồn kho,
+     * hoàn tiền nếu đã thu, cập nhật đơn cha), đơn cũ chưa tách thì hủy cấp đơn. Cuối cùng trả lại lượt dùng voucher.
+     * Người gọi tự lưu đơn.
+     */
+    void cancelWholeOrder(Order order, String reason, OrderFulfillmentService.Actor actor) {
         if (order.getVendorOrders().isEmpty()) {
             // Đơn cũ chưa tách theo nhà vườn: xét trạng thái đơn cha, hoàn tiền cấp đơn (idempotent)
             if (!CUSTOMER_CANCELLABLE.contains(order.getStatus())) {
@@ -460,12 +472,46 @@ public class OrderService {
                 throw new IllegalArgumentException(NOT_CANCELLABLE_MESSAGE);
             }
             for (VendorOrder vo : active) {
-                fulfillmentService.changeStatus(vo, OrderStatus.CANCELLED, trimmed, OrderFulfillmentService.Actor.CUSTOMER);
+                fulfillmentService.changeStatus(vo, OrderStatus.CANCELLED, reason, actor);
             }
         }
 
         releaseVoucher(order.getVoucherCode());
-        return toResponse(orderRepository.save(order), true);
+    }
+
+    static final String AUTO_CANCEL_REASON = "Tự động hủy do quá hạn thanh toán";
+
+    /**
+     * Tự hủy một đơn chuyển khoản quá hạn chưa thanh toán (gọi từ {@link UnpaidOrderCancellationJob}, mỗi đơn một
+     * transaction riêng). Khóa đơn rồi kiểm tra lại: tiền có thể vừa về, hoặc đơn vừa được xử lý/hủy trong lúc chờ.
+     * Đi qua đúng luồng hủy chung {@link #cancelWholeOrder} (actor ADMIN = sàn hủy) nên tồn kho và voucher được trả
+     * lại như khi hủy thủ công. Trạng thái thanh toán giữ PENDING như khi hủy thủ công đơn chưa thanh toán
+     * (tiền về muộn sẽ được webhook ghi nhận hoàn lại).
+     *
+     * @return true nếu đơn đã bị hủy, false nếu không còn đủ điều kiện nên bỏ qua
+     */
+    @Transactional
+    public boolean cancelIfUnpaidOverdue(Long orderId, LocalDateTime cutoff) {
+        Order order = fulfillmentService.lockOrder(orderId);
+        if (!isUnpaidOverdue(order, cutoff)) {
+            return false;
+        }
+        cancelWholeOrder(order, AUTO_CANCEL_REASON, OrderFulfillmentService.Actor.ADMIN);
+        orderRepository.save(order);
+        return true;
+    }
+
+    // Điều kiện tự hủy: chuyển khoản, thanh toán còn PENDING, tạo trước mốc cutoff, mọi phần còn hiệu lực chưa chuẩn bị hàng
+    static boolean isUnpaidOverdue(Order order, LocalDateTime cutoff) {
+        Payment payment = order.getPayment();
+        if (order.getPaymentMethod() != PaymentMethod.BANK_TRANSFER
+                || payment == null || payment.getStatus() != PaymentStatus.PENDING
+                || order.getCreatedAt() == null || !order.getCreatedAt().isBefore(cutoff)
+                || !CUSTOMER_CANCELLABLE.contains(order.getStatus())) {
+            return false;
+        }
+        return order.getVendorOrders().stream().filter(VendorOrder::isActive)
+                .allMatch(vo -> CUSTOMER_CANCELLABLE.contains(vo.getStatus()));
     }
 
     // Trả lại một lượt dùng voucher (khóa dòng như khi đặt hàng để usedCount chính xác khi chạy đồng thời)
