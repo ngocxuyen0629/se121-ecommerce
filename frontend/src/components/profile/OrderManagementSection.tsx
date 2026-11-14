@@ -118,6 +118,24 @@ const formatOrderDate = (dateStr: string): string => {
   }
 };
 
+const formatPaymentStatus = (paymentStatus: string | undefined, method: string, paymentLabel: string): string => {
+  const isCod = method === 'COD';
+  switch (paymentStatus) {
+    case 'SUCCESS':
+      return `Đã thanh toán (${paymentLabel})`;
+    case 'PENDING':
+      return isCod ? 'Thanh toán khi nhận hàng' : `Chờ thanh toán (${paymentLabel})`;
+    case 'FAILED':
+      return 'Thanh toán thất bại';
+    case 'CANCELLED':
+      return 'Đã hủy thanh toán';
+    case 'REFUNDED':
+      return 'Đã hoàn tiền';
+    default:
+      return isCod ? 'Thanh toán khi nhận hàng' : 'Chờ thanh toán';
+  }
+};
+
 // Khớp quy tắc backend: chỉ hủy được khi mọi kiện còn hiệu lực đang chờ xác nhận / đã xác nhận
 const CANCELLABLE_STATUSES = ['PENDING', 'CONFIRMED'];
 const canCustomerCancel = (bo: BackendOrder): boolean => {
@@ -141,7 +159,7 @@ const mapBackendOrderToProfileOrder = (bo: BackendOrder): Order => {
     recipientName: bo.receiverName || '',
     recipientPhone: bo.receiverPhone || '',
     paymentMethod: paymentLabel,
-    paymentStatusText: bo.paymentMethod === 'COD' ? 'Thanh toán khi nhận hàng' : `Đã thanh toán (${paymentLabel})`,
+    paymentStatusText: formatPaymentStatus(bo.paymentStatus ?? bo.payment?.status, bo.paymentMethod, paymentLabel),
     status,
     statusBadgeText,
     statusBadgeVariant,
