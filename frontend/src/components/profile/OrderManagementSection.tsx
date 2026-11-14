@@ -365,8 +365,8 @@ export const OrderManagementSection: FC<OrderManagementSectionProps> = ({
     }
   };
 
-  const handleReviewSubmit = (stars: number) => {
-    onShowToast(`Đã gửi đánh giá ${stars} sao thành công! Nhận +20 điểm Sen Xanh.`);
+  const handleReviewSubmit = (count: number) => {
+    onShowToast(`Đã gửi đánh giá cho ${count} sản phẩm. Cảm ơn bạn!`);
   };
 
   const handleDriverMessage = (msg: string) => {
