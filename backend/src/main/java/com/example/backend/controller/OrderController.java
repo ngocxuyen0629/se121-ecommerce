@@ -27,10 +27,12 @@ public class OrderController {
     // Tính tạm tính / giảm giá / phí ship / tổng tiền cho trang Checkout
     @PostMapping("/checkout/preview")
     public ResponseEntity<ApiResponse<PreviewResponse>> preview(@AuthenticationPrincipal CustomUserDetails user,
-            @RequestBody(required = false) PreviewRequest request) {
-        String code = request != null ? request.getVoucherCode() : null;
-        List<Long> cartItemIds = request != null ? request.getCartItemIds() : null;
-        return ApiResponse.success(orderService.preview(user.getId(), code, cartItemIds), "Tính tiền thành công");
+            @Valid @RequestBody(required = false) PreviewRequest request) {
+        if (request == null) {
+            return ApiResponse.success(orderService.preview(user.getId(), null, null, null), "Tính tiền thành công");
+        }
+        return ApiResponse.success(orderService.preview(user.getId(), request.getVoucherCode(),
+                request.getCartItemIds(), request.getItems()), "Tính tiền thành công");
     }
 
     // Header Idempotency-Key (không bắt buộc): gửi lại cùng khóa trả về đúng đơn đã tạo, không tạo thêm đơn

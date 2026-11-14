@@ -16,8 +16,13 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 
 @Service
 @RequiredArgsConstructor
@@ -89,6 +94,113 @@ public class CartService {
     public void removeLines(Cart cart, java.util.Collection<CartItem> lines) {
         cart.getItems().removeAll(lines);
         cartRepository.save(cart);
+    }
+
+    // ===== API theo dòng (productId, variantId): FE cập nhật localStorage trước rồi gọi ngầm =====
+    // FE chưa biết id cart_items phía server (id ở client là id tạm), nhưng (productId, variantId) thì hai bên luôn giống nhau.
+
+    /**
+     * Đặt số lượng TUYỆT ĐỐI cho dòng, chưa có thì thêm mới.
+     * Khác addItem (cộng dồn): gửi lại cùng request bao nhiêu lần kết quả vẫn như nhau,
+     * nên FE retry khi mạng lỗi không làm số lượng bị nhân lên.
+     */
+    @Transactional
+    public CartResponse setLine(Long customerId, LineRequest request) {
+        Cart cart = getOrCreateCart(customerId);
+        upsertLine(cart, request);
+        return toResponse(cartRepository.save(cart));
+    }
+
+    /** Xóa dòng; dòng không tồn tại thì bỏ qua (không 404) để gọi lại an toàn. */
+    @Transactional
+    public CartResponse removeLine(Long customerId, Long productId, Long variantId) {
+        Cart cart = getOrCreateCart(customerId);
+        LineKey key = new LineKey(productId, variantId);
+        cart.getItems().removeIf(i -> keyOf(i).equals(key));
+        return toResponse(cartRepository.save(cart));
+    }
+
+    /**
+     * Thay toàn bộ giỏ trên server bằng giỏ của client.
+     * Dòng không hợp lệ (sản phẩm đã xóa/ngừng bán, phân loại không còn) bị bỏ qua thay vì làm hỏng cả request;
+     * response là giỏ thật trên server để FE ghi đè lại localStorage.
+     */
+    @Transactional
+    public CartResponse replace(Long customerId, List<LineRequest> lines) {
+        Cart cart = getOrCreateCart(customerId);
+        // Dòng trùng: dòng sau thắng (ứng với thao tác cuối cùng của người dùng)
+        Map<LineKey, LineRequest> wanted = new LinkedHashMap<>();
+        for (LineRequest l : lines) {
+            wanted.put(new LineKey(l.getProductId(), l.getVariantId()), l);
+        }
+        cart.getItems().removeIf(i -> !wanted.containsKey(keyOf(i)));
+        for (LineRequest l : wanted.values()) {
+            try {
+                upsertLine(cart, l);
+            } catch (IllegalArgumentException | ResourceNotFoundException ignored) {
+                // bỏ dòng này, FE sẽ thấy nó biến mất trong response
+            }
+        }
+        return toResponse(cartRepository.save(cart));
+    }
+
+    /**
+     * Dựng các dòng sẽ đặt hàng từ lựa chọn của client (KHÔNG lưu DB, không gắn vào giỏ).
+     * Chỉ tin productId/variantId/quantity từ client; giá và trạng thái luôn đọc lại từ DB.
+     */
+    public List<CartItem> buildCheckoutLines(List<LineRequest> lines) {
+        Set<LineKey> seen = new HashSet<>();
+        List<CartItem> result = new ArrayList<>();
+        for (LineRequest l : lines) {
+            if (!seen.add(new LineKey(l.getProductId(), l.getVariantId()))) {
+                throw new IllegalArgumentException("Một sản phẩm bị chọn trùng nhiều lần trong đơn hàng");
+            }
+            Product product = productRepository.findByIdAndDeletedFalse(l.getProductId())
+                    .orElseThrow(() -> new IllegalArgumentException(
+                            "Có sản phẩm không còn tồn tại, vui lòng xóa khỏi giỏ hàng"));
+            if (!isPurchasable(product)) {
+                throw new IllegalArgumentException(
+                        "Sản phẩm \"" + product.getName() + "\" hiện không còn bán, vui lòng xóa khỏi giỏ hàng");
+            }
+            ProductVariant variant = resolveVariant(product, l.getVariantId());
+            result.add(CartItem.builder().product(product).variant(variant).quantity(l.getQuantity()).build());
+        }
+        return result;
+    }
+
+    /** Sau khi đặt hàng theo dòng: bỏ khỏi giỏ đúng các (productId, variantId) vừa đặt, dòng khác giữ nguyên. */
+    @Transactional
+    public void removeOrderedLines(Cart cart, List<CartItem> ordered) {
+        Set<LineKey> keys = new HashSet<>();
+        for (CartItem i : ordered) {
+            keys.add(keyOf(i));
+        }
+        cart.getItems().removeIf(i -> keys.contains(keyOf(i)));
+        cartRepository.save(cart);
+    }
+
+    private record LineKey(Long productId, Long variantId) {
+    }
+
+    private static LineKey keyOf(CartItem i) {
+        return new LineKey(i.getProduct().getId(), i.getVariant() != null ? i.getVariant().getId() : null);
+    }
+
+    private void upsertLine(Cart cart, LineRequest l) {
+        LineKey key = new LineKey(l.getProductId(), l.getVariantId());
+        CartItem existing = cart.getItems().stream().filter(i -> keyOf(i).equals(key)).findFirst().orElse(null);
+        if (existing != null) {
+            existing.setQuantity(l.getQuantity());
+            return;
+        }
+        Product product = productRepository.findByIdAndDeletedFalse(l.getProductId())
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy sản phẩm"));
+        if (!isPurchasable(product)) {
+            throw new IllegalArgumentException("Sản phẩm hiện không còn bán");
+        }
+        ProductVariant variant = resolveVariant(product, l.getVariantId());
+        cart.getItems().add(CartItem.builder().cart(cart).product(product).variant(variant)
+                .quantity(l.getQuantity()).build());
     }
 
     /** Dùng cho OrderService: trả về entity giỏ hàng của khách. */

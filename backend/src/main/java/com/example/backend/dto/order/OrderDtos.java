@@ -1,7 +1,9 @@
 package com.example.backend.dto.order;
 
+import com.example.backend.dto.cart.CartDtos.LineRequest;
 import com.example.backend.enums.OrderStatus;
 import com.example.backend.enums.PaymentMethod;
+import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 import lombok.*;
@@ -23,6 +25,10 @@ public final class OrderDtos {
         private String voucherCode;
         // Các dòng giỏ hàng được chọn để đặt; bỏ trống = cả giỏ
         private List<Long> cartItemIds;
+        // Các dòng được chọn theo (productId, variantId, quantity). Có thì được ưu tiên hơn cartItemIds
+        @Size(max = 200, message = "Chọn tối đa 200 sản phẩm mỗi lần đặt")
+        @Valid
+        private List<LineRequest> items;
     }
 
     @Getter
@@ -69,6 +75,16 @@ public final class OrderDtos {
         // Các dòng giỏ hàng được chọn để đặt; bỏ trống = cả giỏ
         @Size(max = 200, message = "Chọn tối đa 200 sản phẩm mỗi lần đặt")
         private List<Long> cartItemIds;
+        // Các dòng được chọn theo (productId, variantId, quantity), dành cho FE cập nhật localStorage trước.
+        // Có thì được ưu tiên hơn cartItemIds; đơn được dựng từ đây, không phụ thuộc giỏ trên server
+        @Size(max = 200, message = "Chọn tối đa 200 sản phẩm mỗi lần đặt")
+        @Valid
+        private List<LineRequest> items;
+
+        public CreateRequest(Long addressId, PaymentMethod paymentMethod, String voucherCode, String note,
+                List<Long> cartItemIds) {
+            this(addressId, paymentMethod, voucherCode, note, cartItemIds, null);
+        }
     }
 
     @Getter

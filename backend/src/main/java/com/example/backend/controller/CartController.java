@@ -41,6 +41,29 @@ public class CartController {
         return ApiResponse.success(cartService.removeItem(user.getId(), itemId), "Đã xóa khỏi giỏ hàng");
     }
 
+    // ===== API theo dòng (productId, variantId): FE cập nhật localStorage trước rồi gọi ngầm =====
+
+    // Đặt số lượng tuyệt đối (chưa có thì thêm). Gửi lại nhiều lần vẫn cùng kết quả
+    @PutMapping("/lines")
+    public ResponseEntity<ApiResponse<CartResponse>> setLine(@AuthenticationPrincipal CustomUserDetails user,
+            @Valid @RequestBody LineRequest request) {
+        return ApiResponse.success(cartService.setLine(user.getId(), request), "Đã cập nhật giỏ hàng");
+    }
+
+    // DELETE /cart/lines?productId=1&variantId=2 (bỏ variantId nếu sản phẩm không có phân loại)
+    @DeleteMapping("/lines")
+    public ResponseEntity<ApiResponse<CartResponse>> removeLine(@AuthenticationPrincipal CustomUserDetails user,
+            @RequestParam Long productId, @RequestParam(required = false) Long variantId) {
+        return ApiResponse.success(cartService.removeLine(user.getId(), productId, variantId), "Đã xóa khỏi giỏ hàng");
+    }
+
+    // Thay toàn bộ giỏ bằng giỏ ở client: dùng để đối soát khi gọi ngầm bị lỗi, hoặc ngay sau đăng nhập
+    @PutMapping
+    public ResponseEntity<ApiResponse<CartResponse>> replace(@AuthenticationPrincipal CustomUserDetails user,
+            @Valid @RequestBody SyncRequest request) {
+        return ApiResponse.success(cartService.replace(user.getId(), request.getItems()), "Đã đồng bộ giỏ hàng");
+    }
+
     @DeleteMapping
     public ResponseEntity<ApiResponse<CartResponse>> clear(@AuthenticationPrincipal CustomUserDetails user) {
         return ApiResponse.success(cartService.clear(user.getId()), "Đã xóa toàn bộ giỏ hàng");
