@@ -20,14 +20,16 @@ import java.util.Set;
 /**
  * Đổi trạng thái một đơn con (phần của một nhà vườn) kèm các hệ quả: ghi mốc thời gian, hoàn tiền / giảm số tiền
  * cần thanh toán khi hủy, cập nhật trạng thái đơn cha và ghi nhận đã thu tiền COD khi mọi phần đã giao.
- * Dùng chung cho nhà vườn (kênh người bán) và admin. Người gọi chịu trách nhiệm kiểm tra quyền và lưu.
+ * Dùng chung cho nhà vườn (kênh người bán), admin và khách hàng (tự hủy đơn). Người gọi chịu trách nhiệm kiểm tra quyền và lưu.
+ * Mọi hệ quả khi hủy một đơn con (hoàn tiền, giảm số tiền cần thanh toán...) đặt trong {@link #cancel} để áp dụng như nhau
+ * cho mọi người hủy.
  */
 @Service
 @RequiredArgsConstructor
 public class OrderFulfillmentService {
 
     public enum Actor {
-        VENDOR, ADMIN
+        VENDOR, ADMIN, CUSTOMER
     }
 
     private static final Set<OrderStatus> NEEDS_PAYMENT = Set.of(OrderStatus.PROCESSING, OrderStatus.SHIPPING,
@@ -93,6 +95,9 @@ public class OrderFulfillmentService {
         String trimmed = reason == null ? null : reason.trim();
         if (actor == Actor.VENDOR && (trimmed == null || trimmed.isEmpty())) {
             throw new IllegalArgumentException("Vui lòng nhập lý do hủy đơn để báo cho khách hàng");
+        }
+        if (actor == Actor.CUSTOMER && (trimmed == null || trimmed.isEmpty())) {
+            throw new IllegalArgumentException("Vui lòng chọn hoặc nhập lý do hủy đơn");
         }
         vo.setCancelReason(trimmed == null || trimmed.isEmpty() ? null : trimmed);
         vo.setCancelledBy(actor.name());

@@ -12,6 +12,7 @@ import { InvoiceModal } from './modals/InvoiceModal';
 import { ReviewModal } from './modals/ReviewModal';
 import { DriverContactModal } from './modals/DriverContactModal';
 import { ExportStatementModal } from './modals/ExportStatementModal';
+import { CancelOrderModal } from './modals/CancelOrderModal';
 import './OrderManagementSection.css';
 
 interface OrderManagementSectionProps {
@@ -117,6 +118,15 @@ const formatOrderDate = (dateStr: string): string => {
   }
 };
 
+// Khớp quy tắc backend: chỉ hủy được khi mọi kiện còn hiệu lực đang chờ xác nhận / đã xác nhận
+const CANCELLABLE_STATUSES = ['PENDING', 'CONFIRMED'];
+const canCustomerCancel = (bo: BackendOrder): boolean => {
+  const parts = bo.vendorOrders ?? [];
+  if (parts.length === 0) return CANCELLABLE_STATUSES.includes(bo.status);
+  const active = parts.filter((vo) => vo.status !== 'CANCELLED');
+  return active.length > 0 && active.every((vo) => CANCELLABLE_STATUSES.includes(vo.status));
+};
+
 const mapBackendOrderToProfileOrder = (bo: BackendOrder): Order => {
   const { status, statusBadgeText, statusBadgeVariant } = mapStatusToProfile(bo.status);
   const paymentLabel = formatPaymentMethod(bo.paymentMethod);
@@ -175,6 +185,7 @@ const mapBackendOrderToProfileOrder = (bo: BackendOrder): Order => {
         statusText: s.statusBadgeText,
         statusVariant: s.statusBadgeVariant,
         cancelReason: vo.cancelReason,
+        cancelledBy: vo.cancelledBy,
         totalAmount: Number(vo.totalAmount || 0),
         itemIds: (bo.items || []).flatMap((it, idx) =>
           it.vendorOrderId === vo.id ? [`${it.productId}-${it.variantId ?? 0}-${idx}`] : [],
@@ -186,6 +197,7 @@ const mapBackendOrderToProfileOrder = (bo: BackendOrder): Order => {
       ? `Đã áp dụng mã ${bo.voucherCode} (-${Number(bo.discountAmount || 0).toLocaleString('vi-VN')}đ)`
       : undefined,
     pointsAccumulated: Math.floor(Number(bo.totalAmount || 0) / 10000),
+    canCancel: canCustomerCancel(bo),
   };
 };
 
@@ -210,6 +222,7 @@ export const OrderManagementSection: FC<OrderManagementSectionProps> = ({
   const [reviewOrder, setReviewOrder] = useState<Order | null>(null);
   const [driverContactOrder, setDriverContactOrder] = useState<Order | null>(null);
   const [showExportModal, setShowExportModal] = useState(false);
+  const [cancelOrder, setCancelOrder] = useState<Order | null>(null);
 
   // Fetch real orders from Backend
   // Chỉ cập nhật state sau khi có kết quả; lần tải đầu đã có isLoading = true sẵn
@@ -367,6 +380,14 @@ export const OrderManagementSection: FC<OrderManagementSectionProps> = ({
     onShowToast(`Đã gửi đánh giá ${stars} sao thành công! Nhận +20 điểm Sen Xanh.`);
   };
 
+  // Lỗi được ném lại để modal hiện thông báo; thành công thì đóng modal và tải lại danh sách
+  const handleCancelConfirm = async (order: Order, reason: string) => {
+    await shoppingService.cancelOrder(Number(order.id), reason);
+    setCancelOrder(null);
+    onShowToast(`Đã hủy đơn hàng ${order.orderCode}.`);
+    fetchOrders(true);
+  };
+
   const handleDriverMessage = (msg: string) => {
     onShowToast(`Đã chuyển lời nhắn: "${msg}" tới tài xế.`);
   };
@@ -453,6 +474,7 @@ export const OrderManagementSection: FC<OrderManagementSectionProps> = ({
               onReviewOrder={(o) => setReviewOrder(o)}
               onReorder={handleReorder}
               onViewDetails={(o) => onShowToast(`Chi tiết đơn hàng ${o.orderCode}`)}
+              onCancelOrder={(o) => setCancelOrder(o)}
             />
           ))
         ) : (
@@ -571,6 +593,14 @@ export const OrderManagementSection: FC<OrderManagementSectionProps> = ({
           order={driverContactOrder}
           onClose={() => setDriverContactOrder(null)}
           onSendMessage={handleDriverMessage}
+        />
+      )}
+
+      {cancelOrder && (
+        <CancelOrderModal
+          order={cancelOrder}
+          onClose={() => setCancelOrder(null)}
+          onConfirm={(reason) => handleCancelConfirm(cancelOrder, reason)}
         />
       )}
 

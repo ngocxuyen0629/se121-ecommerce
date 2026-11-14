@@ -395,6 +395,71 @@ public class OrderService {
         return toResponse(orderRepository.save(vo.getOrder()), true);
     }
 
+    // Khách chỉ được tự hủy khi chưa nhà vườn nào bắt đầu chuẩn bị hàng
+    static final java.util.Set<OrderStatus> CUSTOMER_CANCELLABLE = java.util.Set.of(OrderStatus.PENDING, OrderStatus.CONFIRMED);
+    static final String NOT_CANCELLABLE_MESSAGE =
+            "Đơn hàng đang được chuẩn bị hoặc đã giao đi nên không thể hủy. Vui lòng liên hệ nhà vườn hoặc bộ phận hỗ trợ";
+
+    /**
+     * Khách tự hủy đơn của mình. Chỉ cho phép khi mọi đơn con còn hiệu lực đang PENDING/CONFIRMED.
+     * Từng đơn con được hủy qua đúng luồng chung {@link OrderFulfillmentService#changeStatus} (actor CUSTOMER),
+     * nên hoàn tiền theo từng đơn con (đã thanh toán) và các hệ quả khác áp dụng giống nhà vườn/admin hủy;
+     * KHÔNG gọi thêm hoàn tiền cấp đơn cha để tránh hoàn hai lần. Trả lại lượt dùng voucher của đơn.
+     */
+    @Transactional
+    public OrderResponse cancelByCustomer(Long customerId, Long orderId, String reason) {
+        String trimmed = reason == null ? "" : reason.trim();
+        if (trimmed.isEmpty()) {
+            throw new IllegalArgumentException("Vui lòng chọn hoặc nhập lý do hủy đơn");
+        }
+        if (trimmed.length() > 500) {
+            throw new IllegalArgumentException("Lý do hủy đơn tối đa 500 ký tự");
+        }
+        Order order = fulfillmentService.lockOrder(orderId);
+        // Đơn của khách khác: báo không tìm thấy như GET /orders/{id}, không để lộ đơn có tồn tại
+        if (order.getCustomer() == null || !customerId.equals(order.getCustomer().getId())) {
+            throw new ResourceNotFoundException("Không tìm thấy đơn hàng");
+        }
+        if (order.getStatus() == OrderStatus.CANCELLED) {
+            throw new IllegalArgumentException("Đơn hàng đã được hủy trước đó");
+        }
+
+        if (order.getVendorOrders().isEmpty()) {
+            // Đơn cũ chưa tách theo nhà vườn: xét trạng thái đơn cha, hoàn tiền cấp đơn (idempotent)
+            if (!CUSTOMER_CANCELLABLE.contains(order.getStatus())) {
+                throw new IllegalArgumentException(NOT_CANCELLABLE_MESSAGE);
+            }
+            order.setStatus(OrderStatus.CANCELLED);
+            refundService.requestForCancelledOrder(order.getPayment());
+        } else {
+            List<VendorOrder> active = order.getVendorOrders().stream().filter(VendorOrder::isActive).toList();
+            if (active.isEmpty()) {
+                throw new IllegalArgumentException("Đơn hàng đã được hủy trước đó");
+            }
+            if (active.stream().anyMatch(vo -> !CUSTOMER_CANCELLABLE.contains(vo.getStatus()))) {
+                throw new IllegalArgumentException(NOT_CANCELLABLE_MESSAGE);
+            }
+            for (VendorOrder vo : active) {
+                fulfillmentService.changeStatus(vo, OrderStatus.CANCELLED, trimmed, OrderFulfillmentService.Actor.CUSTOMER);
+            }
+        }
+
+        releaseVoucher(order.getVoucherCode());
+        return toResponse(orderRepository.save(order), true);
+    }
+
+    // Trả lại một lượt dùng voucher (khóa dòng như khi đặt hàng để usedCount chính xác khi chạy đồng thời)
+    private void releaseVoucher(String voucherCode) {
+        if (voucherCode == null || voucherCode.isBlank()) {
+            return;
+        }
+        voucherRepository.findByCodeForUpdate(voucherCode).ifPresent(v -> {
+            int used = v.getUsedCount() == null ? 0 : v.getUsedCount();
+            v.setUsedCount(Math.max(0, used - 1));
+            voucherRepository.save(v);
+        });
+    }
+
     // Vòng đời đơn: PENDING → CONFIRMED → PROCESSING → SHIPPING → DELIVERED; được hủy trước khi giao đi; DELIVERED/CANCELLED là trạng thái cuối
     static final java.util.Map<OrderStatus, java.util.Set<OrderStatus>> ALLOWED_TRANSITIONS = java.util.Map.of(
             OrderStatus.PENDING, java.util.Set.of(OrderStatus.CONFIRMED, OrderStatus.CANCELLED),

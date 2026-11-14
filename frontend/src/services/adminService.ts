@@ -70,7 +70,7 @@ export interface BackendOrderResponse {
     shippingFee: number;
     items: unknown[];
     cancelReason: string | null;
-    cancelledBy: 'VENDOR' | 'ADMIN' | null;
+    cancelledBy: 'VENDOR' | 'ADMIN' | 'CUSTOMER' | null;
   }>;
 }
 

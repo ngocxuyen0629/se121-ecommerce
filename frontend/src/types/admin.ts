@@ -203,7 +203,7 @@ export interface AdminVendorOrderPart {
   shippingFee: number;
   itemCount: number;
   cancelReason: string | null;
-  cancelledBy: 'VENDOR' | 'ADMIN' | null;
+  cancelledBy: 'VENDOR' | 'ADMIN' | 'CUSTOMER' | null;
 }
 
 // ===== Hoàn tiền: khớp RefundDtos.RefundResponse =====

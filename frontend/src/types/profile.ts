@@ -104,6 +104,8 @@ export interface OrderShipment {
   statusText: string;
   statusVariant: 'cold_delivering' | 'success_verified' | 'completed' | 'cancelled' | 'pending';
   cancelReason?: string | null;
+  /** Ai hủy kiện này: VENDOR / ADMIN / CUSTOMER */
+  cancelledBy?: string | null;
   totalAmount: number;
   itemIds: string[];
 }
@@ -129,6 +131,8 @@ export interface Order {
   totalAmount: number;
   discountNote?: string;
   pointsAccumulated?: number;
+  /** Khách được tự hủy: mọi kiện còn hiệu lực đang chờ xác nhận / đã xác nhận (khớp quy tắc backend) */
+  canCancel?: boolean;
 }
 
 export interface ProfileNavItem {

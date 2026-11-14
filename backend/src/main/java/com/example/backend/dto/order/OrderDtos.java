@@ -5,6 +5,7 @@ import com.example.backend.enums.OrderStatus;
 import com.example.backend.enums.PaymentMethod;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.DecimalMin;
+import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 import lombok.*;
@@ -125,6 +126,17 @@ public final class OrderDtos {
         private OrderStatus status;
         // Lý do hủy (bắt buộc khi nhà vườn hủy đơn)
         @Size(max = 500, message = "Lý do tối đa 500 ký tự")
+        private String reason;
+    }
+
+    // Khách tự hủy đơn (chỉ khi mọi phần còn hiệu lực đang chờ xác nhận / đã xác nhận)
+    @Getter
+    @Setter
+    @NoArgsConstructor
+    @AllArgsConstructor
+    public static class CancelRequest {
+        @NotBlank(message = "Vui lòng chọn hoặc nhập lý do hủy đơn")
+        @Size(max = 500, message = "Lý do hủy đơn tối đa 500 ký tự")
         private String reason;
     }
 

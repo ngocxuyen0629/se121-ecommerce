@@ -455,6 +455,17 @@
   background: #385723;
 }
 
+.order-card__btn--danger {
+  background: #ffffff;
+  border: 1px solid #fecaca;
+  color: #b91c1c;
+}
+
+.order-card__btn--danger:hover {
+  background: #fef2f2;
+  border-color: #f87171;
+}
+
 @media (max-width: 768px) {
   .order-card__footer {
     flex-direction: column;

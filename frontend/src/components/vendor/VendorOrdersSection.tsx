@@ -319,7 +319,7 @@ export const VendorOrdersSection: FC = () => {
                     <footer className="vord-card__foot vord-card__foot--cancelled">
                       <Ban size={15} />
                       <span>
-                        {o.cancelledBy === 'ADMIN' ? 'Sàn đã hủy đơn' : 'Bạn đã hủy đơn'}
+                        {o.cancelledBy === 'ADMIN' ? 'Sàn đã hủy đơn' : o.cancelledBy === 'CUSTOMER' ? 'Khách hàng đã hủy đơn' : 'Bạn đã hủy đơn'}
                         {o.cancelledAt ? ` lúc ${formatDateTime(o.cancelledAt)}` : ''}
                         {o.cancelReason ? `. Lý do: ${o.cancelReason}` : ''}
                       </span>

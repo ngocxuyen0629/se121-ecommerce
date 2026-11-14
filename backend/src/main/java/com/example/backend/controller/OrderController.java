@@ -81,4 +81,12 @@ public class OrderController {
             @PathVariable Long id) {
         return ApiResponse.success(orderService.getMyOrder(user.getId(), id), "Lấy chi tiết đơn hàng thành công");
     }
+
+    // Khách tự hủy đơn của mình khi chưa nhà vườn nào chuẩn bị hàng (mọi phần còn hiệu lực đang PENDING/CONFIRMED)
+    @PostMapping("/orders/{id}/cancel")
+    public ResponseEntity<ApiResponse<OrderResponse>> cancel(@AuthenticationPrincipal CustomUserDetails user,
+            @PathVariable Long id, @Valid @RequestBody CancelRequest request) {
+        return ApiResponse.success(orderService.cancelByCustomer(user.getId(), id, request.getReason()),
+                "Hủy đơn hàng thành công");
+    }
 }

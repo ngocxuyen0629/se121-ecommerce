@@ -104,7 +104,7 @@ export interface VendorOrderPart {
   shippingFee: number;
   totalAmount: number;
   cancelReason: string | null;
-  cancelledBy: 'VENDOR' | 'ADMIN' | null;
+  cancelledBy: 'VENDOR' | 'ADMIN' | 'CUSTOMER' | null;
   createdAt: string;
   confirmedAt: string | null;
   shippedAt: string | null;
@@ -313,4 +313,13 @@ export const shoppingService = {
 
   getMyOrders: async (): Promise<Order[]> =>
     (await request<ApiResponse<Order[]>>('/orders')).data,
+
+  // Khách tự hủy đơn (chỉ được khi mọi phần còn hiệu lực đang chờ xác nhận / đã xác nhận); trả về đơn đã cập nhật
+  cancelOrder: async (orderId: number, reason: string): Promise<Order> =>
+    (
+      await request<ApiResponse<Order>>(`/orders/${orderId}/cancel`, {
+        method: 'POST',
+        body: JSON.stringify({ reason }),
+      })
+    ).data,
 };

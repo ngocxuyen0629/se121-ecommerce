@@ -13,6 +13,7 @@ import {
   Clock,
   Sparkles,
   Store,
+  XCircle,
 } from 'lucide-react';
 import type { Order } from '../../types/profile';
 import { ProductThumbnail } from './ProductThumbnail';
@@ -27,6 +28,7 @@ interface OrderCardProps {
   onReviewOrder?: (order: Order) => void;
   onReorder?: (order: Order) => void;
   onViewDetails?: (order: Order) => void;
+  onCancelOrder?: (order: Order) => void;
 }
 
 export const OrderCard: FC<OrderCardProps> = ({
@@ -38,6 +40,7 @@ export const OrderCard: FC<OrderCardProps> = ({
   onReviewOrder,
   onReorder,
   onViewDetails,
+  onCancelOrder,
 }) => {
   const isColdDelivering = order.status === 'cold_delivering';
 
@@ -92,6 +95,9 @@ export const OrderCard: FC<OrderCardProps> = ({
   const shipments = order.shipments ?? [];
   const grouped = shipments.length > 1;
   const badgeClass = (v: string) => `order-card__badge order-card__badge--${v.replace('_', '-')}`;
+  // Ai đã hủy kiện hàng (nhà vườn / sàn / chính khách hàng)
+  const cancelledByText = (by?: string | null) =>
+    by === 'CUSTOMER' ? 'Bạn đã hủy phần này' : by === 'ADMIN' ? 'Sàn đã hủy phần này' : 'Nhà vườn đã hủy phần này';
 
   return (
     <article className="order-card">
@@ -225,7 +231,7 @@ export const OrderCard: FC<OrderCardProps> = ({
                   <span className={badgeClass(sh.statusVariant)}>{sh.statusText}</span>
                 </div>
                 {sh.cancelReason && (
-                  <p className="order-card__shipment-reason">Nhà vườn đã hủy phần này: {sh.cancelReason}</p>
+                  <p className="order-card__shipment-reason">{cancelledByText(sh.cancelledBy)}: {sh.cancelReason}</p>
                 )}
                 {order.items.filter((it) => sh.itemIds.includes(it.id)).map(renderItem)}
               </div>
@@ -268,6 +274,17 @@ export const OrderCard: FC<OrderCardProps> = ({
 
         {/* Action Buttons */}
         <div className="order-card__actions">
+          {order.canCancel && onCancelOrder && (
+            <button
+              type="button"
+              className="order-card__btn order-card__btn--danger"
+              onClick={() => onCancelOrder(order)}
+            >
+              <XCircle size={14} />
+              <span>Hủy đơn</span>
+            </button>
+          )}
+
           {isColdDelivering ? (
             <>
               <button
