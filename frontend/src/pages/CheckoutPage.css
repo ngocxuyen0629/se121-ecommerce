@@ -694,6 +694,31 @@
   color: #4a5a42;
 }
 
+/* Phương thức chưa hỗ trợ: làm mờ, không bấm được */
+.payment-card--disabled {
+  cursor: not-allowed;
+  background: #FAF8F3;
+}
+
+.payment-card--disabled:hover {
+  border-color: #E9E3D3;
+}
+
+.payment-card--disabled .payment-card__left {
+  opacity: 0.5;
+  filter: grayscale(1);
+}
+
+.payment-card--disabled .payment-card__radio {
+  cursor: not-allowed;
+}
+
+.payment-card__badge--soon {
+  background: #FDF1D8;
+  color: #8a5a00;
+  white-space: nowrap;
+}
+
 /* Right Column: Sticky Summary & Guarantees */
 .checkout-sidebar {
   display: flex;

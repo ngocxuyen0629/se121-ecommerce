@@ -82,6 +82,7 @@ public class OrderService {
 
     @Transactional
     public OrderResponse create(Long customerId, CreateRequest request, String idempotencyKey) {
+        requireSupportedPaymentMethod(request.getPaymentMethod());
         Cart cart = cartService.getOrCreateCart(customerId);
 
         Address address = addressRepository.findById(request.getAddressId())
@@ -187,6 +188,15 @@ public class OrderService {
             cartService.removeLines(cart, lines);
         }
         return toResponse(saved, true);
+    }
+
+    // VNPAY/MOMO chưa tích hợp cổng thanh toán: nhận đơn sẽ tạo đơn chưa thu tiền mà nhà vườn vẫn giao như COD.
+    // Giữ giá trị trong enum vì đơn cũ trong DB có thể đang dùng, chỉ chặn khi tạo đơn mới
+    static void requireSupportedPaymentMethod(PaymentMethod method) {
+        if (method == PaymentMethod.VNPAY || method == PaymentMethod.MOMO) {
+            throw new IllegalArgumentException(
+                    "Phương thức thanh toán này chưa được hỗ trợ. Vui lòng chọn COD hoặc chuyển khoản.");
+        }
     }
 
     /**

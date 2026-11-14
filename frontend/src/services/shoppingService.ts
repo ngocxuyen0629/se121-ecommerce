@@ -43,7 +43,11 @@ export interface CheckoutPreview {
   groups?: CheckoutGroup[];
 }
 
-export type PaymentMethod = 'COD' | 'MOCK_ONLINE' | 'VNPAY' | 'MOMO' | 'BANK_TRANSFER' | 'CARD';
+// Giá trị backend có thể trả về (đơn cũ vẫn có thể là VNPAY/MOMO)
+export type PaymentMethod = 'COD' | 'MOCK_ONLINE' | 'VNPAY' | 'MOMO' | 'BANK_TRANSFER';
+
+// Phương thức được phép gửi khi đặt hàng: VNPAY/MOMO/thẻ chưa tích hợp cổng thanh toán, backend sẽ từ chối
+export type CheckoutPaymentMethod = 'COD' | 'BANK_TRANSFER';
 
 export interface BankInfo {
   bankName: string;
@@ -67,7 +71,7 @@ export interface PaymentInfo {
 
 export interface CreateOrderPayload {
   addressId: number;
-  paymentMethod: PaymentMethod;
+  paymentMethod: CheckoutPaymentMethod;
   voucherCode?: string;
   note?: string;
   /** Các dòng được đặt (không được rỗng) */
