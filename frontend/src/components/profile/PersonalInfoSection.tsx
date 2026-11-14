@@ -89,6 +89,7 @@ export const PersonalInfoSection: FC<PersonalInfoSectionProps> = ({
   const [confirmPass, setConfirmPass] = useState('');
   const [showCurrentPass, setShowCurrentPass] = useState(false);
   const [showNewPass, setShowNewPass] = useState(false);
+  const [isChangingPassword, setIsChangingPassword] = useState(false);
 
   const [twoFactorEnabled, setTwoFactorEnabled] = useState(true);
   const [notifOrderTemp, setNotifOrderTemp] = useState(true);
@@ -145,8 +146,9 @@ export const PersonalInfoSection: FC<PersonalInfoSectionProps> = ({
   };
 
   // Change password
-  const handleUpdatePassword = (e: React.FormEvent) => {
+  const handleUpdatePassword = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (isChangingPassword) return;
     if (!currentPass || !newPass) {
       onShowToast('Vui lòng nhập đầy đủ mật khẩu hiện tại và mật khẩu mới!');
       return;
@@ -159,11 +161,24 @@ export const PersonalInfoSection: FC<PersonalInfoSectionProps> = ({
       onShowToast('Mật khẩu xác nhận không khớp!');
       return;
     }
-    onShowToast('Đã cập nhật mật khẩu mới thành công!');
-    setShowPasswordChange(false);
-    setCurrentPass('');
-    setNewPass('');
-    setConfirmPass('');
+    if (newPass === currentPass) {
+      onShowToast('Mật khẩu mới phải khác mật khẩu hiện tại!');
+      return;
+    }
+    setIsChangingPassword(true);
+    try {
+      await userService.changePassword(currentPass, newPass);
+      onShowToast('Đã cập nhật mật khẩu mới thành công!');
+      setShowPasswordChange(false);
+      setCurrentPass('');
+      setNewPass('');
+      setConfirmPass('');
+    } catch (err: unknown) {
+      console.error('Lỗi đổi mật khẩu:', err);
+      onShowToast((err instanceof Error && err.message) || 'Không thể đổi mật khẩu. Vui lòng thử lại.');
+    } finally {
+      setIsChangingPassword(false);
+    }
   };
 
   return (
@@ -521,8 +536,13 @@ export const PersonalInfoSection: FC<PersonalInfoSectionProps> = ({
                 </div>
 
                 <div className="personal-info__pass-actions">
-                  <button type="submit" className="personal-info__submit-btn personal-info__submit-btn--sm">
-                    Xác nhận đổi mật khẩu
+                  <button
+                    type="submit"
+                    className="personal-info__submit-btn personal-info__submit-btn--sm"
+                    disabled={isChangingPassword}
+                  >
+                    {isChangingPassword && <Loader2 size={16} className="spin-icon" />}
+                    <span>{isChangingPassword ? 'Đang đổi mật khẩu...' : 'Xác nhận đổi mật khẩu'}</span>
                   </button>
                 </div>
               </form>
