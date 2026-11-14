@@ -1,5 +1,6 @@
 package com.example.backend.service;
 
+import com.example.backend.dto.cart.CartDtos.LineRequest;
 import com.example.backend.dto.order.OrderDtos.CreateRequest;
 import com.example.backend.dto.order.OrderDtos.OrderResponse;
 import com.example.backend.dto.order.OrderDtos.PreviewResponse;
@@ -150,5 +151,97 @@ class OrderCartSelectionTest {
     @Test
     void preview_withForeignId_isRejected() {
         assertThrows(IllegalArgumentException.class, () -> service.preview(CUSTOMER_ID, null, List.of(42L)));
+    }
+
+    // ===== Đặt theo items (productId, variantId, quantity): FE cập nhật localStorage trước, gọi API ngầm =====
+
+    private void stubProducts(Product... products) {
+        for (Product p : products) {
+            when(productRepository.findByIdAndDeletedFalse(p.getId())).thenReturn(Optional.of(p));
+        }
+    }
+
+    private static LineRequest item(long productId, String qty) {
+        return new LineRequest(productId, null, new BigDecimal(qty));
+    }
+
+    private CreateRequest itemsRequest(List<LineRequest> items) {
+        return new CreateRequest(5L, PaymentMethod.COD, null, null, null, items);
+    }
+
+    @Test
+    void create_withItems_usesClientLinesEvenIfServerCartLagsBehind() {
+        // Giỏ server: A(2), B(1), C(1). Client đã đổi C thành 3 và thêm D, nhưng request ngầm chưa tới server
+        Product d = product(4L, "Rau muống", "15000", lineA.getProduct().getVendor());
+        stubProducts(lineA.getProduct(), lineB.getProduct(), lineC.getProduct(), d);
+
+        OrderResponse res = service.create(CUSTOMER_ID, itemsRequest(List.of(item(3L, "3"), item(4L, "1"))), null);
+
+        // Số lượng theo client, giá theo DB: 3 x 400.000 + 15.000
+        assertEquals(2, res.getItems().size());
+        assertEquals(0, new BigDecimal("1215000").compareTo(res.getSubtotal()));
+        // Chỉ bỏ C khỏi giỏ (D chưa có trên server thì không có gì để bỏ), A và B giữ nguyên
+        assertEquals(List.of(lineA, lineB), cart.getItems());
+    }
+
+    @Test
+    void create_withItems_ignoresClientPrice_andRejectsUnavailableOrDuplicate() {
+        stubProducts(lineA.getProduct(), lineB.getProduct());
+        lineB.getProduct().setStatus(ProductStatus.HIDDEN);
+
+        assertThrows(IllegalArgumentException.class,
+                () -> service.create(CUSTOMER_ID, itemsRequest(List.of(item(2L, "1"))), null));
+        assertThrows(IllegalArgumentException.class,
+                () -> service.create(CUSTOMER_ID, itemsRequest(List.of(item(1L, "1"), item(1L, "2"))), null));
+        // Danh sách rỗng là "không chọn gì", không phải "đặt cả giỏ"
+        assertThrows(IllegalArgumentException.class, () -> service.create(CUSTOMER_ID, itemsRequest(List.of()), null));
+        verify(orderRepository, never()).save(any());
+        assertEquals(3, cart.getItems().size());
+    }
+
+    @Test
+    void preview_withItems_takesPrecedenceOverCartItemIds() {
+        stubProducts(lineC.getProduct());
+
+        PreviewResponse res = service.preview(CUSTOMER_ID, null, List.of(11L), List.of(item(3L, "1")));
+
+        assertEquals(0, new BigDecimal("400000").compareTo(res.getSubtotal()));
+        assertEquals(3, cart.getItems().size());
+    }
+
+    // ===== API giỏ theo dòng =====
+
+    @Test
+    void setLine_isAbsoluteAndIdempotent_removeLineIgnoresMissing() {
+        CartService cartService = new CartService(cartRepository, customerRepository, productRepository);
+        Product d = product(4L, "Rau muống", "15000", null);
+        stubProducts(lineA.getProduct(), d);
+
+        cartService.setLine(CUSTOMER_ID, item(4L, "2"));
+        cartService.setLine(CUSTOMER_ID, item(4L, "2"));
+        cartService.setLine(CUSTOMER_ID, item(1L, "5"));
+
+        assertEquals(4, cart.getItems().size());
+        assertEquals(0, new BigDecimal("2").compareTo(cart.getItems().get(3).getQuantity()));
+        assertEquals(0, new BigDecimal("5").compareTo(lineA.getQuantity()));
+
+        cartService.removeLine(CUSTOMER_ID, 4L, null);
+        cartService.removeLine(CUSTOMER_ID, 4L, null);
+        assertEquals(List.of(lineA, lineB, lineC), cart.getItems());
+    }
+
+    @Test
+    void replace_mirrorsClientCart_andSkipsInvalidLines() {
+        CartService cartService = new CartService(cartRepository, customerRepository, productRepository);
+        Product hidden = product(5L, "Hết mùa", "10000", null);
+        hidden.setStatus(ProductStatus.HIDDEN);
+        stubProducts(lineA.getProduct(), hidden);
+
+        var res = cartService.replace(CUSTOMER_ID, List.of(item(1L, "7"), item(5L, "1"), item(999L, "1")));
+
+        // B, C bị bỏ vì client không còn; sản phẩm ẩn và không tồn tại bị bỏ qua thay vì lỗi cả request
+        assertEquals(List.of(lineA), cart.getItems());
+        assertEquals(0, new BigDecimal("7").compareTo(lineA.getQuantity()));
+        assertEquals(1, res.getItems().size());
     }
 }

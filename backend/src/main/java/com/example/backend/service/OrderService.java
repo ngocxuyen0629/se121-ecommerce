@@ -1,5 +1,6 @@
 package com.example.backend.service;
 
+import com.example.backend.dto.cart.CartDtos.LineRequest;
 import com.example.backend.dto.order.OrderDtos.*;
 import com.example.backend.entity.*;
 import com.example.backend.enums.OrderStatus;
@@ -44,8 +45,14 @@ public class OrderService {
 
     @Transactional
     public PreviewResponse preview(Long customerId, String voucherCode, List<Long> cartItemIds) {
+        return preview(customerId, voucherCode, cartItemIds, null);
+    }
+
+    @Transactional
+    public PreviewResponse preview(Long customerId, String voucherCode, List<Long> cartItemIds,
+            List<LineRequest> items) {
         Cart cart = cartService.getOrCreateCart(customerId);
-        List<CartItem> lines = selectLines(cart, cartItemIds);
+        List<CartItem> lines = resolveLines(cart, items, cartItemIds);
         BigDecimal subtotal = requireSubtotal(lines);
         BigDecimal discount = BigDecimal.ZERO;
         String code = null;
@@ -77,8 +84,8 @@ public class OrderService {
             throw new AccessDeniedException("Bạn không có quyền sử dụng địa chỉ này!");
         }
 
-        // Chỉ đặt các dòng khách đã chọn (không gửi = cả giỏ)
-        List<CartItem> lines = selectLines(cart, request.getCartItemIds());
+        // Chỉ đặt các dòng khách đã chọn: ưu tiên items (productId, variantId, quantity), rồi cartItemIds, không gửi = cả giỏ
+        List<CartItem> lines = resolveLines(cart, request.getItems(), request.getCartItemIds());
         BigDecimal subtotal = requireSubtotal(lines);
 
         // Validate lại voucher ở backend (khóa dòng để usedCount chính xác khi đặt đồng thời)
@@ -160,8 +167,22 @@ public class OrderService {
         saved.setPayment(payment);
 
         // Chỉ bỏ các dòng đã đặt, các dòng khác vẫn nằm trong giỏ
-        cartService.removeLines(cart, lines);
+        if (request.getItems() != null) {
+            // Dòng dựng từ items không phải entity của giỏ => so theo (productId, variantId)
+            cartService.removeOrderedLines(cart, lines);
+        } else {
+            cartService.removeLines(cart, lines);
+        }
         return toResponse(saved, true);
+    }
+
+    /**
+     * items != null: đặt đúng các dòng FE gửi, KHÔNG phụ thuộc giỏ trên server (FE cập nhật localStorage trước,
+     * request gọi ngầm có thể chưa tới hoặc đã lỗi). Danh sách rỗng => báo giỏ trống.
+     * items == null: dùng cartItemIds (FE cũ) hoặc cả giỏ như trước.
+     */
+    private List<CartItem> resolveLines(Cart cart, List<LineRequest> items, List<Long> cartItemIds) {
+        return items != null ? cartService.buildCheckoutLines(items) : selectLines(cart, cartItemIds);
     }
 
     // Idempotency-Key: gửi lại cùng khóa (vd do timeout/bấm đúp) trả về đúng đơn đã tạo thay vì tạo thêm hoặc báo giỏ trống.
@@ -201,6 +222,14 @@ public class OrderService {
         if (r.getCartItemIds() != null && !r.getCartItemIds().isEmpty()) {
             canonical += "|" + r.getCartItemIds().stream().filter(java.util.Objects::nonNull).distinct().sorted()
                     .map(String::valueOf).collect(java.util.stream.Collectors.joining(","));
+        }
+        // Các dòng FE gửi kèm: sắp xếp để thứ tự gửi không ảnh hưởng; 2 và 2.00 coi như nhau
+        if (r.getItems() != null) {
+            canonical += "|items:" + r.getItems().stream()
+                    .map(l -> l.getProductId() + ":" + (l.getVariantId() == null ? "" : l.getVariantId()) + ":"
+                            + (l.getQuantity() == null ? "" : l.getQuantity().stripTrailingZeros().toPlainString()))
+                    .sorted()
+                    .collect(java.util.stream.Collectors.joining(","));
         }
         try {
             byte[] hash = java.security.MessageDigest.getInstance("SHA-256")
