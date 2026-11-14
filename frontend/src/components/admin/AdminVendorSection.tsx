@@ -19,6 +19,7 @@ import type {
   VendorAdminAction,
   VendorCertificationItem,
 } from '../../types/admin';
+import { adminService } from '../../services/adminService';
 import { VendorAvatar } from './VendorAvatar';
 import { AdminDocumentPreviewModal } from './AdminDocumentPreviewModal';
 import { getBusinessTypeLabel } from './vendorLabels';
@@ -67,6 +68,9 @@ const fullAddress = (v: VendorItem) =>
   [v.address, v.ward, v.district, v.province].filter((p) => p && p.trim()).join(', ');
 
 const hasCoords = (v: VendorItem) => v.latitude !== null && v.longitude !== null;
+
+/** Gian hàng đã khóa mà vẫn còn đơn đang xử lý: admin phải xử lý thay ở tab Đơn hàng */
+const lockedWithOpenOrders = (v: VendorItem) => v.status === 'LOCKED' && (v.openOrderCount ?? 0) > 0;
 
 /** Một tài liệu pháp lý: ảnh xem trước, PDF hiện biểu tượng; bấm để mở popup xem */
 const LegalDoc: React.FC<{ title: string; hint: string; url: string | null; onOpen: () => void }> = ({
@@ -247,7 +251,14 @@ export const AdminVendorSection: React.FC<AdminVendorSectionProps> = ({
                         {certCountOf(vendor.id)} chứng chỉ
                       </span>
                     </td>
-                    <td>{getVendorStatusBadge(vendor.status)}</td>
+                    <td>
+                      {getVendorStatusBadge(vendor.status)}
+                      {lockedWithOpenOrders(vendor) && (
+                        <div className="text-xs text-red-600 font-medium mt-1">
+                          {vendor.openOrderCount} đơn đang xử lý
+                        </div>
+                      )}
+                    </td>
                     <td>
                       <button
                         type="button"
@@ -330,8 +341,27 @@ const VendorDetailModal: React.FC<VendorDetailModalProps> = ({
     void run('reject', reason);
   };
 
-  const handleLock = () => {
-    if (window.confirm(`Khóa gian hàng "${vendor.name}"? Nhà vườn sẽ không thể bán hàng cho tới khi được mở khóa.`)) {
+  const handleLock = async () => {
+    // Lấy lại số đơn đang xử lý mới nhất trước khi xác nhận; lỗi thì dùng số trong danh sách
+    setSubmitting('lock');
+    setActionError(null);
+    let openOrders = vendor.openOrderCount ?? 0;
+    try {
+      openOrders = (await adminService.getVendor(vendor.id)).openOrderCount ?? openOrders;
+    } catch {
+      // bỏ qua, vẫn cho khóa
+    }
+    setSubmitting(null);
+
+    const warning =
+      openOrders > 0
+        ? `\n\nGian hàng này còn ${openOrders} đơn đang xử lý. Sau khi khóa, nhà vườn không thể xử lý tiếp; bạn cần xử lý các đơn này ở tab Đơn hàng.`
+        : '';
+    if (
+      window.confirm(
+        `Khóa gian hàng "${vendor.name}"? Nhà vườn sẽ không thể bán hàng cho tới khi được mở khóa.${warning}`,
+      )
+    ) {
       void run('lock');
     }
   };
@@ -543,6 +573,13 @@ const VendorDetailModal: React.FC<VendorDetailModalProps> = ({
             </div>
           )}
 
+          {lockedWithOpenOrders(vendor) && (
+            <div className="admin-vendor-note admin-vendor-note--red mt-4">
+              Gian hàng đã khóa nhưng còn <strong>{vendor.openOrderCount}</strong> đơn đang xử lý. Nhà vườn không thể
+              xử lý tiếp; bạn cần xử lý các đơn này ở tab Đơn hàng.
+            </div>
+          )}
+
           {actionError && (
             <div className="admin-vendor-note admin-vendor-note--red mt-4" role="alert">
               {actionError}
@@ -575,7 +612,7 @@ const VendorDetailModal: React.FC<VendorDetailModalProps> = ({
           )}
 
           {vendor.status === 'APPROVED' && (
-            <button type="button" className="admin-btn admin-btn-red" onClick={handleLock} disabled={busy}>
+            <button type="button" className="admin-btn admin-btn-red" onClick={() => void handleLock()} disabled={busy}>
               <Lock size={16} className="mr-1" />
               {submitting === 'lock' ? 'Đang khóa...' : 'Khóa Gian Hàng'}
             </button>
