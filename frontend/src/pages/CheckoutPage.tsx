@@ -21,6 +21,7 @@ import {
   type CartItem,
   type CheckoutGroup,
   type CheckoutPreview,
+  type CheckoutPaymentMethod,
   type Order,
 } from '../services/shoppingService';
 import {
@@ -47,6 +48,31 @@ interface CheckoutPageProps {
 // Backend báo một số dòng đã chọn không còn trong giỏ (vd đã đặt ở tab khác)
 const isStaleCartError = (err: unknown) =>
   err instanceof Error && err.message.includes('không còn trong giỏ hàng');
+
+// Các phương thức chưa tích hợp cổng thanh toán: chỉ hiển thị "Sắp ra mắt", không gửi lên backend
+const UPCOMING_PAYMENT_METHODS = [
+  {
+    key: 'VNPAY',
+    icon: 'VN',
+    iconClass: 'payment-card__icon-box--vnpay',
+    title: 'Thanh toán VNPAY-QR',
+    desc: 'Quét mã nhanh qua 40+ ứng dụng ngân hàng',
+  },
+  {
+    key: 'MOMO',
+    icon: 'M',
+    iconClass: 'payment-card__icon-box--momo',
+    title: 'Ví điện tử MoMo',
+    desc: 'Liên kết ví thanh toán 1 chạm an toàn',
+  },
+  {
+    key: 'CARD',
+    icon: '💳',
+    iconClass: 'payment-card__icon-box--card',
+    title: 'Thẻ ATM nội địa / Visa / Mastercard',
+    desc: 'Bảo mật chuẩn PCI-DSS',
+  },
+];
 
 export interface CheckoutItem extends CartItem {
   coopName?: string;
@@ -80,7 +106,7 @@ export const CheckoutPage: FC<CheckoutPageProps> = ({
   });
   const [loadingItems, setLoadingItems] = useState(true);
   const [cartCount, setCartCount] = useState<number>(() => getStoredCartCount());
-  const [paymentMethod, setPaymentMethod] = useState<'VNPAY' | 'MOMO' | 'CARD' | 'COD' | 'BANK_TRANSFER'>('VNPAY');
+  const [paymentMethod, setPaymentMethod] = useState<CheckoutPaymentMethod>('COD');
   // Idempotency-Key của lần đặt hàng hiện tại: giữ nguyên khi thử lại cùng nội dung, đổi khi nội dung đặt hàng thay đổi
   const idempotencyRef = useRef<{ signature: string; key: string } | null>(null);
 
@@ -776,77 +802,28 @@ export const CheckoutPage: FC<CheckoutPageProps> = ({
                   <span className="payment-card__badge payment-card__badge--green">Xác nhận tự động</span>
                 </div>
 
-                {/* VNPAY */}
-                <div
-                  className={`payment-card ${paymentMethod === 'VNPAY' ? 'payment-card--active' : ''}`}
-                  onClick={() => setPaymentMethod('VNPAY')}
-                >
-                  <div className="payment-card__left">
-                    <input
-                      type="radio"
-                      name="payment"
-                      checked={paymentMethod === 'VNPAY'}
-                      onChange={() => setPaymentMethod('VNPAY')}
-                      className="payment-card__radio"
-                    />
-                    <div className="payment-card__icon-box payment-card__icon-box--vnpay">VN</div>
-                    <div>
-                      <div className="payment-card__title">Thanh toán VNPAY-QR</div>
-                      <div className="payment-card__desc">Quét mã nhanh qua 40+ ứng dụng ngân hàng</div>
+                {/* VNPAY, MoMo, thẻ: chưa tích hợp cổng thanh toán nên chỉ hiển thị, không chọn được */}
+                {UPCOMING_PAYMENT_METHODS.map((m) => (
+                  <div key={m.key} className="payment-card payment-card--disabled" aria-disabled="true">
+                    <div className="payment-card__left">
+                      <input
+                        type="radio"
+                        name="payment"
+                        checked={false}
+                        disabled
+                        readOnly
+                        className="payment-card__radio"
+                        aria-label={`${m.title} (sắp ra mắt)`}
+                      />
+                      <div className={`payment-card__icon-box ${m.iconClass}`}>{m.icon}</div>
+                      <div>
+                        <div className="payment-card__title">{m.title}</div>
+                        <div className="payment-card__desc">{m.desc}</div>
+                      </div>
                     </div>
+                    <span className="payment-card__badge payment-card__badge--soon">Sắp ra mắt</span>
                   </div>
-                  <span className="payment-card__badge payment-card__badge--green">
-                    Giảm thêm 15.000đ
-                  </span>
-                </div>
-
-                {/* MoMo */}
-                <div
-                  className={`payment-card ${paymentMethod === 'MOMO' ? 'payment-card--active' : ''}`}
-                  onClick={() => setPaymentMethod('MOMO')}
-                >
-                  <div className="payment-card__left">
-                    <input
-                      type="radio"
-                      name="payment"
-                      checked={paymentMethod === 'MOMO'}
-                      onChange={() => setPaymentMethod('MOMO')}
-                      className="payment-card__radio"
-                    />
-                    <div className="payment-card__icon-box payment-card__icon-box--momo">M</div>
-                    <div>
-                      <div className="payment-card__title">Ví điện tử MoMo</div>
-                      <div className="payment-card__desc">Liên kết ví thanh toán 1 chạm an toàn</div>
-                    </div>
-                  </div>
-                  <span className="payment-card__badge payment-card__badge--gray">
-                    Miễn phí giao dịch
-                  </span>
-                </div>
-
-                {/* ATM/Card */}
-                <div
-                  className={`payment-card ${paymentMethod === 'CARD' ? 'payment-card--active' : ''}`}
-                  onClick={() => setPaymentMethod('CARD')}
-                >
-                  <div className="payment-card__left">
-                    <input
-                      type="radio"
-                      name="payment"
-                      checked={paymentMethod === 'CARD'}
-                      onChange={() => setPaymentMethod('CARD')}
-                      className="payment-card__radio"
-                    />
-                    <div className="payment-card__icon-box payment-card__icon-box--card">💳</div>
-                    <div>
-                      <div className="payment-card__title">Thẻ ATM nội địa / Visa / Mastercard</div>
-                      <div className="payment-card__desc">Bảo mật chuẩn PCI-DSS</div>
-                    </div>
-                  </div>
-                  <span className="payment-card__badge payment-card__badge--gray">
-                    Hỗ trợ tất cả ngân hàng
-                  </span>
-                </div>
+                ))}
 
                 {/* COD */}
                 <div
