@@ -13,12 +13,8 @@ import type { ProductItemData } from '../data/mockProductsData';
 import { shoppingService, isLoggedIn, type ProductSummary } from '../services/shoppingService';
 import { useStoreCategories } from '../hooks/useStoreCategories';
 import { toProductCard } from '../utils/productCard';
-import {
-  getStoredCartCount,
-  subscribeCartCount,
-  addToServerCart,
-  clearStoredCartItems,
-} from '../services/cartStorage';
+import { getStoredCartCount, subscribeCartCount } from '../services/cartStorage';
+import { addItem, resetCart, subscribeCartNotice } from '../services/cartSync';
 import { userService } from '../services/userService';
 import './ProductListPage.css';
 import { authService } from '../services/authService';
@@ -130,7 +126,7 @@ export const ProductListPage: FC<ProductListPageProps> = ({
   const handleLogout = () => {
     authService.endSession();
     setCurrentUser(null);
-    clearStoredCartItems();
+    resetCart();
     showToast('Đã đăng xuất thành công!');
   };
 
@@ -246,6 +242,16 @@ export const ProductListPage: FC<ProductListPageProps> = ({
     setTimeout(() => setToastMessage(null), 3000);
   };
 
+  // Đồng bộ giỏ nền gặp lỗi (vd sản phẩm ngừng bán): báo bằng toast
+  useEffect(
+    () =>
+      subscribeCartNotice((msg) => {
+        setToastMessage(msg);
+        setTimeout(() => setToastMessage(null), 3000);
+      }),
+    [],
+  );
+
   const toggleFavorite = (e: MouseEvent, id: number) => {
     e.stopPropagation();
     setFavorites((prev) => {
@@ -255,19 +261,18 @@ export const ProductListPage: FC<ProductListPageProps> = ({
     });
   };
 
-  const handleAddToCart = async (e: MouseEvent, product: ProductItemData, quantity = 1) => {
+  const handleAddToCart = (e: MouseEvent, product: ProductItemData, quantity = 1) => {
     e.stopPropagation();
     if (!isLoggedIn()) {
       onNavigateAuth('login');
       return;
     }
 
-    try {
-      await addToServerCart(product.id, quantity);
-    } catch (err) {
-      showToast(err instanceof Error ? err.message : 'Không thể thêm vào giỏ hàng, vui lòng thử lại.');
-      return;
-    }
+    // Thêm ngay vào giỏ local, đồng bộ server chạy nền (lỗi được báo qua subscribeCartNotice)
+    addItem(
+      { productId: product.id, productName: product.name, imageUrl: product.imageUrl, unitPrice: product.price, unit: product.unit },
+      quantity,
+    );
 
     setAddedItems((prev) => ({ ...prev, [product.id]: true }));
     setTimeout(() => {

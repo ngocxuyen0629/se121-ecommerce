@@ -12,13 +12,8 @@ import { HomeFooter } from '../components/home/HomeFooter';
 import { CheckCircle2 } from 'lucide-react';
 import { userService } from '../services/userService';
 import { shoppingService, isLoggedIn } from '../services/shoppingService';
-import {
-  getStoredCartCount,
-  subscribeCartCount,
-  addToServerCart,
-  refreshCartFromServer,
-  clearStoredCartItems,
-} from '../services/cartStorage';
+import { getStoredCartCount, subscribeCartCount } from '../services/cartStorage';
+import { addItem, resetCart, subscribeCartNotice } from '../services/cartSync';
 import { consumePendingSection } from '../utils/scrollToSection';
 import './HomePage.css';
 import { authService } from '../services/authService';
@@ -104,12 +99,6 @@ export const HomePage: FC<HomePageProps> = ({
     const unsubscribe = subscribeCartCount((count) => {
       setCartCount(count);
     });
-
-    // Giỏ trên server là nguồn chính: luôn ghi đè bản lưu tạm
-    if (isLoggedIn()) {
-      void refreshCartFromServer();
-    }
-
     return unsubscribe;
   }, []);
 
@@ -126,11 +115,27 @@ export const HomePage: FC<HomePageProps> = ({
   const handleLogout = () => {
     authService.endSession();
     setCurrentUser(null);
-    clearStoredCartItems();
+    resetCart();
     showToast('Đã đăng xuất thành công!');
   };
 
-  const handleAddToCart = async (productName: string, productId?: number) => {
+  // Đồng bộ giỏ nền gặp lỗi (vd sản phẩm ngừng bán): báo bằng toast
+  useEffect(
+    () =>
+      subscribeCartNotice((msg) => {
+        setToastMessage(msg);
+        setTimeout(() => setToastMessage(null), 3000);
+      }),
+    [],
+  );
+
+  const handleAddToCart = async (
+    productName: string,
+    productId?: number,
+    imageUrl?: string,
+    price?: number,
+    unit?: string,
+  ) => {
     if (!isLoggedIn()) {
       onNavigateAuth('login');
       return;
@@ -142,7 +147,8 @@ export const HomePage: FC<HomePageProps> = ({
         showToast('Không tìm thấy sản phẩm, vui lòng thử lại sau.');
         return;
       }
-      await addToServerCart(id, 1);
+      // Thêm ngay vào giỏ local, đồng bộ server chạy nền
+      addItem({ productId: id, productName, imageUrl, unitPrice: price, unit }, 1);
       showToast(`Đã thêm "${productName}" vào giỏ hàng!`);
     } catch (e) {
       showToast(e instanceof Error ? e.message : 'Không thể thêm vào giỏ hàng');

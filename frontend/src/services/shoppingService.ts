@@ -74,8 +74,17 @@ export interface CreateOrderPayload {
   paymentMethod: CheckoutPaymentMethod;
   voucherCode?: string;
   note?: string;
-  /** Các dòng giỏ hàng được chọn để đặt; bỏ trống = cả giỏ */
-  cartItemIds?: number[];
+  /** Các dòng được đặt (không được rỗng) */
+  items: OrderLine[];
+  /** Tổng tiền khách đã thấy ở lần preview gần nhất; lệch với server thì nhận 409 PRICE_CHANGED */
+  expectedTotal: number;
+}
+
+/** Một dòng gửi lên server: định danh bằng (productId, variantId), không dùng id dòng giỏ */
+export interface OrderLine {
+  productId: number;
+  variantId: number | null;
+  quantity: number;
 }
 
 export interface OrderItem {
@@ -260,37 +269,39 @@ export const shoppingService = {
 
   getCart: async (): Promise<Cart> => (await request<ApiResponse<Cart>>('/cart')).data,
 
-  addToCart: async (productId: number, quantity = 1, variantId?: number | null): Promise<Cart> =>
+  // Đặt số lượng TUYỆT ĐỐI cho một dòng (chưa có thì thêm); gọi lại nhiều lần vẫn cùng kết quả
+  setCartLine: async (line: OrderLine, init: RequestInit = {}): Promise<Cart> =>
     (
-      await request<ApiResponse<Cart>>('/cart/items', {
-        method: 'POST',
-        body: JSON.stringify({ productId, quantity, variantId: variantId ?? null }),
-      })
-    ).data,
-
-  updateQuantity: async (itemId: number, quantity: number): Promise<Cart> =>
-    (
-      await request<ApiResponse<Cart>>(`/cart/items/${itemId}`, {
+      await request<ApiResponse<Cart>>('/cart/lines', {
+        ...init,
         method: 'PUT',
-        body: JSON.stringify({ quantity }),
+        body: JSON.stringify({ productId: line.productId, variantId: line.variantId ?? null, quantity: line.quantity }),
       })
     ).data,
 
-  removeItem: async (itemId: number): Promise<Cart> =>
-    (await request<ApiResponse<Cart>>(`/cart/items/${itemId}`, { method: 'DELETE' })).data,
+  // Xóa một dòng; dòng không tồn tại cũng không lỗi
+  removeCartLine: async (productId: number, variantId: number | null, init: RequestInit = {}): Promise<Cart> => {
+    const q = new URLSearchParams({ productId: String(productId) });
+    if (variantId != null) q.set('variantId', String(variantId));
+    return (await request<ApiResponse<Cart>>(`/cart/lines?${q.toString()}`, { ...init, method: 'DELETE' })).data;
+  },
 
-  clearCart: async (): Promise<Cart> =>
-    (await request<ApiResponse<Cart>>('/cart', { method: 'DELETE' })).data,
+  // Thay cả giỏ trên server (tối đa 100 dòng); dòng không hợp lệ bị bỏ qua
+  replaceCart: async (items: OrderLine[], init: RequestInit = {}): Promise<Cart> =>
+    (
+      await request<ApiResponse<Cart>>('/cart', {
+        ...init,
+        method: 'PUT',
+        body: JSON.stringify({ items }),
+      })
+    ).data,
 
-  // cartItemIds: chỉ tính các dòng được chọn; bỏ trống = cả giỏ
-  previewCheckout: async (voucherCode?: string, cartItemIds?: number[]): Promise<CheckoutPreview> =>
+  // Tính tiền cho đúng các dòng đang thanh toán
+  previewCheckout: async (voucherCode: string | undefined, items: OrderLine[]): Promise<CheckoutPreview> =>
     (
       await request<ApiResponse<CheckoutPreview>>('/checkout/preview', {
         method: 'POST',
-        body: JSON.stringify({
-          voucherCode: voucherCode || null,
-          cartItemIds: cartItemIds && cartItemIds.length > 0 ? cartItemIds : null,
-        }),
+        body: JSON.stringify({ voucherCode: voucherCode || null, items }),
       })
     ).data,
 

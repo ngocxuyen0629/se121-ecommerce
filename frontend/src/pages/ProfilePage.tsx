@@ -2,6 +2,7 @@ import { useState, useEffect, useMemo, type FC } from 'react';
 import { CheckCircle2 } from 'lucide-react';
 import { userService, mapBackendToUserProfile } from '../services/userService';
 import { getStoredCartCount, subscribeCartCount } from '../services/cartStorage';
+import { subscribeCartNotice } from '../services/cartSync';
 import type { UserProfile, ProfileNavItem } from '../types/profile';
 import { HomeHeader } from '../components/home/HomeHeader';
 import { ProfileBreadcrumb } from '../components/profile/ProfileBreadcrumb';
@@ -133,6 +134,16 @@ export const ProfilePage: FC<ProfilePageProps> = ({
   useEffect(() => {
     return subscribeCartCount(setCartCount);
   }, []);
+
+  // Đồng bộ giỏ nền gặp lỗi (vd mua lại sản phẩm đã ngừng bán): báo bằng toast
+  useEffect(
+    () =>
+      subscribeCartNotice((msg) => {
+        setToastMessage(msg);
+        setTimeout(() => setToastMessage(null), 3200);
+      }),
+    [],
+  );
 
   // Switch tab and immediately sync browser URL
   const handleSelectTab = (tabId: string, replace = false) => {
