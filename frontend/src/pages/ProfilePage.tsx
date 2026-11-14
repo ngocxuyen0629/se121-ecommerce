@@ -10,7 +10,6 @@ import { ProfileSidebar } from '../components/profile/ProfileSidebar';
 import { PersonalInfoSection } from '../components/profile/PersonalInfoSection';
 import { OrderManagementSection } from '../components/profile/OrderManagementSection';
 import { AddressBookSection } from '../components/profile/subviews/AddressBookSection';
-import { PlaceholderSection } from '../components/profile/subviews/PlaceholderSection';
 import { ProfileFooter } from '../components/profile/ProfileFooter';
 import './ProfilePage.css';
 import { authService } from '../services/authService';
@@ -28,14 +27,13 @@ interface ProfilePageProps {
   onNavigateVendorRegister?: () => void;
 }
 
-// Tab "Ví voucher & Điểm thưởng" (hạng VIP, điểm, nhiệm vụ, quà) đang tạm ẩn vì toàn bộ là dữ liệu mẫu:
-// chưa có backend tích điểm / loyalty. Giữ lại component trong components/profile/vouchers,
-// khi có backend thì thêm lại mục điều hướng và case render. Link cũ trỏ tới tab này được chuyển về tab mặc định.
-const HIDDEN_PROFILE_TABS = ['vouchers'];
+// Chỉ giữ các tab có backend thật. Link cũ trỏ tới tab đã gỡ (voucher/điểm thưởng, yêu thích,
+// nhật ký truy xuất đã lưu) được chuyển về tab mặc định.
+const PROFILE_TABS = ['personal_info', 'orders', 'addresses'];
 const DEFAULT_PROFILE_TAB = 'personal_info';
 
 const resolveTab = (tab: string): string =>
-  HIDDEN_PROFILE_TABS.includes(tab) ? DEFAULT_PROFILE_TAB : tab;
+  PROFILE_TABS.includes(tab) ? tab : DEFAULT_PROFILE_TAB;
 
 const getTabFromUrl = (fallback: string = DEFAULT_PROFILE_TAB): string => {
   const params = new URLSearchParams(window.location.search);
@@ -172,11 +170,11 @@ export const ProfilePage: FC<ProfilePageProps> = ({
     return () => window.removeEventListener('popstate', handlePopState);
   }, [initialTab, onTabChange]);
 
-  // Ensure current URL reflects the active tab (kể cả khi link trỏ tới tab đang ẩn)
+  // Ensure current URL reflects the active tab (kể cả khi link trỏ tới tab đã gỡ)
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     const urlTab = params.get('tab');
-    if (!urlTab || HIDDEN_PROFILE_TABS.includes(urlTab)) {
+    if (!urlTab || !PROFILE_TABS.includes(urlTab)) {
       window.history.replaceState(
         { page: 'profile', tab: activeNavId },
         '',
@@ -221,17 +219,6 @@ export const ProfilePage: FC<ProfilePageProps> = ({
           ? { text: `${user.addresses.length} địa chỉ`, variant: 'tag-gray' }
           : undefined,
       },
-      // Mục 'vouchers' (Ví voucher & Điểm thưởng) tạm ẩn cho tới khi có backend loyalty — xem HIDDEN_PROFILE_TABS
-      {
-        id: 'farms',
-        label: 'Yêu thích',
-        icon: 'heart',
-      },
-      {
-        id: 'traceability',
-        label: 'Nhật ký truy xuất đã lưu',
-        icon: 'file-text',
-      },
       {
         id: 'logout',
         label: 'Đăng xuất',
@@ -247,28 +234,15 @@ export const ProfilePage: FC<ProfilePageProps> = ({
     personal_info: 'Thông tin cá nhân',
     orders: 'Đơn hàng',
     addresses: 'Địa chỉ',
-    farms: 'Yêu thích',
-    traceability: 'Nhật ký truy xuất đã lưu',
   };
 
   const currentTabLabel = tabBreadcrumbLabels[activeNavId] || 'Thông tin tài khoản';
 
   const renderActiveSection = () => {
     switch (activeNavId) {
-      case 'personal_info':
-        return (
-          <PersonalInfoSection
-            user={user}
-            onShowToast={showToast}
-            onUserUpdated={(updated) => setUser(updated)}
-          />
-        );
       case 'orders':
         return (
-          <OrderManagementSection
-            user={user}
-            onShowToast={showToast}
-          />
+          <OrderManagementSection onShowToast={showToast} />
         );
       case 'addresses':
         return (
@@ -280,11 +254,10 @@ export const ProfilePage: FC<ProfilePageProps> = ({
         );
       default:
         return (
-          <PlaceholderSection
-            sectionId={activeNavId}
+          <PersonalInfoSection
             user={user}
-            onBackToOrders={() => handleSelectTab('orders')}
             onShowToast={showToast}
+            onUserUpdated={(updated) => setUser(updated)}
           />
         );
     }

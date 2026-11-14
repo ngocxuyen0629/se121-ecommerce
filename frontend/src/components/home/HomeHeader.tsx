@@ -2,7 +2,6 @@ import { useEffect, useRef, useState, type FC, type MouseEvent as ReactMouseEven
 import {
   MapPin,
   Search,
-  Bell,
   Package,
   ShoppingBag,
   User as UserIcon,
@@ -32,7 +31,6 @@ const NAV_ITEMS = [
   { id: 'home', label: 'Trang chủ' },
   { id: 'danh-muc', label: 'Danh mục' },
   { id: 'truy-xuat', label: 'Truy xuất nguồn gốc' },
-  { id: 'khuyen-mai', label: 'Khuyến mãi' },
   { id: 've-chung-toi', label: 'Về chúng tôi' },
 ];
 
@@ -103,7 +101,6 @@ export const HomeHeader: FC<HomeHeaderProps> = ({
   const catDropdownTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   // --- Tính năng từ feat/home: Notifications, Address, Click outside ---
-  const [showNotifications, setShowNotifications] = useState(false);
   const [showLocationDropdown, setShowLocationDropdown] = useState(false);
   const [addresses, setAddresses] = useState<AddressItem[]>([]);
   const [selectedAddress, setSelectedAddress] = useState<AddressItem | null>(null);
@@ -121,7 +118,6 @@ export const HomeHeader: FC<HomeHeaderProps> = ({
   const isAdmin = Boolean(currentUser) && hasRole(roleSource, 'ADMIN');
 
   const userWrapperRef = useRef<HTMLDivElement>(null);
-  const notifWrapperRef = useRef<HTMLDivElement>(null);
   const locationWrapperRef = useRef<HTMLDivElement>(null);
 
   // Đăng xuất thì xóa danh sách địa chỉ (điều chỉnh state ngay trong lúc render)
@@ -161,9 +157,6 @@ export const HomeHeader: FC<HomeHeaderProps> = ({
       const target = e.target as Node;
       if (userWrapperRef.current && !userWrapperRef.current.contains(target)) {
         setShowUserDropdown(false);
-      }
-      if (notifWrapperRef.current && !notifWrapperRef.current.contains(target)) {
-        setShowNotifications(false);
       }
       if (locationWrapperRef.current && !locationWrapperRef.current.contains(target)) {
         setShowLocationDropdown(false);
@@ -305,7 +298,6 @@ export const HomeHeader: FC<HomeHeaderProps> = ({
               onClick={() => {
                 setShowLocationDropdown((prev) => !prev);
                 setShowUserDropdown(false);
-                setShowNotifications(false);
               }}
               title={
                 currentUser
@@ -591,59 +583,7 @@ export const HomeHeader: FC<HomeHeaderProps> = ({
             {/* Khu vực tài khoản / thông báo cá nhân */}
             {currentUser ? (
               <>
-                {/* 1. Notifications với dropdown */}
-                <div className="home-header__notif-wrapper" ref={notifWrapperRef}>
-                  <button
-                    type="button"
-                    className="home-header__action-icon"
-                    aria-label="Thông báo"
-                    title="Thông báo"
-                    onClick={() => {
-                      setShowNotifications((prev) => !prev);
-                      setShowUserDropdown(false);
-                    }}
-                  >
-                    <Bell size={20} />
-                    <span className="home-header__badge">3</span>
-                  </button>
-
-                  {showNotifications && (
-                    <div className="home-header__dropdown-menu home-header__notif-dropdown">
-                      <div className="home-header__dropdown-header">
-                        <p className="home-header__dropdown-name">Thông báo của bạn</p>
-                        <p className="home-header__dropdown-email">3 thông báo mới chưa đọc</p>
-                      </div>
-                      <div className="home-header__notif-list">
-                        <div className="home-header__notif-item">
-                          <span className="home-header__notif-dot" />
-                          <div className="home-header__notif-content">
-                            <p className="home-header__notif-title">Đơn hàng #DH-2024-8849</p>
-                            <p className="home-header__notif-desc">Đơn hàng nông sản đang trên đường giao tới bạn.</p>
-                            <span className="home-header__notif-time">15 phút trước</span>
-                          </div>
-                        </div>
-                        <div className="home-header__notif-item">
-                          <span className="home-header__notif-dot" />
-                          <div className="home-header__notif-content">
-                            <p className="home-header__notif-title">Ưu đãi mùa vụ 15%</p>
-                            <p className="home-header__notif-desc">Mã GIAM15 áp dụng cho tất cả trái cây miền Tây.</p>
-                            <span className="home-header__notif-time">2 giờ trước</span>
-                          </div>
-                        </div>
-                        <div className="home-header__notif-item">
-                          <span className="home-header__notif-dot" />
-                          <div className="home-header__notif-content">
-                            <p className="home-header__notif-title">Chào mừng thành viên mới!</p>
-                            <p className="home-header__notif-desc">Bạn đã nhận được voucher 50.000đ cho đơn đầu tiên.</p>
-                            <span className="home-header__notif-time">1 ngày trước</span>
-                          </div>
-                        </div>
-                      </div>
-                    </div>
-                  )}
-                </div>
-
-                {/* 2. My Orders */}
+                {/* 1. My Orders */}
                 <button
                   type="button"
                   className="home-header__action-icon"
@@ -654,7 +594,7 @@ export const HomeHeader: FC<HomeHeaderProps> = ({
                   <Package size={20} />
                 </button>
 
-                {/* 3. Shopping Cart */}
+                {/* 2. Shopping Cart */}
                 <button
                   type="button"
                   className={`home-header__action-icon ${isCartPage ? 'home-header__action-icon--active' : ''}`}
@@ -666,7 +606,7 @@ export const HomeHeader: FC<HomeHeaderProps> = ({
                   {cartCount > 0 && <span className="home-header__badge">{cartCount}</span>}
                 </button>
 
-                {/* 4. Logged User Avatar & Dropdown */}
+                {/* 3. Logged User Avatar & Dropdown */}
                 <div className="home-header__user-wrapper" ref={userWrapperRef}>
                   <div className="home-header__logged-user">
                     <button
@@ -674,7 +614,6 @@ export const HomeHeader: FC<HomeHeaderProps> = ({
                       className="home-header__user-btn"
                       onClick={() => {
                         setShowUserDropdown((prev) => !prev);
-                        setShowNotifications(false);
                       }}
                     >
                       <div className="home-header__avatar">

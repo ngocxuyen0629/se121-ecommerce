@@ -12,7 +12,6 @@ import {
   Headphones,
   PhoneCall,
   Camera,
-  Award,
   Store,
   ArrowRight,
 } from 'lucide-react';
@@ -39,14 +38,6 @@ export const ProfileSidebar: FC<ProfileSidebarProps> = ({
   onStartSelling,
 }) => {
   const isVendor = hasRole(user, 'VENDOR');
-
-  // Calculate progress percentage for loyalty tier
-  const totalTierRange = user.maxPointsForTier - user.minPointsForTier;
-  const currentProgress = user.points - user.minPointsForTier;
-  const progressPercent = Math.min(
-    Math.max(Math.round((currentProgress / totalTierRange) * 100), 10),
-    100
-  );
 
   const getIcon = (iconName: string) => {
     switch (iconName) {
@@ -115,40 +106,9 @@ export const ProfileSidebar: FC<ProfileSidebarProps> = ({
           <div className="profile-sidebar__user-details">
             <h3 className="profile-sidebar__user-name">{user.name || user.email || 'Khách hàng'}</h3>
             <p className="profile-sidebar__user-phone">{user.phone || user.email}</p>
-            <div className="profile-sidebar__tier-badge">
-              <Award size={13} className="profile-sidebar__tier-icon" />
-              <span>{user.tier} ({(user.points ?? 0).toLocaleString('vi-VN')} điểm)</span>
-            </div>
           </div>
         </div>
 
-        {/* Tier Progress bar */}
-        <div className="profile-sidebar__progress-section">
-          <div className="profile-sidebar__progress-labels">
-            <span className="profile-sidebar__progress-current">
-              Hạng hiện tại: <strong>{user.tier}</strong>
-            </span>
-            <span className="profile-sidebar__progress-target">
-              Lên {user.nextTier} ({user.pointsNeeded} đ nữa)
-            </span>
-          </div>
-
-          <div className="profile-sidebar__progress-track">
-            <div
-              className="profile-sidebar__progress-fill"
-              style={{ width: `${progressPercent}%` }}
-              role="progressbar"
-              aria-valuenow={user.points}
-              aria-valuemin={user.minPointsForTier}
-              aria-valuemax={user.maxPointsForTier}
-            />
-          </div>
-
-          <div className="profile-sidebar__progress-limits">
-            <span>{user.minPointsForTier.toLocaleString('vi-VN')} điểm</span>
-            <span>{user.maxPointsForTier.toLocaleString('vi-VN')} điểm</span>
-          </div>
-        </div>
       </div>
 
       {/* 2. Navigation Menu */}
@@ -256,7 +216,6 @@ export const ProfileSidebar: FC<ProfileSidebarProps> = ({
         <a href="tel:19006868" className="profile-sidebar__support-call-btn">
           <PhoneCall size={15} />
           <span className="profile-sidebar__support-number">1900 6868</span>
-          <span className="profile-sidebar__support-tag">Miễn cước VIP</span>
         </a>
       </div>
     </aside>

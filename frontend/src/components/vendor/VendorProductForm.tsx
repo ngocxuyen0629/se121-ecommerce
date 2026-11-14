@@ -2,7 +2,6 @@ import { useRef, useState, type FC, type FormEvent } from 'react';
 import { ArrowLeft, BadgeCheck, ImagePlus, LoaderCircle, Plus, Star, Trash2, X } from 'lucide-react';
 import { formatVnd, type Category } from '../../services/shoppingService';
 import { uploadService } from '../../services/uploadService';
-import { VENDOR_PRODUCTS_MOCK } from '../../services/vendorProductService';
 import {
   CERTIFICATION_LABEL,
   CERT_LINK_STATUS_LABEL,
@@ -263,9 +262,7 @@ export const VendorProductForm: FC<VendorProductFormProps> = ({
       try {
         urls.push((await uploadService.upload(file, 'PRODUCT_IMAGE')).url);
       } catch (err) {
-        // Chế độ xem thử: không có backend/Cloudinary thì hiển thị ảnh cục bộ
-        if (VENDOR_PRODUCTS_MOCK) urls.push(URL.createObjectURL(file));
-        else setFormError(err instanceof Error ? err.message : 'Tải ảnh thất bại');
+        setFormError(err instanceof Error ? err.message : 'Tải ảnh thất bại');
       }
     }
     setForm((f) => ({ ...f, imageUrls: [...f.imageUrls, ...urls].slice(0, MAX_IMAGES) }));

@@ -475,7 +475,6 @@ export const CheckoutPage: FC<CheckoutPageProps> = ({
   const total = serverTotal !== null
     ? serverTotal
     : Math.max(0, subtotal + shippingFee - voucherDiscount);
-  const points = Math.max(0, Math.floor(total / 10000));
 
   // Current Address Display
   const currentAddress = addresses.find((a) => a.id === selectedAddressId) ?? null;
@@ -1007,12 +1006,6 @@ export const CheckoutPage: FC<CheckoutPageProps> = ({
                     (Đã bao gồm thuế VAT)
                   </div>
                 </div>
-              </div>
-
-              {/* Member points */}
-              <div className="checkout-member-points">
-                <Sprout size={16} />
-                <span>Điểm tích lũy thành viên: +{points} điểm Sen Xanh</span>
               </div>
 
               {/* Big CTA */}

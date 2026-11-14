@@ -1,6 +1,5 @@
 import { useState, type FC, type FormEvent } from 'react';
 import { User, Lock, Eye, EyeOff, ArrowRight, Gift, Check } from 'lucide-react';
-import { SocialLogin } from './SocialLogin';
 import { TrustBadges } from './TrustBadges';
 import type { AuthTab, RegisterFormData } from '../../types/auth';
 import './RegisterForm.css';
@@ -9,14 +8,12 @@ interface RegisterFormProps {
   activeTab: AuthTab;
   onTabChange: (tab: AuthTab) => void;
   onSubmit?: (data: RegisterFormData) => void;
-  onGoogleLogin?: () => void;
 }
 
 export const RegisterForm: FC<RegisterFormProps> = ({
   activeTab,
   onTabChange,
   onSubmit,
-  onGoogleLogin,
 }) => {
   const [formData, setFormData] = useState<RegisterFormData>({
     fullName: '',
@@ -79,7 +76,6 @@ export const RegisterForm: FC<RegisterFormProps> = ({
           onClick={() => onTabChange('register')}
         >
           <span>Đăng ký tài khoản</span>
-          <span className="auth-tabs__badge">+50K</span>
           {activeTab === 'register' && <div className="auth-tabs__indicator" />}
         </button>
       </div>
@@ -222,7 +218,6 @@ export const RegisterForm: FC<RegisterFormProps> = ({
       </form>
 
       {/* Social Login with Google */}
-      <SocialLogin onGoogleLogin={onGoogleLogin} isLoading={isSubmitting} />
 
       <TrustBadges />
     </div>

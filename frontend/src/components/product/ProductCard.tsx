@@ -1,6 +1,6 @@
 import type { FC, MouseEvent } from 'react';
 import { Heart, Leaf, Plus, Check, Store } from 'lucide-react';
-import type { ProductItemData } from '../../data/mockProductsData';
+import type { ProductItemData } from '../../types/productItem';
 import { formatVnd } from '../../services/shoppingService';
 import './ProductCard.css';
 

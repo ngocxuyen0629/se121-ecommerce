@@ -155,8 +155,7 @@ function App() {
   const [routeInfo, setRouteInfo] = useState<RouteInfo>(parseInitialRoute);
 
   // Quản lý session người dùng thống nhất toàn app:
-  // Nếu đã đăng nhập thì lấy user thật từ storage. Nếu chưa đăng nhập và chưa bấm Đăng xuất,
-  // mặc định dùng tài khoản demo (Nguyễn Thị Mai) khớp 100% với giao diện ảnh 2.
+  // Đã đăng nhập thì lấy user thật từ storage, chưa đăng nhập thì là khách (null).
   const [currentUser, setCurrentUser] = useState<{ fullName?: string; email?: string; role?: string; roles?: string[] } | null>(() => {
     const token = localStorage.getItem('accessToken') || sessionStorage.getItem('accessToken');
     const savedUserStr = localStorage.getItem('user') || sessionStorage.getItem('user');

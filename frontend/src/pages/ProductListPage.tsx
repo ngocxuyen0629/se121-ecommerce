@@ -9,7 +9,7 @@ import { ProductCard } from '../components/product/ProductCard';
 import { ProductPolicyBanner } from '../components/product/ProductPolicyBanner';
 import { ProductPagination } from '../components/product/ProductPagination';
 import type { SidebarOption } from '../components/product/ProductSidebarFilter';
-import type { ProductItemData } from '../data/mockProductsData';
+import type { ProductItemData } from '../types/productItem';
 import { shoppingService, isLoggedIn, type ProductSummary } from '../services/shoppingService';
 import { useStoreCategories } from '../hooks/useStoreCategories';
 import { toProductCard } from '../utils/productCard';
@@ -228,8 +228,6 @@ export const ProductListPage: FC<ProductListPageProps> = ({
   const [priceRadio, setPriceRadio] = useState<string>('all');
   const [minPriceInput, setMinPriceInput] = useState<string>('');
   const [maxPriceInput, setMaxPriceInput] = useState<string>('');
-  const [selectedHarvests, setSelectedHarvests] = useState<string[]>([]);
-  const [selectedPackagings, setSelectedPackagings] = useState<string[]>([]);
 
   // 5. Interactive states (Favorites, Quick View, Policy Modal, Toast)
   const [favorites, setFavorites] = useState<Record<number, boolean>>({});
@@ -288,8 +286,6 @@ export const ProductListPage: FC<ProductListPageProps> = ({
     setPriceRadio('all');
     setMinPriceInput('');
     setMaxPriceInput('');
-    setSelectedHarvests([]);
-    setSelectedPackagings([]);
     setOverrideCatId('all');
     setCurrentPage(1);
     if (onNavigateProducts) {
@@ -361,12 +357,6 @@ export const ProductListPage: FC<ProductListPageProps> = ({
         if (p.price < min || p.price > max) return false;
       }
 
-      // Harvest status
-      if (selectedHarvests.length > 0 && p.harvestStatus && !selectedHarvests.includes(p.harvestStatus)) return false;
-
-      // Packaging
-      if (selectedPackagings.length > 0 && p.packaging && !selectedPackagings.includes(p.packaging)) return false;
-
       return true;
     }).sort((a, b) => {
       if (sortOrder === 'popular') return (b.reviewCount ?? 100) - (a.reviewCount ?? 100);
@@ -385,8 +375,6 @@ export const ProductListPage: FC<ProductListPageProps> = ({
     priceRadio,
     minPriceInput,
     maxPriceInput,
-    selectedHarvests,
-    selectedPackagings,
     sortOrder,
   ]);
 
@@ -539,18 +527,6 @@ export const ProductListPage: FC<ProductListPageProps> = ({
             onMinPriceChange={setMinPriceInput}
             onMaxPriceChange={setMaxPriceInput}
             onApplyCustomPrice={handlePriceApply}
-            selectedHarvests={selectedHarvests}
-            onToggleHarvest={(id) => {
-              setSelectedHarvests((prev) =>
-                prev.includes(id) ? prev.filter((i) => i !== id) : [...prev, id]
-              );
-            }}
-            selectedPackagings={selectedPackagings}
-            onTogglePackaging={(id) => {
-              setSelectedPackagings((prev) =>
-                prev.includes(id) ? prev.filter((i) => i !== id) : [...prev, id]
-              );
-            }}
             onResetFilters={handleResetFilters}
           />
 

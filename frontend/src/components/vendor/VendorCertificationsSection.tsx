@@ -12,7 +12,7 @@ import {
   X,
 } from 'lucide-react';
 import { uploadService } from '../../services/uploadService';
-import { VENDOR_CERTS_MOCK, vendorCertificationService } from '../../services/vendorCertificationService';
+import { vendorCertificationService } from '../../services/vendorCertificationService';
 import {
   CERTIFICATION_LABEL,
   CERT_STATUS_LABEL,
@@ -138,9 +138,7 @@ const CertForm: FC<CertFormProps> = ({ cert, onClose, onSubmit }) => {
       const uploaded = await uploadService.upload(file, 'CERTIFICATION');
       setForm((f) => ({ ...f, documentUrl: uploaded.url, documentName: uploaded.fileName }));
     } catch (err) {
-      // Chế độ xem thử: không có backend/Cloudinary thì dùng tệp cục bộ
-      if (VENDOR_CERTS_MOCK) setForm((f) => ({ ...f, documentUrl: URL.createObjectURL(file), documentName: file.name }));
-      else setFormError(err instanceof Error ? err.message : 'Tải tệp thất bại');
+      setFormError(err instanceof Error ? err.message : 'Tải tệp thất bại');
     } finally {
       setUploading(false);
       setErrors((e) => ({ ...e, documentUrl: undefined }));
@@ -501,12 +499,6 @@ export const VendorCertificationsSection: FC = () => {
           <Plus size={16} /> Nộp chứng nhận
         </button>
       </header>
-
-      {VENDOR_CERTS_MOCK && (
-        <div className="vprod-mock-note">
-          Đang dùng <strong>dữ liệu mẫu</strong> để xem giao diện — thay đổi sẽ mất khi tải lại trang.
-        </div>
-      )}
 
       {!loading && certs.length > 0 && (
         <div className="vcert-summary">

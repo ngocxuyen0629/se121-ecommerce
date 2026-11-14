@@ -3,7 +3,7 @@ import { shoppingService, UNIT_LABELS, CERT_LABELS } from '../../services/shoppi
 import { Sparkles } from 'lucide-react';
 import './SeasonalProducts.css';
 import { ProductCard } from '../product/ProductCard';
-import type { ProductItemData } from '../../data/mockProductsData';
+import type { ProductItemData } from '../../types/productItem';
 
 interface SeasonalProductsProps {
   onAddToCart?: (productName: string, productId?: number, imageUrl?: string, price?: number, unit?: string) => void;

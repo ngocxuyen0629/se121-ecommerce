@@ -7,7 +7,7 @@ import {
   isLoggedIn,
   type ProductSummary,
 } from '../../services/shoppingService';
-import type { ProductItemData } from '../../data/mockProductsData';
+import type { ProductItemData } from '../../types/productItem';
 import { ProductCard } from '../product/ProductCard';
 import '../home/SeasonalProducts.css';
 

@@ -6,7 +6,6 @@ import { RecommendedProducts } from '../components/ai/RecommendedProducts';
 import { CategoryList } from '../components/home/CategoryList';
 import { SeasonalProducts } from '../components/home/SeasonalProducts';
 import { TraceabilitySection } from '../components/home/TraceabilitySection';
-import { FlashDeals } from '../components/home/FlashDeals';
 import { FarmerStories } from '../components/home/FarmerStories';
 import { HomeFooter } from '../components/home/HomeFooter';
 import { CheckCircle2 } from 'lucide-react';
@@ -196,7 +195,6 @@ export const HomePage: FC<HomePageProps> = ({
           onSelectProduct={onNavigateProductDetail}
         />
         <TraceabilitySection onLookup={onNavigateTrace} />
-        <FlashDeals onAddToCart={handleAddToCart} />
         <FarmerStories />
       </main>
 
