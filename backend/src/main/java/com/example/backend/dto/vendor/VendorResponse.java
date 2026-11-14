@@ -34,4 +34,6 @@ public class VendorResponse {
     private VendorStatus status;
     private String rejectionReason;
     private LocalDateTime createdAt;
+    // Số đơn con còn đang xử lý (chỉ điền ở API admin; null ở các API khác)
+    private Long openOrderCount;
 }

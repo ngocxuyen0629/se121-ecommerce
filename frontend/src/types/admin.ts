@@ -28,6 +28,8 @@ export interface VendorItem {
   status: VendorStatus;
   createdAt: string;
   rejectionReason: string | null;
+  /** Số đơn con còn đang xử lý (PENDING/CONFIRMED/PROCESSING/SHIPPING); null nếu backend không trả */
+  openOrderCount: number | null;
 }
 
 export type CertificationType = 'VIETGAP' | 'GLOBALGAP' | 'OCOP' | 'ORGANIC';

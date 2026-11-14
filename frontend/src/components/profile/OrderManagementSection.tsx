@@ -378,8 +378,8 @@ export const OrderManagementSection: FC<OrderManagementSectionProps> = ({
     }
   };
 
-  const handleReviewSubmit = (stars: number) => {
-    onShowToast(`Đã gửi đánh giá ${stars} sao thành công! Nhận +20 điểm Sen Xanh.`);
+  const handleReviewSubmit = (count: number) => {
+    onShowToast(`Đã gửi đánh giá cho ${count} sản phẩm. Cảm ơn bạn!`);
   };
 
   // Lỗi được ném lại để modal hiện thông báo; thành công thì đóng modal và tải lại danh sách

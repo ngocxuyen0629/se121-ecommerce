@@ -9,6 +9,7 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 
 import java.time.LocalDateTime;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 
@@ -29,6 +30,17 @@ public interface VendorOrderRepository extends JpaRepository<VendorOrder, Long> 
     // Số đơn con theo trạng thái của một nhà vườn (cho các tab lọc)
     @Query("select vo.status, count(vo) from VendorOrder vo where vo.vendor.id = :vendorId group by vo.status")
     List<Object[]> countByStatus(Long vendorId);
+
+    // ===== Admin quản lý nhà vườn: số đơn con còn đang xử lý (PENDING/CONFIRMED/PROCESSING/SHIPPING) =====
+
+    // Một nhà vườn
+    @Query("select count(vo) from VendorOrder vo where vo.vendor.id = :vendorId and vo.status in :statuses")
+    long countByVendorIdAndStatusIn(Long vendorId, Collection<OrderStatus> statuses);
+
+    // Gom nhóm cho cả danh sách (tránh N+1): [vendorId, số đơn]; nhà vườn không có đơn sẽ không có dòng
+    @Query("select vo.vendor.id, count(vo) from VendorOrder vo where vo.vendor.id in :vendorIds "
+            + "and vo.status in :statuses group by vo.vendor.id")
+    List<Object[]> countByVendorIdsAndStatusIn(Collection<Long> vendorIds, Collection<OrderStatus> statuses);
 
     // ===== Báo cáo doanh thu (VendorRevenueService) =====
     // Doanh thu = subtotal - discountAmount của đơn con đã giao (DELIVERED), tính theo ngày giao deliveredAt; khoảng [start, end)

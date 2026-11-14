@@ -600,6 +600,12 @@ export const adminService = {
     return (res.data || []).map(mapVendor);
   },
 
+  /** GET /admin/vendors/{id} — hồ sơ mới nhất (kèm số đơn đang xử lý) */
+  getVendor: async (id: number): Promise<VendorItem> => {
+    const res = await request<ApiResponse<BackendVendorResponse>>(`/admin/vendors/${id}`);
+    return mapVendor(res.data);
+  },
+
   /**
    * PATCH /admin/vendors/{id}/approve | reject | lock | unlock.
    * Backend chỉ cho: duyệt/từ chối hồ sơ PENDING_APPROVAL, khóa gian hàng APPROVED, mở khóa LOCKED.
@@ -697,6 +703,7 @@ interface BackendVendorResponse {
   status: VendorStatus;
   rejectionReason?: string | null;
   createdAt?: string | null;
+  openOrderCount?: number | null;
 }
 
 const toCoord = (v: number | string | null | undefined): number | null => {
@@ -727,6 +734,7 @@ const mapVendor = (v: BackendVendorResponse): VendorItem => ({
   status: v.status,
   createdAt: v.createdAt || '',
   rejectionReason: v.rejectionReason ?? null,
+  openOrderCount: v.openOrderCount ?? null,
 });
 
 // ===== Chứng nhận: kiểu dữ liệu backend + ánh xạ =====
