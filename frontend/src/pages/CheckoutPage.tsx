@@ -137,9 +137,7 @@ export const CheckoutPage: FC<CheckoutPageProps> = ({
   const [addresses, setAddresses] = useState<AddressItem[]>([]);
   const [selectedAddressId, setSelectedAddressId] = useState<number | null>(null);
   const [tempAddressId, setTempAddressId] = useState<number | null>(null);
-  const [driverNote, setDriverNote] = useState(
-    'Gọi trước khi đến 10 phút, gửi bác bảo vệ tòa nhà nếu chưa kịp về.',
-  );
+  const [driverNote, setDriverNote] = useState('');
   const [showAddressModal, setShowAddressModal] = useState(false);
   const [isAddingNewAddress, setIsAddingNewAddress] = useState(false);
   const [newReceiverName, setNewReceiverName] = useState('');
@@ -256,7 +254,7 @@ export const CheckoutPage: FC<CheckoutPageProps> = ({
     setAddAddressError(null);
 
     const name = newReceiverName.trim();
-    const phone = newReceiverPhone.trim();
+    const phone = newReceiverPhone.replace(/\s+/g, '');
     const detail = newDetailAddress.trim();
 
     if (!name) {
@@ -292,27 +290,9 @@ export const CheckoutPage: FC<CheckoutPageProps> = ({
       setNewReceiverPhone('');
       setNewDetailAddress('');
       setNewIsDefault(false);
-    } catch {
-      // Local fallback if API fails or offline
-      const localId = Date.now();
-      const newAddr: AddressItem = {
-        id: localId,
-        receiverName: name,
-        receiverPhone: phone,
-        detailAddress: detail,
-        isDefault: newIsDefault || addresses.length === 0,
-      };
-      const updatedList = (newIsDefault || addresses.length === 0)
-        ? [newAddr, ...addresses.map((a) => ({ ...a, isDefault: false }))]
-        : [...addresses, newAddr];
-      setAddresses(updatedList);
-      setSelectedAddressId(localId);
-      setIsAddingNewAddress(false);
-      setShowAddressModal(false);
-      setNewReceiverName('');
-      setNewReceiverPhone('');
-      setNewDetailAddress('');
-      setNewIsDefault(false);
+    } catch (err) {
+      // Lưu thất bại: giữ nguyên modal và thông tin đã nhập để khách sửa rồi thử lại
+      setAddAddressError((err instanceof Error && err.message) || 'Không thể lưu địa chỉ. Vui lòng thử lại.');
     } finally {
       setIsSavingAddress(false);
     }
@@ -524,7 +504,7 @@ export const CheckoutPage: FC<CheckoutPageProps> = ({
         addressId: selectedAddressId,
         paymentMethod,
         voucherCode: voucher,
-        note: driverNote,
+        note: driverNote.trim() || undefined,
         items: lines,
         expectedTotal,
       };
@@ -911,7 +891,7 @@ export const CheckoutPage: FC<CheckoutPageProps> = ({
                 <input
                   type="text"
                   className="voucher-code-input"
-                  placeholder="Nhập mã voucher (vd: BIEPXANH20)"
+                  placeholder="Nhập mã voucher"
                   value={voucherCode}
                   disabled={voucherApplied}
                   onChange={(e) => {
