@@ -61,6 +61,9 @@ public class PaymentService {
         payment.setTransferContent(memoFor(order.getOrderCode()));
     }
 
+    // Mã giao dịch tạm khi admin xác nhận tay mà không nhập mã thật
+    private static final String MANUAL_TXN_PREFIX = "MANUAL-";
+
     static String memoFor(String orderCode) {
         return MEMO_PREFIX + orderCode.toUpperCase(Locale.ROOT).replaceAll("[^A-Z0-9]", "");
     }
@@ -122,6 +125,21 @@ public class PaymentService {
         if (txn.equals(payment.getTransactionCode()) || refundRepository.existsBySourceTransactionCode(txn)) {
             return result("DUPLICATE", "Giao dịch đã được ghi nhận trước đó", order.getOrderCode());
         }
+        // Admin đã xác nhận tay mà không nhập mã giao dịch: webhook đầu tiên báo đủ tiền chính là khoản đó,
+        // chỉ gắn mã giao dịch thật vào, không coi là chuyển trùng và không tạo yêu cầu hoàn tiền
+        if (payment.getStatus() == PaymentStatus.SUCCESS && isPlaceholderTransaction(payment)
+                && req.getAmount().compareTo(payment.getAmount()) >= 0
+                && !paymentRepository.existsByTransactionCode(txn)) {
+            payment.setTransactionCode(txn);
+            paymentRepository.save(payment);
+            WebhookResult matched = result("PAID", "Đã đối soát với xác nhận thủ công của quản trị viên", order.getOrderCode());
+            BigDecimal extra = req.getAmount().subtract(payment.getAmount());
+            if (extra.signum() > 0) {
+                matched.setMessage("Đã đối soát với xác nhận thủ công, phần chuyển dư đã tạo yêu cầu hoàn tiền");
+                return withRefund(matched, refundService.record(payment, RefundReason.OVERPAYMENT, extra, txn, req.getSenderName(), req.getSenderAccount()));
+            }
+            return matched;
+        }
         if (payment.getStatus() == PaymentStatus.SUCCESS || payment.getStatus() == PaymentStatus.REFUNDED) {
             // Đơn đã thanh toán bằng giao dịch khác: không ghi đè, khoản chuyển thêm được ghi nhận để hoàn lại
             log.warn("Đơn {} đã thanh toán nhưng nhận thêm giao dịch {} ({} VND)", order.getOrderCode(), txn, req.getAmount());
@@ -173,12 +191,16 @@ public class PaymentService {
         }
         String txn = transactionCode != null && !transactionCode.isBlank()
                 ? transactionCode.trim()
-                : "MANUAL-" + payment.getOrder().getOrderCode();
+                : MANUAL_TXN_PREFIX + payment.getOrder().getOrderCode();
         if (paymentRepository.existsByTransactionCode(txn)) {
             throw new IllegalArgumentException("Mã giao dịch đã được dùng cho đơn khác");
         }
         markPaid(payment, txn);
         return buildInfo(payment, false);
+    }
+
+    private static boolean isPlaceholderTransaction(Payment payment) {
+        return payment.getTransactionCode() != null && payment.getTransactionCode().startsWith(MANUAL_TXN_PREFIX);
     }
 
     private void markPaid(Payment payment, String transactionCode) {
