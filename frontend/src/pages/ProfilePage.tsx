@@ -10,10 +10,10 @@ import { ProfileSidebar } from '../components/profile/ProfileSidebar';
 import { PersonalInfoSection } from '../components/profile/PersonalInfoSection';
 import { OrderManagementSection } from '../components/profile/OrderManagementSection';
 import { AddressBookSection } from '../components/profile/subviews/AddressBookSection';
-import { PlaceholderSection } from '../components/profile/subviews/PlaceholderSection';
 import { ProfileFooter } from '../components/profile/ProfileFooter';
 import './ProfilePage.css';
 import { authService } from '../services/authService';
+import { getSessionUser } from '../utils/session';
 
 interface ProfilePageProps {
   onNavigateHome: () => void;
@@ -26,16 +26,16 @@ interface ProfilePageProps {
   currentUser?: { fullName?: string; email?: string } | null;
   onLogout?: () => void;
   onNavigateVendorRegister?: () => void;
+  onPayOrder?: (orderId: number) => void;
 }
 
-// Tab "Ví voucher & Điểm thưởng" (hạng VIP, điểm, nhiệm vụ, quà) đang tạm ẩn vì toàn bộ là dữ liệu mẫu:
-// chưa có backend tích điểm / loyalty. Giữ lại component trong components/profile/vouchers,
-// khi có backend thì thêm lại mục điều hướng và case render. Link cũ trỏ tới tab này được chuyển về tab mặc định.
-const HIDDEN_PROFILE_TABS = ['vouchers'];
+// Chỉ giữ các tab có backend thật. Link cũ trỏ tới tab đã gỡ (voucher/điểm thưởng, yêu thích,
+// nhật ký truy xuất đã lưu) được chuyển về tab mặc định.
+const PROFILE_TABS = ['personal_info', 'orders', 'addresses'];
 const DEFAULT_PROFILE_TAB = 'personal_info';
 
 const resolveTab = (tab: string): string =>
-  HIDDEN_PROFILE_TABS.includes(tab) ? DEFAULT_PROFILE_TAB : tab;
+  PROFILE_TABS.includes(tab) ? tab : DEFAULT_PROFILE_TAB;
 
 const getTabFromUrl = (fallback: string = DEFAULT_PROFILE_TAB): string => {
   const params = new URLSearchParams(window.location.search);
@@ -60,6 +60,7 @@ export const ProfilePage: FC<ProfilePageProps> = ({
   currentUser,
   onLogout,
   onNavigateVendorRegister,
+  onPayOrder,
 }) => {
   // Profile trống dùng khi chưa đăng nhập hoặc chưa có dữ liệu
   const emptyProfile: UserProfile = {
@@ -87,24 +88,17 @@ export const ProfilePage: FC<ProfilePageProps> = ({
 
   // Khởi tạo thông tin người dùng từ dữ liệu đăng nhập nếu có
   const [user, setUser] = useState<UserProfile>(() => {
-    const storedUser = localStorage.getItem('user') || sessionStorage.getItem('user');
-    if (storedUser) {
-      try {
-        const parsed = JSON.parse(storedUser);
-        return {
-          ...emptyProfile,
-          id: parsed.userId || 0,
-          name: parsed.fullName || parsed.email || '',
-          email: parsed.email || '',
-          phone: parsed.phoneNumber || '',
-          role: parsed.role || 'CUSTOMER',
-          roles: parsed.roles ?? [parsed.role || 'CUSTOMER'],
-        };
-      } catch {
-        return emptyProfile;
-      }
-    }
-    return emptyProfile;
+    const parsed = getSessionUser();
+    if (!parsed) return emptyProfile;
+    return {
+      ...emptyProfile,
+      id: parsed.userId || 0,
+      name: parsed.fullName || parsed.email || '',
+      email: parsed.email || '',
+      phone: parsed.phoneNumber || '',
+      role: (parsed.role || 'CUSTOMER') as UserProfile['role'],
+      roles: (parsed.roles ?? [parsed.role || 'CUSTOMER']) as UserProfile['roles'],
+    };
   });
 
   // Tải thông tin người dùng thực tế từ Backend khi đã đăng nhập
@@ -172,11 +166,11 @@ export const ProfilePage: FC<ProfilePageProps> = ({
     return () => window.removeEventListener('popstate', handlePopState);
   }, [initialTab, onTabChange]);
 
-  // Ensure current URL reflects the active tab (kể cả khi link trỏ tới tab đang ẩn)
+  // Ensure current URL reflects the active tab (kể cả khi link trỏ tới tab đã gỡ)
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     const urlTab = params.get('tab');
-    if (!urlTab || HIDDEN_PROFILE_TABS.includes(urlTab)) {
+    if (!urlTab || !PROFILE_TABS.includes(urlTab)) {
       window.history.replaceState(
         { page: 'profile', tab: activeNavId },
         '',
@@ -221,17 +215,6 @@ export const ProfilePage: FC<ProfilePageProps> = ({
           ? { text: `${user.addresses.length} địa chỉ`, variant: 'tag-gray' }
           : undefined,
       },
-      // Mục 'vouchers' (Ví voucher & Điểm thưởng) tạm ẩn cho tới khi có backend loyalty — xem HIDDEN_PROFILE_TABS
-      {
-        id: 'farms',
-        label: 'Yêu thích',
-        icon: 'heart',
-      },
-      {
-        id: 'traceability',
-        label: 'Nhật ký truy xuất đã lưu',
-        icon: 'file-text',
-      },
       {
         id: 'logout',
         label: 'Đăng xuất',
@@ -247,28 +230,15 @@ export const ProfilePage: FC<ProfilePageProps> = ({
     personal_info: 'Thông tin cá nhân',
     orders: 'Đơn hàng',
     addresses: 'Địa chỉ',
-    farms: 'Yêu thích',
-    traceability: 'Nhật ký truy xuất đã lưu',
   };
 
   const currentTabLabel = tabBreadcrumbLabels[activeNavId] || 'Thông tin tài khoản';
 
   const renderActiveSection = () => {
     switch (activeNavId) {
-      case 'personal_info':
-        return (
-          <PersonalInfoSection
-            user={user}
-            onShowToast={showToast}
-            onUserUpdated={(updated) => setUser(updated)}
-          />
-        );
       case 'orders':
         return (
-          <OrderManagementSection
-            user={user}
-            onShowToast={showToast}
-          />
+          <OrderManagementSection onShowToast={showToast} onPayOrder={onPayOrder} />
         );
       case 'addresses':
         return (
@@ -280,11 +250,10 @@ export const ProfilePage: FC<ProfilePageProps> = ({
         );
       default:
         return (
-          <PlaceholderSection
-            sectionId={activeNavId}
+          <PersonalInfoSection
             user={user}
-            onBackToOrders={() => handleSelectTab('orders')}
             onShowToast={showToast}
+            onUserUpdated={(updated) => setUser(updated)}
           />
         );
     }
@@ -314,7 +283,7 @@ export const ProfilePage: FC<ProfilePageProps> = ({
         }}
         currentUser={
           currentUser ||
-          (user.name || user.email ? { fullName: user.name, email: user.email } : null)
+          (getSessionUser() && (user.name || user.email) ? { fullName: user.name, email: user.email } : null)
         }
         onLogout={handleLogout}
         cartCount={cartCount}

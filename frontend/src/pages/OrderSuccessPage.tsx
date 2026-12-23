@@ -1,5 +1,5 @@
 import { useEffect, useState, type FC } from 'react';
-import { CheckCircle2, Check, Copy, XCircle } from 'lucide-react';
+import { CheckCircle2, Check, Clock, Copy, XCircle } from 'lucide-react';
 import { shoppingService, formatVnd, UNIT_LABELS, type Order } from '../services/shoppingService';
 import './ShoppingPages.css';
 
@@ -10,6 +10,9 @@ interface OrderSuccessPageProps {
 }
 
 const POLL_MS = 5000;
+
+const formatDeadline = (iso: string) =>
+  new Date(iso).toLocaleString('vi-VN', { hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit', year: 'numeric' });
 
 // Nút sao chép nhanh cho số tài khoản / số tiền / nội dung chuyển khoản
 const CopyButton: FC<{ value: string; label: string }> = ({ value, label }) => {
@@ -42,10 +45,11 @@ export const OrderSuccessPage: FC<OrderSuccessPageProps> = ({ orderId, onNavigat
       .catch((e) => setError(e instanceof Error ? e.message : 'Không tải được đơn hàng'));
   }, [orderId]);
 
+  // Đơn tự hủy do quá hạn vẫn giữ thanh toán PENDING, nên phải xét cả trạng thái đơn
+  const cancelled = order?.status === 'CANCELLED';
   // Đơn chuyển khoản chưa thanh toán: hỏi lại backend định kỳ, tiền về là cập nhật ngay (backend xác nhận qua webhook ngân hàng)
-  const isCancelled = order?.status === 'CANCELLED';
   const awaitingTransfer =
-    !isCancelled && order?.payment?.method === 'BANK_TRANSFER' && order.payment.status === 'PENDING';
+    !cancelled && order?.payment?.method === 'BANK_TRANSFER' && order.payment.status === 'PENDING';
   useEffect(() => {
     if (!awaitingTransfer) return;
     const timer = setInterval(() => {
@@ -59,13 +63,18 @@ export const OrderSuccessPage: FC<OrderSuccessPageProps> = ({ orderId, onNavigat
   return (
     <div className="shop-page">
       <div className="shop-card success-box">
-        {isCancelled ? <XCircle size={56} className="success-box__icon" /> : <CheckCircle2 size={56} className="success-box__icon" />}
-        <h2>{isCancelled ? 'Đơn hàng đã bị hủy' : 'Đặt hàng thành công!'}</h2>
-        {isCancelled && (
-          <div className="shop-error" role="status">
-            Đơn hàng này đã bị hủy nên không thể thanh toán. Vui lòng không chuyển khoản; nếu đã chuyển, hãy liên hệ cửa hàng để được hoàn tiền.
-          </div>
+        {cancelled ? (
+          <XCircle size={56} className="success-box__icon success-box__icon--cancelled" />
+        ) : awaitingTransfer ? (
+          <Clock size={56} className="success-box__icon" />
+        ) : (
+          order && <CheckCircle2 size={56} className="success-box__icon" />
         )}
+        <h2>
+          {!order
+            ? error ? 'Không tải được đơn hàng' : 'Đang tải đơn hàng...'
+            : cancelled ? 'Đơn hàng đã bị hủy' : awaitingTransfer ? 'Chờ thanh toán' : 'Đặt hàng thành công!'}
+        </h2>
         {error && <div className="shop-error">{error}</div>}
         {order && (
           <>
@@ -76,9 +85,9 @@ export const OrderSuccessPage: FC<OrderSuccessPageProps> = ({ orderId, onNavigat
                 Giao tới: {order.receiverName} · {order.receiverPhone}<br />
                 {order.shippingAddress}
               </p>
-              {order.items.map((i) => (
-                <div className="sum-line" key={i.productId}>
-                  <span>{i.productName} × {i.quantity} {UNIT_LABELS[i.unit] ?? i.unit}</span>
+              {order.items.map((i, idx) => (
+                <div className="sum-line" key={`${i.productId}-${i.variantId ?? 0}-${idx}`}>
+                  <span>{i.variantName ? `${i.productName} (${i.variantName})` : i.productName} × {i.quantity} {UNIT_LABELS[i.unit] ?? i.unit}</span>
                   <span>{formatVnd(i.lineTotal)}</span>
                 </div>
               ))}
@@ -104,7 +113,20 @@ export const OrderSuccessPage: FC<OrderSuccessPageProps> = ({ orderId, onNavigat
               </p>
             </div>
 
-            {pay?.method === 'BANK_TRANSFER' && pay.status === 'SUCCESS' && (
+            {cancelled && pay?.method === 'BANK_TRANSFER' && pay.status === 'PENDING' && (
+              <div className="bank-box bank-box--cancelled" role="status">
+                Đơn hàng không còn hiệu lực, vui lòng không chuyển khoản cho đơn này. Nếu bạn đã chuyển tiền, khoản tiền sẽ được
+                ghi nhận để hoàn lại cho bạn.
+              </div>
+            )}
+
+            {cancelled && pay?.method === 'BANK_TRANSFER' && pay.status === 'SUCCESS' && (
+              <div className="bank-box bank-box--cancelled" role="status">
+                Khoản thanh toán của đơn đã được ghi nhận để hoàn lại cho bạn.
+              </div>
+            )}
+
+            {!cancelled && pay?.method === 'BANK_TRANSFER' && pay.status === 'SUCCESS' && (
               <div className="bank-box bank-box--paid" role="status">
                 <CheckCircle2 size={20} /> Đã nhận thanh toán {formatVnd(pay.amount)}. Cảm ơn bạn!
               </div>
@@ -113,6 +135,11 @@ export const OrderSuccessPage: FC<OrderSuccessPageProps> = ({ orderId, onNavigat
             {awaitingTransfer && pay && (
               <div className="bank-box">
                 <h3>Quét mã để thanh toán</h3>
+                {pay.expiresAt && (
+                  <p className="bank-box__deadline">
+                    Vui lòng chuyển khoản trước <strong>{formatDeadline(pay.expiresAt)}</strong>. Quá hạn, đơn sẽ tự động bị hủy.
+                  </p>
+                )}
                 {pay.qrImage && <img className="bank-box__qr" src={pay.qrImage} alt="Mã VietQR thanh toán đơn hàng" />}
                 <p className="cart-row__meta">
                   Mở app ngân hàng, quét mã VietQR: số tiền và nội dung chuyển khoản được điền sẵn.

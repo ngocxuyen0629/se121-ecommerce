@@ -9,7 +9,7 @@ import { ProductCard } from '../components/product/ProductCard';
 import { ProductPolicyBanner } from '../components/product/ProductPolicyBanner';
 import { ProductPagination } from '../components/product/ProductPagination';
 import type { SidebarOption } from '../components/product/ProductSidebarFilter';
-import type { ProductItemData } from '../data/mockProductsData';
+import type { ProductItemData } from '../types/productItem';
 import { shoppingService, isLoggedIn, type ProductSummary } from '../services/shoppingService';
 import { useStoreCategories } from '../hooks/useStoreCategories';
 import { toProductCard } from '../utils/productCard';
@@ -18,6 +18,7 @@ import { addItem, resetCart, subscribeCartNotice } from '../services/cartSync';
 import { userService } from '../services/userService';
 import './ProductListPage.css';
 import { authService } from '../services/authService';
+import { getSessionUser, subscribeSessionEnded, updateSession } from '../utils/session';
 
 interface ProductListPageProps {
   categoryId?: number;
@@ -78,16 +79,7 @@ export const ProductListPage: FC<ProductListPageProps> = ({
   onNavigateProducts,
 }) => {
   // 1. User Session & Cart Count
-  const [currentUser, setCurrentUser] = useState<UserSession | null>(() => {
-    const token = localStorage.getItem('accessToken') || sessionStorage.getItem('accessToken');
-    const savedUserStr = localStorage.getItem('user') || sessionStorage.getItem('user');
-    if (!token || !savedUserStr) return null;
-    try {
-      return JSON.parse(savedUserStr);
-    } catch {
-      return null;
-    }
-  });
+  const [currentUser, setCurrentUser] = useState<UserSession | null>(() => getSessionUser());
   const [cartCount, setCartCount] = useState<number>(() => getStoredCartCount());
 
   useEffect(() => {
@@ -103,21 +95,13 @@ export const ProductListPage: FC<ProductListPageProps> = ({
           role: profile.role || prev?.role,
           roles: profile.roles ?? prev?.roles,
         }));
-        try {
-          const raw = localStorage.getItem('user') || sessionStorage.getItem('user');
-          const prevObj = raw ? JSON.parse(raw) : {};
-          const merged = { ...prevObj, fullName: profileName, name: profileName, email: profile.email || prevObj.email, role: profile.role || prevObj.role, roles: profile.roles ?? prevObj.roles };
-          if (localStorage.getItem('accessToken')) {
-            localStorage.setItem('user', JSON.stringify(merged));
-          } else {
-            sessionStorage.setItem('user', JSON.stringify(merged));
-          }
-        } catch {
-          // Bỏ qua: dữ liệu user trong storage hỏng thì giữ nguyên
-        }
+        updateSession({ userId: profile.id, fullName: profileName, name: profileName, email: profile.email, role: profile.role, roles: profile.roles });
       }
     }).catch(() => { });
   }, []);
+
+  // Hết phiên đăng nhập (401): đưa header về trạng thái khách
+  useEffect(() => subscribeSessionEnded(() => setCurrentUser(null)), []);
 
   useEffect(() => {
     return subscribeCartCount(setCartCount);
@@ -228,8 +212,6 @@ export const ProductListPage: FC<ProductListPageProps> = ({
   const [priceRadio, setPriceRadio] = useState<string>('all');
   const [minPriceInput, setMinPriceInput] = useState<string>('');
   const [maxPriceInput, setMaxPriceInput] = useState<string>('');
-  const [selectedHarvests, setSelectedHarvests] = useState<string[]>([]);
-  const [selectedPackagings, setSelectedPackagings] = useState<string[]>([]);
 
   // 5. Interactive states (Favorites, Quick View, Policy Modal, Toast)
   const [favorites, setFavorites] = useState<Record<number, boolean>>({});
@@ -288,8 +270,6 @@ export const ProductListPage: FC<ProductListPageProps> = ({
     setPriceRadio('all');
     setMinPriceInput('');
     setMaxPriceInput('');
-    setSelectedHarvests([]);
-    setSelectedPackagings([]);
     setOverrideCatId('all');
     setCurrentPage(1);
     if (onNavigateProducts) {
@@ -361,12 +341,6 @@ export const ProductListPage: FC<ProductListPageProps> = ({
         if (p.price < min || p.price > max) return false;
       }
 
-      // Harvest status
-      if (selectedHarvests.length > 0 && p.harvestStatus && !selectedHarvests.includes(p.harvestStatus)) return false;
-
-      // Packaging
-      if (selectedPackagings.length > 0 && p.packaging && !selectedPackagings.includes(p.packaging)) return false;
-
       return true;
     }).sort((a, b) => {
       if (sortOrder === 'popular') return (b.reviewCount ?? 100) - (a.reviewCount ?? 100);
@@ -385,8 +359,6 @@ export const ProductListPage: FC<ProductListPageProps> = ({
     priceRadio,
     minPriceInput,
     maxPriceInput,
-    selectedHarvests,
-    selectedPackagings,
     sortOrder,
   ]);
 
@@ -539,18 +511,6 @@ export const ProductListPage: FC<ProductListPageProps> = ({
             onMinPriceChange={setMinPriceInput}
             onMaxPriceChange={setMaxPriceInput}
             onApplyCustomPrice={handlePriceApply}
-            selectedHarvests={selectedHarvests}
-            onToggleHarvest={(id) => {
-              setSelectedHarvests((prev) =>
-                prev.includes(id) ? prev.filter((i) => i !== id) : [...prev, id]
-              );
-            }}
-            selectedPackagings={selectedPackagings}
-            onTogglePackaging={(id) => {
-              setSelectedPackagings((prev) =>
-                prev.includes(id) ? prev.filter((i) => i !== id) : [...prev, id]
-              );
-            }}
             onResetFilters={handleResetFilters}
           />
 

@@ -6,7 +6,6 @@ import { RecommendedProducts } from '../components/ai/RecommendedProducts';
 import { CategoryList } from '../components/home/CategoryList';
 import { SeasonalProducts } from '../components/home/SeasonalProducts';
 import { TraceabilitySection } from '../components/home/TraceabilitySection';
-import { FlashDeals } from '../components/home/FlashDeals';
 import { FarmerStories } from '../components/home/FarmerStories';
 import { HomeFooter } from '../components/home/HomeFooter';
 import { CheckCircle2 } from 'lucide-react';
@@ -17,6 +16,7 @@ import { addItem, resetCart, subscribeCartNotice } from '../services/cartSync';
 import { consumePendingSection } from '../utils/scrollToSection';
 import './HomePage.css';
 import { authService } from '../services/authService';
+import { getSessionUser, subscribeSessionEnded, updateSession } from '../utils/session';
 
 interface HomePageProps {
   onNavigateAuth: (tab: 'login' | 'register') => void;
@@ -44,20 +44,7 @@ export const HomePage: FC<HomePageProps> = ({
   onNavigateProductDetail,
   onNavigateTrace,
 }) => {
-  const [currentUser, setCurrentUser] = useState<UserSession | null>(() => {
-    const token = localStorage.getItem('accessToken') || sessionStorage.getItem('accessToken');
-    const savedUserStr = localStorage.getItem('user') || sessionStorage.getItem('user');
-
-    if (!token || !savedUserStr) {
-      return null;
-    }
-
-    try {
-      return JSON.parse(savedUserStr);
-    } catch {
-      return null;
-    }
-  });
+  const [currentUser, setCurrentUser] = useState<UserSession | null>(() => getSessionUser());
   const [cartCount, setCartCount] = useState<number>(() => getStoredCartCount());
   const [toastMessage, setToastMessage] = useState<string | null>(null);
 
@@ -76,23 +63,15 @@ export const HomePage: FC<HomePageProps> = ({
           role: profile.role || prev?.role,
           roles: profile.roles ?? prev?.roles,
         }));
-        try {
-          const raw = localStorage.getItem('user') || sessionStorage.getItem('user');
-          const prevObj = raw ? JSON.parse(raw) : {};
-          const merged = { ...prevObj, fullName: profileName, name: profileName, email: profile.email || prevObj.email, role: profile.role || prevObj.role, roles: profile.roles ?? prevObj.roles };
-          if (localStorage.getItem('accessToken')) {
-            localStorage.setItem('user', JSON.stringify(merged));
-          } else {
-            sessionStorage.setItem('user', JSON.stringify(merged));
-          }
-        } catch {
-          // Bỏ qua: dữ liệu user trong storage hỏng thì giữ nguyên
-        }
+        updateSession({ userId: profile.id, fullName: profileName, name: profileName, email: profile.email, role: profile.role, roles: profile.roles });
       }
     }).catch(() => {
       // Ignored if offline or session expired
     });
   }, []);
+
+  // Hết phiên đăng nhập (401): đưa header về trạng thái khách
+  useEffect(() => subscribeSessionEnded(() => setCurrentUser(null)), []);
 
   // Lắng nghe thay đổi số lượng giỏ hàng thời gian thực
   useEffect(() => {
@@ -196,7 +175,6 @@ export const HomePage: FC<HomePageProps> = ({
           onSelectProduct={onNavigateProductDetail}
         />
         <TraceabilitySection onLookup={onNavigateTrace} />
-        <FlashDeals onAddToCart={handleAddToCart} />
         <FarmerStories />
       </main>
 

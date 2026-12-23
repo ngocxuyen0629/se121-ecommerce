@@ -89,6 +89,9 @@ export interface BackendProductResponse {
   season: string;
   certifications?: string[];
   imageUrls?: string[];
+  // BigDecimal: có thể là số hoặc chuỗi; null = không giới hạn
+  stockQuantity?: number | string | null;
+  variants?: Array<{ id: number; name: string; stockQuantity?: number | string | null }> | null;
   status: 'AVAILABLE' | 'OUT_OF_STOCK' | 'SEASONAL' | 'HIDDEN';
   createdAt: string;
 }
@@ -98,7 +101,7 @@ export interface BackendCategoryResponse {
   name: string;
   slug: string;
   description: string;
-  imageUrl?: string;
+  imageUrl?: string | null;
   status?: 'ACTIVE' | 'INACTIVE';
   productCount?: number;
 }
@@ -109,11 +112,12 @@ export interface BackendVoucherResponse {
   description: string;
   discountType: DiscountType;
   discountValue: number;
-  minOrderAmount?: number;
-  maxDiscountAmount?: number;
-  startDate?: string;
-  expiryDate?: string;
-  usageLimit?: number;
+  // null = không giới hạn
+  minOrderAmount?: number | string | null;
+  maxDiscountAmount?: number | string | null;
+  startDate?: string | null;
+  expiryDate?: string | null;
+  usageLimit?: number | null;
   usedCount?: number;
   active: boolean;
 }
@@ -188,12 +192,23 @@ export const mapBackendProductToAdminItem = (p: BackendProductResponse): AdminPr
     slug: p.slug,
     description: p.description || '',
     price: p.price,
-    status: p.status === 'AVAILABLE' ? 'ACTIVE' : p.status === 'HIDDEN' ? 'INACTIVE' : 'OUT_OF_STOCK',
+    // SEASONAL vẫn đang bán (theo mùa)
+    status:
+      p.status === 'AVAILABLE' || p.status === 'SEASONAL'
+        ? 'ACTIVE'
+        : p.status === 'HIDDEN'
+        ? 'INACTIVE'
+        : 'OUT_OF_STOCK',
     unit: unitMap[p.unit] || 'kg',
     createdAt: p.createdAt || new Date().toISOString(),
     imageUrl: p.imageUrls?.[0] || 'https://images.unsplash.com/photo-1540420773420-3366772f4999?auto=format&fit=crop&w=400&q=80',
     certifications: p.certifications || [],
-    stockQuantity: 100,
+    stockQuantity: toNumberOrNull(p.stockQuantity),
+    variants: (p.variants || []).map((v) => ({
+      id: v.id,
+      name: v.name,
+      stockQuantity: toNumberOrNull(v.stockQuantity),
+    })),
     soldQuantity: 0,
   };
 };
@@ -202,14 +217,15 @@ export const mapBackendVoucherToAdminItem = (v: BackendVoucherResponse): AdminVo
   id: v.id,
   code: v.code,
   name: v.description || v.code,
+  description: v.description ?? null,
   discountType: v.discountType || 'PERCENT',
   discountValue: Number(v.discountValue) || 0,
-  minOrderAmount: Number(v.minOrderAmount) || 0,
-  maxDiscountAmount: Number(v.maxDiscountAmount) || 0,
-  startAt: v.startDate || new Date().toISOString(),
-  endAt: v.expiryDate || new Date().toISOString(),
-  // null = không giới hạn, biểu diễn bằng 0 ở giao diện
-  usageLimit: v.usageLimit ?? 0,
+  // Giữ nguyên null (= không giới hạn) để khi lưu lại không ghi đè bằng giá trị tự chế
+  minOrderAmount: toNumberOrNull(v.minOrderAmount),
+  maxDiscountAmount: toNumberOrNull(v.maxDiscountAmount),
+  startAt: v.startDate ?? null,
+  endAt: v.expiryDate ?? null,
+  usageLimit: v.usageLimit ?? null,
   usedCount: v.usedCount || 0,
   status: v.active ? 'ACTIVE' : 'PAUSED',
 });
@@ -311,6 +327,7 @@ export const adminService = {
       id: c.id,
       name: c.name,
       description: c.description || '',
+      imageUrl: c.imageUrl ?? null,
       status: c.status === 'INACTIVE' ? 'INACTIVE' : 'ACTIVE',
       productsCount: c.productCount || 0,
     }));
@@ -330,6 +347,7 @@ export const adminService = {
       id: c.id,
       name: c.name,
       description: c.description || '',
+      imageUrl: c.imageUrl ?? null,
       status: c.status === 'INACTIVE' ? 'INACTIVE' : 'ACTIVE',
       productsCount: 0,
     };
@@ -341,6 +359,7 @@ export const adminService = {
       body: JSON.stringify({
         name: data.name,
         description: data.description,
+        imageUrl: data.imageUrl,
         status: data.status,
       }),
     });
@@ -349,6 +368,7 @@ export const adminService = {
       id: c.id,
       name: c.name,
       description: c.description || '',
+      imageUrl: c.imageUrl ?? null,
       status: c.status === 'INACTIVE' ? 'INACTIVE' : 'ACTIVE',
       productsCount: c.productCount || 0,
     };
@@ -365,6 +385,7 @@ export const adminService = {
       id: c.id,
       name: c.name,
       description: c.description || '',
+      imageUrl: c.imageUrl ?? null,
       status: c.status === 'INACTIVE' ? 'INACTIVE' : 'ACTIVE',
       productsCount: c.productCount || 0,
     };
@@ -379,12 +400,22 @@ export const adminService = {
     const params = new URLSearchParams();
     if (categoryId && categoryId > 0) params.set('categoryId', String(categoryId));
     if (keyword) params.set('keyword', keyword);
-    params.set('size', '50');
+    params.set('size', '100'); // tối đa backend cho phép mỗi trang
 
-    const res = await request<ApiResponse<{ content: BackendProductResponse[] }>>(
-      `/admin/products?${params.toString()}`
-    );
-    return (res.data?.content || []).map(mapBackendProductToAdminItem);
+    // Tải hết các trang: trang admin lọc, tìm và đếm sản phẩm ngay trên trình duyệt
+    const items: AdminProductItem[] = [];
+    let page = 0;
+    let totalPages = 1;
+    while (page < totalPages) {
+      params.set('page', String(page));
+      const res = await request<ApiResponse<{ content: BackendProductResponse[]; totalPages: number }>>(
+        `/admin/products?${params.toString()}`
+      );
+      items.push(...(res.data?.content || []).map(mapBackendProductToAdminItem));
+      totalPages = res.data?.totalPages ?? 0;
+      page += 1;
+    }
+    return items;
   },
 
   toggleProductStatus: async (id: number, currentProduct: AdminProductItem): Promise<void> => {
@@ -414,11 +445,11 @@ export const adminService = {
         description: data.name,
         discountType: data.discountType,
         discountValue: data.discountValue,
-        minOrderAmount: data.minOrderAmount || null,
-        maxDiscountAmount: data.maxDiscountAmount || null,
+        minOrderAmount: data.minOrderAmount,
+        maxDiscountAmount: data.maxDiscountAmount,
         startDate: data.startAt,
         expiryDate: data.endAt,
-        usageLimit: data.usageLimit || null,
+        usageLimit: data.usageLimit,
         active: data.status === 'ACTIVE',
       }),
     });
@@ -431,14 +462,14 @@ export const adminService = {
       method: 'PUT',
       body: JSON.stringify({
         code: fullItem.code,
-        description: data.name || fullItem.name,
+        description: data.name !== undefined ? data.name : fullItem.description,
         discountType: data.discountType || fullItem.discountType,
         discountValue: data.discountValue !== undefined ? data.discountValue : fullItem.discountValue,
-        minOrderAmount: (data.minOrderAmount !== undefined ? data.minOrderAmount : fullItem.minOrderAmount) || null,
-        maxDiscountAmount: (data.maxDiscountAmount !== undefined ? data.maxDiscountAmount : fullItem.maxDiscountAmount) || null,
-        startDate: data.startAt || fullItem.startAt,
-        expiryDate: data.endAt || fullItem.endAt,
-        usageLimit: (data.usageLimit !== undefined ? data.usageLimit : fullItem.usageLimit) || null,
+        minOrderAmount: data.minOrderAmount !== undefined ? data.minOrderAmount : fullItem.minOrderAmount,
+        maxDiscountAmount: data.maxDiscountAmount !== undefined ? data.maxDiscountAmount : fullItem.maxDiscountAmount,
+        startDate: data.startAt !== undefined ? data.startAt : fullItem.startAt,
+        expiryDate: data.endAt !== undefined ? data.endAt : fullItem.endAt,
+        usageLimit: data.usageLimit !== undefined ? data.usageLimit : fullItem.usageLimit,
         active: nextStatus === 'ACTIVE',
       }),
     });

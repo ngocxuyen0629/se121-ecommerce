@@ -2,7 +2,7 @@ import { useRef, useState, type FC, type FormEvent } from 'react';
 import { ArrowLeft, BadgeCheck, ImagePlus, LoaderCircle, Plus, Star, Trash2, X } from 'lucide-react';
 import { formatVnd, type Category } from '../../services/shoppingService';
 import { uploadService } from '../../services/uploadService';
-import { VENDOR_PRODUCTS_MOCK } from '../../services/vendorProductService';
+import { today } from '../../utils/date';
 import {
   CERTIFICATION_LABEL,
   CERT_LINK_STATUS_LABEL,
@@ -71,6 +71,12 @@ const stockError = (value: string): string | undefined => {
 const stockToForm = (n?: number | null) => (n != null ? String(n) : '');
 const stockToPayload = (s: string) => (s.trim() ? Number(s) : undefined);
 
+/** Khi sửa: cho backend biết có đổi tồn kho không và số lúc mở form, tránh ghi đè số khách vừa mua */
+const stockBase = (loaded: number | null | undefined, submitted: number | undefined) => ({
+  stockChanged: submitted !== (loaded ?? undefined),
+  baseStockQuantity: loaded ?? null,
+});
+
 const normalizeName = (s: string) => s.trim().replace(/\s+/g, ' ');
 
 interface FormState {
@@ -97,8 +103,6 @@ interface FormState {
 }
 
 type Errors = Partial<Record<keyof FormState, string>>;
-
-const today = () => new Date().toISOString().slice(0, 10);
 
 /** Chứng nhận gắn được: đã duyệt và chưa hết hạn */
 const isUsableCert = (c: VendorCertificationInfo) =>
@@ -263,9 +267,7 @@ export const VendorProductForm: FC<VendorProductFormProps> = ({
       try {
         urls.push((await uploadService.upload(file, 'PRODUCT_IMAGE')).url);
       } catch (err) {
-        // Chế độ xem thử: không có backend/Cloudinary thì hiển thị ảnh cục bộ
-        if (VENDOR_PRODUCTS_MOCK) urls.push(URL.createObjectURL(file));
-        else setFormError(err instanceof Error ? err.message : 'Tải ảnh thất bại');
+        setFormError(err instanceof Error ? err.message : 'Tải ảnh thất bại');
       }
     }
     setForm((f) => ({ ...f, imageUrls: [...f.imageUrls, ...urls].slice(0, MAX_IMAGES) }));
@@ -313,6 +315,8 @@ export const VendorProductForm: FC<VendorProductFormProps> = ({
     }
     setFormError(null);
     setSubmitting(true);
+    // Có phân loại thì tồn kho khai ở từng phân loại; bỏ trống = không giới hạn
+    const stockQuantity = form.variants.length > 0 ? undefined : stockToPayload(form.stockQuantity);
     try {
       await onSubmit({
         name: form.name.trim(),
@@ -320,22 +324,20 @@ export const VendorProductForm: FC<VendorProductFormProps> = ({
         description: optional(form.description),
         // Có phân loại: giá chung = giá thấp nhất (backend cũng tự tính lại)
         price: form.variants.length > 0 ? (minVariantPrice(form.variants) ?? 0) : Number(form.price),
-        // Có phân loại thì tồn kho khai ở từng phân loại; bỏ trống = không giới hạn
-        stockQuantity: form.variants.length > 0 ? undefined : stockToPayload(form.stockQuantity),
-        ...(product ? { loadedStockSent: true, loadedStockQuantity: product.stockQuantity ?? null } : {}),
-        variants: form.variants.map((v) => ({
-          id: v.id,
-          name: normalizeName(v.name),
-          price: Number(v.price),
-          originalPrice: v.originalPrice ? Number(v.originalPrice) : undefined,
-          stockQuantity: stockToPayload(v.stockQuantity),
-          ...(v.id != null
-            ? {
-                loadedStockSent: true,
-                loadedStockQuantity: product?.variants?.find((pv) => pv.id === v.id)?.stockQuantity ?? null,
-              }
-            : {}),
-        })),
+        stockQuantity,
+        ...(product && stockBase(product.stockQuantity, stockQuantity)),
+        variants: form.variants.map((v) => {
+          const saved = product?.variants?.find((x) => x.id === v.id);
+          const variantStock = stockToPayload(v.stockQuantity);
+          return {
+            id: v.id,
+            name: normalizeName(v.name),
+            price: Number(v.price),
+            originalPrice: v.originalPrice ? Number(v.originalPrice) : undefined,
+            stockQuantity: variantStock,
+            ...(saved && stockBase(saved.stockQuantity, variantStock)),
+          };
+        }),
         unit: form.unit,
         status: form.status,
         region: optional(form.region),

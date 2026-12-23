@@ -2,6 +2,7 @@ package com.example.backend.controller;
 
 import com.example.backend.dto.ApiResponse;
 import com.example.backend.dto.user.ChangePasswordRequest;
+import com.example.backend.dto.user.ChangePasswordResponse;
 import com.example.backend.dto.user.UpdateProfileRequest;
 import com.example.backend.dto.user.UserProfileResponse;
 import com.example.backend.security.CustomUserDetails;
@@ -38,10 +39,10 @@ public class UserController {
 
     // 3. Đổi mật khẩu của người dùng đang đăng nhập
     @PutMapping("/me/password")
-    public ResponseEntity<ApiResponse<Void>> changeMyPassword(
+    public ResponseEntity<ApiResponse<ChangePasswordResponse>> changeMyPassword(
             @AuthenticationPrincipal CustomUserDetails userDetails,
             @Valid @RequestBody ChangePasswordRequest request) {
-        userService.changeMyPassword(userDetails.getId(), request);
-        return ApiResponse.success(null, "Đổi mật khẩu thành công");
+        ChangePasswordResponse response = userService.changeMyPassword(userDetails.getId(), request);
+        return ApiResponse.success(response, "Đổi mật khẩu thành công");
     }
 }

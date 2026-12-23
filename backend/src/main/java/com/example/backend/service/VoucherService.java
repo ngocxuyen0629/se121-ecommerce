@@ -103,8 +103,8 @@ public class VoucherService {
         if (voucher.getExpiryDate() != null && now.isAfter(voucher.getExpiryDate())) {
             throw new IllegalArgumentException("Mã giảm giá đã hết hạn");
         }
-        if (voucher.getUsageLimit() != null && voucher.getUsageLimit() > 0
-                && voucher.getUsedCount() >= voucher.getUsageLimit()) {
+        Integer usageLimit = positiveOrNull(voucher.getUsageLimit());
+        if (usageLimit != null && voucher.getUsedCount() >= usageLimit) {
             throw new IllegalArgumentException("Mã giảm giá đã hết lượt sử dụng");
         }
         if (voucher.getMinOrderAmount() != null && subtotal.compareTo(voucher.getMinOrderAmount()) < 0) {
@@ -120,11 +120,20 @@ public class VoucherService {
         } else {
             discount = voucher.getDiscountValue();
         }
-        if (voucher.getMaxDiscountAmount() != null && voucher.getMaxDiscountAmount().signum() > 0
-                && discount.compareTo(voucher.getMaxDiscountAmount()) > 0) {
-            discount = voucher.getMaxDiscountAmount();
+        BigDecimal maxDiscount = positiveOrNull(voucher.getMaxDiscountAmount());
+        if (maxDiscount != null && discount.compareTo(maxDiscount) > 0) {
+            discount = maxDiscount;
         }
         return discount.min(subtotal).max(BigDecimal.ZERO);
+    }
+
+    // Giới hạn <= 0 nghĩa là không giới hạn: form admin từng gửi 0 khi bỏ trống nên trong DB còn các dòng như vậy
+    private static BigDecimal positiveOrNull(BigDecimal limit) {
+        return limit != null && limit.signum() > 0 ? limit : null;
+    }
+
+    private static Integer positiveOrNull(Integer limit) {
+        return limit != null && limit > 0 ? limit : null;
     }
 
     private void applyRequest(Voucher v, VoucherRequest r) {
@@ -137,12 +146,11 @@ public class VoucherService {
         v.setDescription(r.getDescription());
         v.setDiscountType(r.getDiscountType());
         v.setDiscountValue(r.getDiscountValue());
-        v.setMinOrderAmount(r.getMinOrderAmount() != null && r.getMinOrderAmount().signum() > 0 ? r.getMinOrderAmount() : null);
-        // 0 hoặc trống nghĩa là không giới hạn
-        v.setMaxDiscountAmount(r.getMaxDiscountAmount() != null && r.getMaxDiscountAmount().signum() > 0 ? r.getMaxDiscountAmount() : null);
+        v.setMinOrderAmount(r.getMinOrderAmount());
+        v.setMaxDiscountAmount(positiveOrNull(r.getMaxDiscountAmount()));
         v.setStartDate(r.getStartDate());
         v.setExpiryDate(r.getExpiryDate());
-        v.setUsageLimit(r.getUsageLimit() != null && r.getUsageLimit() > 0 ? r.getUsageLimit() : null);
+        v.setUsageLimit(positiveOrNull(r.getUsageLimit()));
         if (r.getActive() != null) {
             v.setActive(r.getActive());
         }

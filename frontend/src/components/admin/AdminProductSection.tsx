@@ -9,6 +9,37 @@ interface AdminProductSectionProps {
   onDeleteProduct: (productId: number) => void;
 }
 
+const formatQty = (n: number) => new Intl.NumberFormat('vi-VN', { maximumFractionDigits: 2 }).format(n);
+
+const MAX_STOCK_LINES = 3;
+
+/** Tồn kho: null = không giới hạn; có phân loại thì liệt kê từng phân loại (quy cách khác nhau nên không cộng dồn) */
+const StockInfo: React.FC<{ product: AdminProductItem }> = ({ product: p }) => {
+  if (p.variants.length === 0 || p.variants.every((v) => v.stockQuantity === null)) {
+    const stock = p.variants.length === 0 ? p.stockQuantity : null;
+    return (
+      <div className="text-xs font-medium text-ink">
+        Tồn: <span className="font-semibold">{stock === null ? 'Không giới hạn' : formatQty(stock)}</span>
+      </div>
+    );
+  }
+  return (
+    <>
+      {p.variants.slice(0, MAX_STOCK_LINES).map((v) => (
+        <div key={v.id} className="text-xs font-medium text-ink">
+          {v.name}:{' '}
+          <span className="font-semibold">
+            {v.stockQuantity === null ? 'Không giới hạn' : formatQty(v.stockQuantity)}
+          </span>
+        </div>
+      ))}
+      {p.variants.length > MAX_STOCK_LINES && (
+        <div className="text-xs text-muted">+{p.variants.length - MAX_STOCK_LINES} phân loại khác</div>
+      )}
+    </>
+  );
+};
+
 export const AdminProductSection: React.FC<AdminProductSectionProps> = ({
   products,
   categories,
@@ -158,9 +189,7 @@ export const AdminProductSection: React.FC<AdminProductSectionProps> = ({
                     </div>
                   </td>
                   <td>
-                    <div className="text-xs font-medium text-ink">
-                      Tồn: <span className="font-semibold">{p.stockQuantity}</span>
-                    </div>
+                    <StockInfo product={p} />
                     <div className="text-xs text-muted">
                       Đã bán: {p.soldQuantity}
                     </div>
@@ -178,6 +207,7 @@ export const AdminProductSection: React.FC<AdminProductSectionProps> = ({
                       {p.status === 'ACTIVE' && 'Đang hiển thị'}
                       {p.status === 'PENDING' && 'Chờ kiểm duyệt'}
                       {p.status === 'INACTIVE' && 'Đã ẩn'}
+                      {p.status === 'OUT_OF_STOCK' && 'Hết hàng'}
                     </span>
                   </td>
                   <td>

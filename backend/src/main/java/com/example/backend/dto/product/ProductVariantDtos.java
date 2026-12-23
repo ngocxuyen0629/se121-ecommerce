@@ -39,9 +39,9 @@ public final class ProductVariantDtos {
         @Digits(integer = 13, fraction = 2, message = "Tồn kho của phân loại không hợp lệ")
         private BigDecimal stockQuantity;
 
-        // Tồn kho phân loại lúc form được mở, xem VendorProductRequest.loadedStockSent
-        private Boolean loadedStockSent;
-        private BigDecimal loadedStockQuantity;
+        // Giống VendorProductRequest: phân biệt nhà vườn có đổi tồn kho không và số họ nhìn thấy lúc mở form
+        private Boolean stockChanged;
+        private BigDecimal baseStockQuantity;
     }
 
     @Getter

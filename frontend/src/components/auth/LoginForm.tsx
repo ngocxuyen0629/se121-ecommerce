@@ -1,7 +1,7 @@
 import { useState, type FC, type FormEvent } from 'react';
 import { User, Lock, Eye, EyeOff, ArrowRight, Check } from 'lucide-react';
-import { SocialLogin } from './SocialLogin';
 import { TrustBadges } from './TrustBadges';
+import { isValidEmail } from '../../utils/email';
 import type { AuthTab, LoginFormData } from '../../types/auth';
 import './LoginForm.css';
 
@@ -9,16 +9,12 @@ interface LoginFormProps {
   activeTab: AuthTab;
   onTabChange: (tab: AuthTab) => void;
   onSubmit?: (data: LoginFormData) => void;
-  onForgotPassword?: () => void;
-  onGoogleLogin?: () => void;
 }
 
 export const LoginForm: FC<LoginFormProps> = ({
   activeTab,
   onTabChange,
   onSubmit,
-  onForgotPassword,
-  onGoogleLogin,
 }) => {
   const [formData, setFormData] = useState<LoginFormData>({
     identifier: '',
@@ -34,8 +30,13 @@ export const LoginForm: FC<LoginFormProps> = ({
     e.preventDefault();
     setErrorMessage('');
 
-    if (!formData.identifier.trim()) {
-      setErrorMessage('Vui lòng nhập số điện thoại hoặc email.');
+    const identifier = formData.identifier.trim();
+    if (!identifier) {
+      setErrorMessage('Vui lòng nhập email.');
+      return;
+    }
+    if (!isValidEmail(identifier)) {
+      setErrorMessage('Email không đúng định dạng.');
       return;
     }
     if (!formData.password) {
@@ -45,7 +46,7 @@ export const LoginForm: FC<LoginFormProps> = ({
 
     setIsSubmitting(true);
     if (onSubmit) {
-      onSubmit(formData);
+      onSubmit({ ...formData, identifier });
     }
     setTimeout(() => {
       setIsSubmitting(false);
@@ -71,7 +72,6 @@ export const LoginForm: FC<LoginFormProps> = ({
           onClick={() => onTabChange('register')}
         >
           <span>Đăng ký tài khoản</span>
-          <span className="auth-tabs__badge">+50K</span>
           {activeTab === 'register' && <div className="auth-tabs__indicator" />}
         </button>
       </div>
@@ -96,7 +96,7 @@ export const LoginForm: FC<LoginFormProps> = ({
         {/* Identifier Input */}
         <div className="form-group">
           <label htmlFor="login-identifier" className="form-label">
-            Số điện thoại hoặc Email
+            Email
           </label>
           <div className="form-input-wrapper">
             <span className="form-input-icon">
@@ -104,10 +104,10 @@ export const LoginForm: FC<LoginFormProps> = ({
             </span>
             <input
               id="login-identifier"
-              type="text"
+              type="email"
               name="identifier"
               className="form-input"
-              placeholder="Ví dụ: 0912 345 678 hoặc ban@gmail.com"
+              placeholder="Ví dụ: ban@gmail.com"
               value={formData.identifier}
               onChange={(e) =>
                 setFormData((prev) => ({ ...prev, identifier: e.target.value }))
@@ -123,13 +123,6 @@ export const LoginForm: FC<LoginFormProps> = ({
             <label htmlFor="login-password" className="form-label">
               Mật khẩu
             </label>
-            <button
-              type="button"
-              onClick={onForgotPassword}
-              className="form-forgot-link"
-            >
-              Quên mật khẩu?
-            </button>
           </div>
           <div className="form-input-wrapper">
             <span className="form-input-icon">
@@ -196,7 +189,6 @@ export const LoginForm: FC<LoginFormProps> = ({
       </form>
 
       {/* Social Login - Google Only (per user requirements) */}
-      <SocialLogin onGoogleLogin={onGoogleLogin} isLoading={isSubmitting} />
 
       {/* Trust & Guarantee Badges */}
       <TrustBadges />

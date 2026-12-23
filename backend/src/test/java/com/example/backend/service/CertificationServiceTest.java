@@ -18,6 +18,7 @@ import org.mockito.junit.jupiter.MockitoSettings;
 import org.mockito.quality.Strictness;
 
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -121,6 +122,56 @@ class CertificationServiceTest {
         assertEquals(List.of("Cà chua"), res.getScopeItems());
     }
 
+    private ProductCertification linkOfRejectedCert(ProductCertificationStatus status) {
+        VendorCertification cert = VendorCertification.builder().id(10L).vendor(vendor)
+                .certificationType(Certification.VIETGAP).certificateCode("VG-1")
+                .status(CertificationStatus.REJECTED).scopeItems(new ArrayList<>(List.of("Cà chua", "Xà lách"))).build();
+        ProductCertification link = ProductCertification.builder().id(1L).vendorCertification(cert)
+                .scopeItem("Xà lách").status(status).reviewedAt(LocalDateTime.now()).build();
+        when(certificationRepository.findByIdAndVendorId(10L, 3L)).thenReturn(Optional.of(cert));
+        when(productCertificationRepository.findByVendorCertificationId(10L)).thenReturn(List.of(link));
+        return link;
+    }
+
+    @Test
+    void update_verifiedContentChanged_linksNeedVerificationAgain() {
+        ProductCertification scopeLink = linkOfRejectedCert(ProductCertificationStatus.APPROVED);
+        service.update(3L, 10L, request(List.of("Cà chua")));
+        assertEquals(ProductCertificationStatus.PENDING, scopeLink.getStatus());
+        assertNull(scopeLink.getReviewedAt());
+
+        ProductCertification codeLink = linkOfRejectedCert(ProductCertificationStatus.APPROVED);
+        VendorCertificationRequest newCode = request(List.of("Cà chua", "Xà lách"));
+        newCode.setCertificateCode("VG-2");
+        service.update(3L, 10L, newCode);
+        assertEquals(ProductCertificationStatus.PENDING, codeLink.getStatus());
+
+        ProductCertification typeLink = linkOfRejectedCert(ProductCertificationStatus.APPROVED);
+        VendorCertificationRequest newType = request(List.of("Cà chua", "Xà lách"));
+        newType.setCertificationType(Certification.ORGANIC);
+        service.update(3L, 10L, newType);
+        assertEquals(ProductCertificationStatus.PENDING, typeLink.getStatus());
+    }
+
+    @Test
+    void update_onlyDocumentOrOrderChanged_keepsVerifiedLinks() {
+        ProductCertification link = linkOfRejectedCert(ProductCertificationStatus.APPROVED);
+
+        service.update(3L, 10L, request(List.of("xà lách", "Cà chua")));
+
+        assertEquals(ProductCertificationStatus.APPROVED, link.getStatus());
+        assertNotNull(link.getReviewedAt());
+    }
+
+    @Test
+    void update_contentChanged_rejectedLinkStaysRejected() {
+        ProductCertification link = linkOfRejectedCert(ProductCertificationStatus.REJECTED);
+
+        service.update(3L, 10L, request(List.of("Cà chua")));
+
+        assertEquals(ProductCertificationStatus.REJECTED, link.getStatus());
+    }
+
     @Test
     void review_rejectRequiresReason() {
         VendorCertification cert = VendorCertification.builder().id(10L).vendor(vendor)
@@ -150,6 +201,25 @@ class CertificationServiceTest {
         when(productCertificationRepository.findById(1L)).thenReturn(Optional.of(link));
 
         assertThrows(IllegalStateException.class, () -> service.reviewLink(1L, review(true, null)));
+    }
+
+    @Test
+    void reviewLink_cannotVerifyExpiredCertificate() {
+        VendorCertification cert = VendorCertification.builder().id(10L).vendor(vendor)
+                .status(CertificationStatus.APPROVED).expiryDate(VendorCertification.today().minusDays(1))
+                .scopeItems(new ArrayList<>(List.of("Cà chua"))).build();
+        Product product = Product.builder().id(4L).name("Cà chua bi").vendor(vendor).build();
+        ProductCertification link = ProductCertification.builder().id(1L).product(product)
+                .vendorCertification(cert).scopeItem("Cà chua").build();
+        when(productCertificationRepository.findById(1L)).thenReturn(Optional.of(link));
+
+        assertThrows(IllegalStateException.class, () -> service.reviewLink(1L, review(true, null)));
+        assertEquals(ProductCertificationStatus.PENDING, link.getStatus());
+
+        // Hạn đúng hôm nay thì vẫn còn hiệu lực
+        cert.setExpiryDate(VendorCertification.today());
+        service.reviewLink(1L, review(true, null));
+        assertEquals(ProductCertificationStatus.APPROVED, link.getStatus());
     }
 
     @Test

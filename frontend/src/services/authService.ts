@@ -1,4 +1,5 @@
 import { request } from './apiClient';
+import { clearSession, getSessionUser } from '../utils/session';
 
 export interface LoginPayload {
   email: string;
@@ -30,35 +31,11 @@ export interface BackendAuthResponse {
   timestamp: string;
 }
 
-// Refresh token được lưu trong object 'user' (cùng chỗ với access token: localStorage nếu "ghi nhớ", ngược lại sessionStorage)
-const readRefreshToken = (): string | null => {
-  for (const storage of [localStorage, sessionStorage]) {
-    try {
-      const user = JSON.parse(storage.getItem('user') || '{}');
-      if (user?.refreshToken) return user.refreshToken;
-    } catch {
-      // bỏ qua dữ liệu hỏng
-    }
-    const legacy = storage.getItem('refreshToken');
-    if (legacy) return legacy;
-  }
-  return null;
-};
-
-const AUTH_KEYS = ['accessToken', 'refreshToken', 'user'];
+// Refresh token được lưu trong object 'user' (cùng chỗ với access token); bản cũ lưu ở khóa riêng 'refreshToken'
+const readRefreshToken = (): string | null =>
+  getSessionUser()?.refreshToken || localStorage.getItem('refreshToken') || sessionStorage.getItem('refreshToken');
 
 export const authService = {
-  /**
-   * Lưu phiên đăng nhập mới. Xóa sạch phiên cũ ở CẢ HAI nơi lưu trước, nếu không phiên cũ (còn sót ở
-   * localStorage) sẽ bị đọc trước phiên mới ở sessionStorage khi người dùng bỏ tick "Duy trì đăng nhập".
-   */
-  saveSession: (data: { accessToken: string }, remember: boolean): void => {
-    for (const storage of [localStorage, sessionStorage]) AUTH_KEYS.forEach((k) => storage.removeItem(k));
-    const target = remember ? localStorage : sessionStorage;
-    target.setItem('accessToken', data.accessToken);
-    target.setItem('user', JSON.stringify(data));
-  },
-
   /**
    * Kết thúc phiên đăng nhập: gửi yêu cầu thu hồi refresh token lên server TRƯỚC khi xóa khỏi trình duyệt
    * (đọc token xong mới xóa), rồi xóa token khỏi cả localStorage và sessionStorage.
@@ -66,11 +43,7 @@ export const authService = {
    */
   endSession: (): void => {
     void authService.logout(readRefreshToken());
-    for (const storage of [localStorage, sessionStorage]) {
-      storage.removeItem('accessToken');
-      storage.removeItem('refreshToken');
-      storage.removeItem('user');
-    }
+    clearSession();
   },
 
   // Thu hồi refresh token ở backend (không chặn đăng xuất nếu mạng lỗi)

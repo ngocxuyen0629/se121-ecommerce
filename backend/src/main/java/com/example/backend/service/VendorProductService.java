@@ -3,6 +3,7 @@ package com.example.backend.service;
 import com.example.backend.config.EvictPublicCaches;
 import com.example.backend.dto.PageResponse;
 import com.example.backend.dto.certification.CertificationDtos.CertLinkRequest;
+import com.example.backend.dto.product.ProductRequest;
 import com.example.backend.dto.product.ProductResponse;
 import com.example.backend.dto.product.ProductVariantDtos.VariantRequest;
 import com.example.backend.dto.product.VendorProductRequest;
@@ -15,9 +16,11 @@ import com.example.backend.enums.CertificationStatus;
 import com.example.backend.enums.ProductCertificationStatus;
 import com.example.backend.enums.ProductStatus;
 import com.example.backend.enums.UploadType;
+import com.example.backend.exception.ConflictException;
 import com.example.backend.exception.ResourceNotFoundException;
 import com.example.backend.mapper.ProductMapper;
 import com.example.backend.repository.ProductRepository;
+import com.example.backend.repository.ProductVariantRepository;
 import com.example.backend.repository.VendorCertificationRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.PageRequest;
@@ -26,6 +29,7 @@ import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.*;
 
@@ -40,6 +44,7 @@ public class VendorProductService {
     private static final int MAX_PAGE_SIZE = 100;
 
     private final ProductRepository productRepository;
+    private final ProductVariantRepository variantRepository;
     private final VendorCertificationRepository certificationRepository;
     private final ProductService productService;
     private final VendorService vendorService;
@@ -75,6 +80,7 @@ public class VendorProductService {
         Product product = productService.createEntity(req.toProductRequest(vendor.getId()));
         syncCertificationLinks(product, req.getCertificationLinks(), certs);
         syncVariants(product, req.getVariants());
+        markSoldOut(product);
         return productMapper.toVendorResponse(productRepository.save(product));
     }
 
@@ -82,18 +88,27 @@ public class VendorProductService {
     @EvictPublicCaches
     public ProductResponse update(Long userId, Long productId, VendorProductRequest req) {
         Vendor vendor = vendorService.getApprovedVendor(userId);
-        Product product = findOwned(vendor, productId);
+        Product product = lockOwned(vendor, productId);
+        ProductStatus oldStatus = product.getStatus();
+        boolean wasSoldOut = StockService.isSoldOut(product);
         Set<String> currentUrls = new HashSet<>();
         product.getMediaList().forEach(m -> currentUrls.add(m.getUrl()));
         validateMedia(req, currentUrls);
         Map<Long, VendorCertification> certs = loadLinkableCerts(vendor, req.getCertificationLinks());
         validateStock(req.getStockQuantity(), "Tồn kho không được âm");
         validateVariants(req.getVariants());
-        req.setStockQuantity(resolveStock(product.getName(), product.getStockQuantity(), req.getStockQuantity(),
-                req.getLoadedStockSent(), req.getLoadedStockQuantity()));
-        productService.updateEntity(product, req.toProductRequest(vendor.getId()));
+        ProductRequest shared = req.toProductRequest(vendor.getId());
+        shared.setStockQuantity(resolveStock(product.getName(), req.getStockChanged(), req.getBaseStockQuantity(),
+                req.getStockQuantity(), product.getStockQuantity()));
+        productService.updateEntity(product, shared);
         syncCertificationLinks(product, req.getCertificationLinks(), certs);
         syncVariants(product, req.getVariants());
+        // Nhập thêm hàng cho sản phẩm đã bán hết mà để nguyên ô "Hết hàng" thì mở bán lại
+        if (wasSoldOut && !StockService.isSoldOut(product) && oldStatus == ProductStatus.OUT_OF_STOCK
+                && product.getStatus() == ProductStatus.OUT_OF_STOCK) {
+            product.setStatus(ProductStatus.AVAILABLE);
+        }
+        markSoldOut(product);
         return productMapper.toVendorResponse(productRepository.save(product));
     }
 
@@ -126,6 +141,52 @@ public class VendorProductService {
             throw new ResourceNotFoundException("Không tìm thấy sản phẩm");
         }
         return product;
+    }
+
+    /**
+     * Khóa dòng sản phẩm rồi các phân loại (id tăng dần, cùng thứ tự với StockService) để không có đơn nào trừ / hoàn
+     * tồn kho trong lúc đang sửa. Phải khóa TRƯỚC khi nạp entity: nếu nạp trước, Hibernate giữ số cũ làm mốc so sánh
+     * và sẽ bỏ qua lệnh ghi khi số mới nhà vườn nhập tình cờ trùng số cũ đó.
+     */
+    private Product lockOwned(Vendor vendor, Long productId) {
+        BigDecimal stock = productRepository.findStockByIdForUpdate(productId);
+        Product product = findOwned(vendor, productId);
+        product.setStockQuantity(stock);
+        product.getActiveVariants().stream()
+                .sorted(Comparator.comparing(ProductVariant::getId))
+                .forEach(v -> v.setStockQuantity(variantRepository.findStockByIdForUpdate(v.getId())));
+        return product;
+    }
+
+    /**
+     * Tồn kho sẽ lưu, current là số mới nhất vừa khóa:
+     * - Client cũ không gửi stockChanged → lấy số gửi lên
+     * - Không đổi ô tồn kho → giữ số trong DB (có thể đã bị đơn hàng trừ sau khi mở form)
+     * - Có đổi nhưng DB đã khác số nhìn thấy lúc mở form → từ chối, ghi đè sẽ làm mất phần vừa bán
+     */
+    private static BigDecimal resolveStock(String name, Boolean changed, BigDecimal base, BigDecimal submitted,
+            BigDecimal current) {
+        if (changed == null) {
+            return submitted;
+        }
+        if (!changed) {
+            return current;
+        }
+        boolean same = base == null || current == null ? base == current : base.compareTo(current) == 0;
+        if (!same) {
+            String left = current == null ? "không giới hạn"
+                    : "còn " + current.max(BigDecimal.ZERO).stripTrailingZeros().toPlainString();
+            throw new ConflictException("Tồn kho của \"" + name + "\" vừa thay đổi, hiện " + left
+                    + ". Vui lòng tải lại trang rồi nhập lại tồn kho");
+        }
+        return submitted;
+    }
+
+    // Đang bán mà tồn kho bằng 0 thì chuyển sang hết hàng, giống lúc đơn hàng trừ hết tồn kho
+    private static void markSoldOut(Product product) {
+        if (product.getStatus() == ProductStatus.AVAILABLE && StockService.isSoldOut(product)) {
+            product.setStatus(ProductStatus.OUT_OF_STOCK);
+        }
     }
 
     // Ảnh mới phải là file đã upload lên Cloudinary của hệ thống (ảnh vốn có của sản phẩm thì được giữ lại)
@@ -253,12 +314,15 @@ public class VendorProductService {
         int order = 0;
         for (VariantRequest req : wanted) {
             ProductVariant variant;
+            BigDecimal stock = req.getStockQuantity();
             if (req.getId() != null) {
                 variant = existing.get(req.getId());
                 if (variant == null) {
                     throw new IllegalArgumentException("Phân loại không tồn tại hoặc đã bị xóa, vui lòng tải lại trang");
                 }
                 keep.add(variant.getId());
+                stock = resolveStock(product.getName() + " - " + variant.getName(), req.getStockChanged(),
+                        req.getBaseStockQuantity(), stock, variant.getStockQuantity());
             } else {
                 variant = ProductVariant.builder().product(product).build();
                 product.getVariants().add(variant);
@@ -266,10 +330,7 @@ public class VendorProductService {
             variant.setName(normalizeName(req.getName()));
             variant.setPrice(req.getPrice());
             variant.setOriginalPrice(req.getOriginalPrice());
-            variant.setStockQuantity(variant.getId() == null
-                    ? req.getStockQuantity()
-                    : resolveStock(variant.getName() + " (" + product.getName() + ")", variant.getStockQuantity(),
-                            req.getStockQuantity(), req.getLoadedStockSent(), req.getLoadedStockQuantity()));
+            variant.setStockQuantity(stock);
             variant.setDisplayOrder(order++);
         }
         existing.forEach((id, v) -> {
@@ -284,30 +345,8 @@ public class VendorProductService {
                 .ifPresent(product::setPrice);
     }
 
-    /**
-     * Tránh form sửa cũ ghi đè tồn kho đã bị đơn hàng trừ: nhà vườn mở form lúc còn 10, khách mua 3, bấm lưu
-     * thì không được đưa tồn kho về 10.
-     */
-    private static java.math.BigDecimal resolveStock(String label, java.math.BigDecimal current,
-                                                     java.math.BigDecimal requested, Boolean loadedSent,
-                                                     java.math.BigDecimal loaded) {
-        if (!Boolean.TRUE.equals(loadedSent) || sameStock(requested, loaded)) {
-            return Boolean.TRUE.equals(loadedSent) ? current : requested;
-        }
-        if (!sameStock(current, loaded)) {
-            throw new com.example.backend.exception.ConflictException("Tồn kho của \"" + label
-                    + "\" đã thay đổi (hiện còn " + (current == null ? "không giới hạn" : current.stripTrailingZeros().toPlainString())
-                    + ") kể từ khi bạn mở form. Vui lòng tải lại trang rồi nhập lại tồn kho.");
-        }
-        return requested;
-    }
-
-    private static boolean sameStock(java.math.BigDecimal a, java.math.BigDecimal b) {
-        return a == null ? b == null : b != null && a.compareTo(b) == 0;
-    }
-
     // Tồn kho: để trống (null) = không giới hạn, có nhập thì phải >= 0
-    private static void validateStock(java.math.BigDecimal stock, String message) {
+    private static void validateStock(BigDecimal stock, String message) {
         if (stock != null && stock.signum() < 0) {
             throw new IllegalArgumentException(message);
         }

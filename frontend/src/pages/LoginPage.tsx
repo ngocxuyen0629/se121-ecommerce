@@ -2,6 +2,7 @@ import { useState, type FC } from 'react';
 import { AuthNavbar } from '../components/layout/AuthNavbar';
 import { AuthFooter } from '../components/layout/AuthFooter';
 import { authService } from '../services/authService';
+import { saveSession } from '../utils/session';
 import { LeftHeroBanner } from '../components/auth/LeftHeroBanner';
 import { LoginForm } from '../components/auth/LoginForm';
 import { RegisterForm } from '../components/auth/RegisterForm';
@@ -29,11 +30,11 @@ export const LoginPage: FC<LoginPageProps> = ({ initialTab = 'login', onNavigate
   const handleLoginSubmit = async (data: LoginFormData) => {
     try {
       const res = await authService.login({
-        email: data.identifier, // BE hiện tại nhận email
+        email: data.identifier,
         password: data.password,
       });
-      // 1. Lưu token vào localStorage / sessionStorage
-      authService.saveSession(res.data, data.rememberMe);
+      // 1. Lưu phiên vào localStorage (duy trì đăng nhập) / sessionStorage
+      saveSession(res.data, data.rememberMe);
       showToast(`Chào mừng ${res.data.fullName || res.data.email} trở lại!`, 'success');
       // 2. Cập nhật state người dùng trong App ngay lập tức
       if (onLoginSuccess) {
@@ -59,7 +60,7 @@ export const LoginPage: FC<LoginPageProps> = ({ initialTab = 'login', onNavigate
     try {
       const res = await authService.register({
         fullName: data.fullName,
-        email: data.identifier, // BE nhận email
+        email: data.identifier,
         password: data.password,
         role: 'CUSTOMER',
       });
@@ -73,13 +74,6 @@ export const LoginPage: FC<LoginPageProps> = ({ initialTab = 'login', onNavigate
     }
   };
 
-  const handleGoogleLogin = () => {
-    showToast('Đang kết nối xác thực Google...', 'info');
-  };
-
-  const handleForgotPassword = () => {
-    showToast('Vui lòng nhập Email/SĐT để nhận hướng dẫn khôi phục mật khẩu.', 'info');
-  };
 
   return (
     <div className="auth-page">
@@ -114,15 +108,12 @@ export const LoginPage: FC<LoginPageProps> = ({ initialTab = 'login', onNavigate
                 activeTab={activeTab}
                 onTabChange={setActiveTab}
                 onSubmit={handleLoginSubmit}
-                onForgotPassword={handleForgotPassword}
-                onGoogleLogin={handleGoogleLogin}
               />
             ) : (
               <RegisterForm
                 activeTab={activeTab}
                 onTabChange={setActiveTab}
                 onSubmit={handleRegisterSubmit}
-                onGoogleLogin={handleGoogleLogin}
               />
             )}
           </section>

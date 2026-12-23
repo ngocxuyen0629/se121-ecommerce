@@ -9,6 +9,7 @@ import com.example.backend.enums.PaymentMethod;
 import com.example.backend.enums.PaymentStatus;
 import com.example.backend.repository.OrderRepository;
 import com.example.backend.repository.PaymentRepository;
+import com.example.backend.repository.VoucherRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -38,6 +39,8 @@ class OrderFulfillmentServiceTest {
     private PaymentRepository paymentRepository;
     @Mock
     private StockService stockService;
+    @Mock
+    private VoucherRepository voucherRepository;
 
     @InjectMocks
     private OrderFulfillmentService service;

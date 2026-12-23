@@ -286,12 +286,14 @@ public class ProductService {
                 if (query != null) {
                     query.distinct(true);
                 }
-                // Chỉ tính chứng nhận đã được xác minh cho sản phẩm và giấy chứng nhận còn được duyệt
+                // Chỉ tính chứng nhận đã được xác minh cho sản phẩm và giấy chứng nhận còn được duyệt, còn hạn
                 Join<Product, ProductCertification> pc = root.join("productCertifications");
                 Join<ProductCertification, VendorCertification> vc = pc.join("vendorCertification");
                 p.add(cb.equal(vc.get("certificationType"), f.getCertification()));
                 p.add(cb.equal(vc.get("status"), CertificationStatus.APPROVED));
                 p.add(cb.equal(pc.get("status"), ProductCertificationStatus.APPROVED));
+                p.add(cb.or(cb.isNull(vc.get("expiryDate")),
+                        cb.greaterThanOrEqualTo(vc.get("expiryDate"), VendorCertification.today())));
             }
             if (f.getStatus() != null) {
                 p.add(cb.equal(root.get("status"), f.getStatus()));

@@ -133,7 +133,7 @@ export interface Order {
   pointsAccumulated?: number;
   /** Khách được tự hủy: mọi kiện còn hiệu lực đang chờ xác nhận / đã xác nhận (khớp quy tắc backend) */
   canCancel?: boolean;
-  /** Đơn chuyển khoản còn hiệu lực nhưng chưa thanh toán: cho phép quay lại trang QR */
+  /** Đơn chuyển khoản còn chờ thanh toán và chưa hủy: mở lại được trang quét mã QR */
   canPay?: boolean;
 }
 

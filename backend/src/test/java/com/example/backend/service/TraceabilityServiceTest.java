@@ -108,6 +108,20 @@ class TraceabilityServiceTest {
     }
 
     @Test
+    void trace_hidesExpiredCertifications() {
+        VendorCertification cert = product.getProductCertifications().get(0).getVendorCertification();
+        TraceabilityRecord record = TraceabilityRecord.builder().batch(batch).qrCode("TRACE-LOT-CACHUABI").build();
+        when(recordRepository.findByQrCode("TRACE-LOT-CACHUABI")).thenReturn(Optional.of(record));
+        when(farmingLogRepository.findByBatchIdOrderByActivityDateAsc(37L)).thenReturn(List.of());
+
+        cert.setExpiryDate(VendorCertification.today());
+        assertEquals(1, service.trace("TRACE-LOT-CACHUABI").getCertifications().size());
+
+        cert.setExpiryDate(VendorCertification.today().minusDays(1));
+        assertTrue(service.trace("TRACE-LOT-CACHUABI").getCertifications().isEmpty());
+    }
+
+    @Test
     void trace_fallsBackToBatchCode() {
         when(recordRepository.findByQrCode("LOT-CACHUABI")).thenReturn(Optional.empty());
         when(batchRepository.findByBatchCode("LOT-CACHUABI")).thenReturn(Optional.of(batch));

@@ -2,6 +2,7 @@ package com.example.backend.service;
 
 import com.example.backend.dto.address.AddressResponse;
 import com.example.backend.dto.user.ChangePasswordRequest;
+import com.example.backend.dto.user.ChangePasswordResponse;
 import com.example.backend.dto.user.UpdateProfileRequest;
 import com.example.backend.dto.user.UserProfileResponse;
 import com.example.backend.entity.Customer;
@@ -28,6 +29,7 @@ public class UserService {
     private final AddressRepository addressRepository;
     private final AddressMapper addressMapper;
     private final PasswordEncoder passwordEncoder;
+    private final RefreshTokenService refreshTokenService;
 
     @Transactional(readOnly = true)
     public UserProfileResponse getMyProfile(Long userId) {
@@ -97,8 +99,9 @@ public class UserService {
         return getMyProfile(userId);
     }
 
+    // Đổi mật khẩu thu hồi refresh token cũ (các thiết bị khác phải đăng nhập lại) và trả token mới cho thiết bị hiện tại
     @Transactional
-    public void changeMyPassword(Long userId, ChangePasswordRequest request) {
+    public ChangePasswordResponse changeMyPassword(Long userId, ChangePasswordRequest request) {
         User user = userRepository.findById(userId)
                 .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy người dùng với id: " + userId));
 
@@ -115,5 +118,6 @@ public class UserService {
 
         user.setPassword(passwordEncoder.encode(request.getNewPassword()));
         userRepository.save(user);
+        return new ChangePasswordResponse(refreshTokenService.createRefreshToken(userId).getToken());
     }
 }

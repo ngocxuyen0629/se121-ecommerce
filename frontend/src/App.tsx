@@ -17,6 +17,7 @@ import { isLoggedIn } from './services/shoppingService';
 import { userService } from './services/userService';
 import { authService } from './services/authService';
 import { chatStore } from './components/ai/chatStore';
+import { getSessionUser, subscribeSessionEnded, updateSession } from './utils/session';
 
 import type { AuthTab } from './types/auth';
 import type { AdminTabKey } from './components/admin/AdminSidebar';
@@ -155,20 +156,10 @@ function App() {
   const [routeInfo, setRouteInfo] = useState<RouteInfo>(parseInitialRoute);
 
   // Quản lý session người dùng thống nhất toàn app:
-  // Nếu đã đăng nhập thì lấy user thật từ storage. Nếu chưa đăng nhập và chưa bấm Đăng xuất,
-  // mặc định dùng tài khoản demo (Nguyễn Thị Mai) khớp 100% với giao diện ảnh 2.
+  // Đã đăng nhập thì lấy user thật từ storage, chưa đăng nhập thì là khách (null).
   const [currentUser, setCurrentUser] = useState<{ fullName?: string; email?: string; role?: string; roles?: string[] } | null>(() => {
-    const token = localStorage.getItem('accessToken') || sessionStorage.getItem('accessToken');
-    const savedUserStr = localStorage.getItem('user') || sessionStorage.getItem('user');
-    if (token && savedUserStr) {
-      try {
-        const u = JSON.parse(savedUserStr);
-        return { fullName: u.fullName || u.email, email: u.email };
-      } catch {
-        // ignore
-      }
-    }
-    return null;
+    const u = getSessionUser();
+    return u ? { fullName: u.fullName || u.email, email: u.email } : null;
   });
 
   const handleLogout = () => {
@@ -188,6 +179,9 @@ function App() {
     }
   };
 
+  // Hết phiên đăng nhập (401): header không còn hiện là đã đăng nhập
+  useEffect(() => subscribeSessionEnded(() => setCurrentUser(null)), []);
+
   // Mở app khi đã đăng nhập: gửi nốt thao tác giỏ còn chờ rồi lấy giỏ server ghi đè bản local
   useEffect(() => {
     if (isLoggedIn()) void loadFromServer();
@@ -206,28 +200,21 @@ function App() {
   const [syncedPage, setSyncedPage] = useState<RouteInfo['page'] | null>(null);
   if (syncedPage !== routeInfo.page) {
     setSyncedPage(routeInfo.page);
-    const token = localStorage.getItem('accessToken') || sessionStorage.getItem('accessToken');
-    const savedUserStr = localStorage.getItem('user') || sessionStorage.getItem('user');
-
-    if (token && savedUserStr) {
-      try {
-        const u = JSON.parse(savedUserStr);
-        const freshUser = { fullName: u.fullName || u.name || u.email, email: u.email, role: u.role, roles: u.roles };
-        setCurrentUser((prev) => {
-          if (
-            !prev ||
-            prev.fullName !== freshUser.fullName ||
-            prev.email !== freshUser.email ||
-            prev.role !== freshUser.role ||
-            String(prev.roles) !== String(freshUser.roles)
-          ) {
-            return freshUser;
-          }
-          return prev;
-        });
-      } catch {
-        // ignore
-      }
+    const u = getSessionUser();
+    if (u) {
+      const freshUser = { fullName: u.fullName || u.name || u.email, email: u.email, role: u.role, roles: u.roles };
+      setCurrentUser((prev) => {
+        if (
+          !prev ||
+          prev.fullName !== freshUser.fullName ||
+          prev.email !== freshUser.email ||
+          prev.role !== freshUser.role ||
+          String(prev.roles) !== String(freshUser.roles)
+        ) {
+          return freshUser;
+        }
+        return prev;
+      });
     }
   }
 
@@ -242,18 +229,7 @@ function App() {
           setCurrentUser(freshUser);
 
           // Đồng bộ lại vào storage để toàn bộ các trang khác luôn đọc đúng
-          try {
-            const raw = localStorage.getItem('user') || sessionStorage.getItem('user');
-            const prevObj = raw ? JSON.parse(raw) : {};
-            const merged = { ...prevObj, fullName: profileName, name: profileName, email: profile.email, role: profile.role || prevObj.role, roles: profile.roles ?? prevObj.roles };
-            if (localStorage.getItem('accessToken')) {
-              localStorage.setItem('user', JSON.stringify(merged));
-            } else {
-              sessionStorage.setItem('user', JSON.stringify(merged));
-            }
-          } catch {
-            // ignore
-          }
+          updateSession({ userId: profile.id, fullName: profileName, name: profileName, email: profile.email, role: profile.role, roles: profile.roles });
         }
       }).catch(() => {
         // ignore if offline
@@ -495,6 +471,7 @@ function App() {
         currentUser={currentUser}
         onLogout={handleLogout}
         onNavigateVendorRegister={handleNavigateVendorRegister}
+        onPayOrder={(orderId) => go('order-success', `/order-success?id=${orderId}`, orderId)}
         onTabChange={(tab) => {
           setRouteInfo((prev) => ({ ...prev, profileTab: tab }));
         }}

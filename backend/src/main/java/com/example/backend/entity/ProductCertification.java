@@ -51,11 +51,12 @@ public class ProductCertification {
     @Column(name = "created_at", updatable = false)
     private LocalDateTime createdAt;
 
-    /** Người mua chỉ thấy chứng nhận khi liên kết đã xác minh và giấy chứng nhận vẫn đang được duyệt */
+    /** Người mua chỉ thấy chứng nhận khi liên kết đã xác minh và giấy chứng nhận vẫn đang được duyệt, còn hạn */
     @Transient
     public boolean isPubliclyVisible() {
         return (status == null || status == ProductCertificationStatus.APPROVED)
                 && vendorCertification != null
-                && vendorCertification.getStatus() == com.example.backend.enums.CertificationStatus.APPROVED;
+                && vendorCertification.getStatus() == com.example.backend.enums.CertificationStatus.APPROVED
+                && !vendorCertification.isExpired();
     }
 }

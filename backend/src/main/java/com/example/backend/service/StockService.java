@@ -19,6 +19,7 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
 import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -144,7 +145,7 @@ public class StockService {
             // Dùng số mới nhất vừa đọc lúc khóa (entity có thể đã được nạp trước đó với số cũ)
             BigDecimal current = v != null ? freshVariantStock.get(v.getId()) : freshProductStock.get(p.getId());
             if (current == null) {
-                // Nhà vườn vừa chuyển sang không giới hạn
+                // Nhà vườn vừa chuyển sang không giới hạn: DB đã đúng, chỉ cập nhật entity
                 setStock(p, v, null);
                 continue;
             }
@@ -157,11 +158,18 @@ public class StockService {
                 }
                 next = current.subtract(l.quantity());
             }
+            // Ghi thẳng xuống DB, entity chỉ để phần còn lại của transaction đọc đúng số
+            if (v != null) {
+                variantRepository.updateStock(v.getId(), next);
+            } else {
+                productRepository.updateStock(p.getId(), next);
+                freshProductStock.put(p.getId(), next);
+            }
             setStock(p, v, next);
         }
 
         for (Product p : products.values()) {
-            refreshStatus(p, restore);
+            refreshStatus(p, freshProductStock.get(p.getId()), restore);
         }
         evictPublicProductCaches();
     }
@@ -177,13 +185,19 @@ public class StockService {
     /**
      * Sau khi trừ: hết sạch hàng thì AVAILABLE → OUT_OF_STOCK (SEASONAL/HIDDEN giữ nguyên; SEASONAL vẫn bị chặn
      * bởi kiểm tra tồn kho). Sau khi hoàn: đang OUT_OF_STOCK mà có hàng trở lại thì → AVAILABLE.
+     * Xét theo tồn kho và trạng thái trong DB chứ không theo entity (có thể đã cũ). Mọi luồng đổi tồn kho đều khóa
+     * dòng sản phẩm trước nên các phân loại khác không đổi trong lúc này dù không bị khóa riêng.
      */
-    private static void refreshStatus(Product p, boolean restore) {
-        boolean soldOut = isSoldOut(p);
-        if (!restore && soldOut && p.getStatus() == ProductStatus.AVAILABLE) {
-            p.setStatus(ProductStatus.OUT_OF_STOCK);
-        } else if (restore && !soldOut && p.getStatus() == ProductStatus.OUT_OF_STOCK) {
-            p.setStatus(ProductStatus.AVAILABLE);
+    private void refreshStatus(Product p, BigDecimal productStock, boolean restore) {
+        List<BigDecimal> variantStocks = variantRepository.findActiveStocks(p.getId());
+        boolean soldOut = allSoldOut(variantStocks.isEmpty() ? Collections.singletonList(productStock) : variantStocks);
+        if (soldOut == restore) {
+            return;
+        }
+        ProductStatus from = restore ? ProductStatus.OUT_OF_STOCK : ProductStatus.AVAILABLE;
+        ProductStatus to = restore ? ProductStatus.AVAILABLE : ProductStatus.OUT_OF_STOCK;
+        if (productRepository.updateStatusIfCurrent(p.getId(), from, to) > 0) {
+            p.setStatus(to);
         }
     }
 
@@ -194,10 +208,13 @@ public class StockService {
     static boolean isSoldOut(Product p) {
         List<ProductVariant> active = p.getActiveVariants();
         if (active.isEmpty()) {
-            return p.getStockQuantity() != null && p.getStockQuantity().signum() <= 0;
+            return allSoldOut(Collections.singletonList(p.getStockQuantity()));
         }
-        return active.stream().map(ProductVariant::getStockQuantity)
-                .allMatch(s -> s != null && s.signum() <= 0);
+        return allSoldOut(active.stream().map(ProductVariant::getStockQuantity).toList());
+    }
+
+    private static boolean allSoldOut(List<BigDecimal> stocks) {
+        return stocks.stream().allMatch(s -> s != null && s.signum() <= 0);
     }
 
     // Tồn kho / trạng thái hiện ở danh sách và trang chi tiết sản phẩm (đang được cache): xóa cache sau khi commit

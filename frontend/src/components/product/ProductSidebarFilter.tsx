@@ -5,8 +5,6 @@ import {
   Info,
   MapPin,
   Tag,
-  Calendar,
-  Package,
 } from 'lucide-react';
 export interface SidebarOption {
   id: string;
@@ -28,18 +26,6 @@ const PRICE_OPTIONS = [
   { id: 'over300k', label: 'Trên 300.000đ' },
 ];
 
-const HARVEST_OPTIONS = [
-  { id: 'today', label: 'Thu hái sáng nay (Giao tươi)' },
-  { id: 'season', label: 'Đang vào chính vụ (Giá tốt)' },
-  { id: 'preorder', label: 'Đặt trước nông trại (Pre-order)' },
-];
-
-const PACKAGING_OPTIONS = [
-  { id: 'Túi phân hủy Eco-bag', label: 'Túi phân hủy Eco-bag' },
-  { id: 'Khay hút chân không an toàn', label: 'Khay hút chân không an toàn' },
-  { id: 'Thùng carton giữ nhiệt', label: 'Thùng carton giữ nhiệt' },
-];
-
 interface ProductSidebarFilterProps {
   /** Danh mục thật (id = id danh mục backend, 'all' = tất cả) */
   categories: SidebarOption[];
@@ -47,8 +33,6 @@ interface ProductSidebarFilterProps {
   regions: SidebarOption[];
   /** Số sản phẩm theo từng loại chứng nhận */
   certCounts?: Record<string, number>;
-  /** Lọc theo tình trạng thu hoạch / đóng gói: backend chưa có dữ liệu nên mặc định ẩn */
-  showFarmFilters?: boolean;
   selectedCatId: string;
   onSelectCategory: (id: string) => void;
   selectedCerts: string[];
@@ -62,10 +46,6 @@ interface ProductSidebarFilterProps {
   onMinPriceChange: (val: string) => void;
   onMaxPriceChange: (val: string) => void;
   onApplyCustomPrice: (e: FormEvent) => void;
-  selectedHarvests: string[];
-  onToggleHarvest: (id: string) => void;
-  selectedPackagings: string[];
-  onTogglePackaging: (id: string) => void;
   onResetFilters: () => void;
 }
 
@@ -73,7 +53,6 @@ export const ProductSidebarFilter: FC<ProductSidebarFilterProps> = ({
   categories,
   regions,
   certCounts = {},
-  showFarmFilters = false,
   selectedCatId,
   onSelectCategory,
   selectedCerts,
@@ -87,10 +66,6 @@ export const ProductSidebarFilter: FC<ProductSidebarFilterProps> = ({
   onMinPriceChange,
   onMaxPriceChange,
   onApplyCustomPrice,
-  selectedHarvests,
-  onToggleHarvest,
-  selectedPackagings,
-  onTogglePackaging,
   onResetFilters,
 }) => {
   return (
@@ -227,53 +202,6 @@ export const ProductSidebarFilter: FC<ProductSidebarFilterProps> = ({
         </form>
       </div>
 
-      {showFarmFilters && (
-        <>
-      {/* Filter 5: Tình trạng thu hoạch */}
-      <div className="plist-filter-group">
-        <div className="plist-filter-group__header">
-          <span>Tình trạng thu hoạch</span>
-          <Calendar size={14} />
-        </div>
-        <div className="plist-filter-group__list">
-          {HARVEST_OPTIONS.map((item) => (
-            <label key={item.id} className="plist-filter-item">
-              <span className="plist-filter-item__left">
-                <input
-                  type="checkbox"
-                  checked={selectedHarvests.includes(item.id)}
-                  onChange={() => onToggleHarvest(item.id)}
-                />
-                <span>{item.label}</span>
-              </span>
-            </label>
-          ))}
-        </div>
-      </div>
-
-      {/* Filter 6: Đóng gói & Bảo quản */}
-      <div className="plist-filter-group">
-        <div className="plist-filter-group__header">
-          <span>Đóng gói &amp; Bảo quản</span>
-          <Package size={14} />
-        </div>
-        <div className="plist-filter-group__list">
-          {PACKAGING_OPTIONS.map((item) => (
-            <label key={item.id} className="plist-filter-item">
-              <span className="plist-filter-item__left">
-                <input
-                  type="checkbox"
-                  checked={selectedPackagings.includes(item.id)}
-                  onChange={() => onTogglePackaging(item.id)}
-                />
-                <span>{item.label}</span>
-              </span>
-            </label>
-          ))}
-        </div>
-      </div>
-        </>
-      )}
     </aside>
   );
 };

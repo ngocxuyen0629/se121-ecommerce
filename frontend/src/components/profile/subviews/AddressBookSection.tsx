@@ -10,10 +10,8 @@ import {
   Loader2,
   AlertCircle,
   LogIn,
-  Check,
 } from 'lucide-react';
 import { addressService } from '../../../services/addressService';
-import { authService } from '../../../services/authService';
 import type { AddressItem } from '../../../types/profile';
 import './AddressBookSection.css';
 
@@ -40,7 +38,6 @@ export const AddressBookSection: FC<AddressBookSectionProps> = ({
   const [showModal, setShowModal] = useState<boolean>(false);
   const [editingAddress, setEditingAddress] = useState<AddressItem | null>(null);
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
-  const [isLoggingInDemo, setIsLoggingInDemo] = useState<boolean>(false);
   const [formError, setFormError] = useState<string | null>(null);
 
   const [receiverName, setReceiverName] = useState('');
@@ -249,26 +246,6 @@ export const AddressBookSection: FC<AddressBookSectionProps> = ({
     }
   };
 
-  // Quick Demo Login for testing
-  const handleQuickDemoLogin = async () => {
-    setIsLoggingInDemo(true);
-    try {
-      const res = await authService.login({
-        email: 'mai.nguyen@example.com',
-        password: 'Password123@',
-      });
-      authService.saveSession(res.data, true);
-      setAuthToken(res.data.accessToken);
-      onShowToast(`Đã kết nối tài khoản: ${res.data.fullName || res.data.email}`);
-      await fetchAddresses(false);
-    } catch (err: unknown) {
-      console.error('Không thể đăng nhập tài khoản mẫu:', err);
-      onShowToast((err instanceof Error && err.message) || 'Tài khoản mẫu chưa sẵn sàng. Vui lòng đăng ký hoặc đăng nhập tài khoản của bạn.');
-    } finally {
-      setIsLoggingInDemo(false);
-    }
-  };
-
   return (
     <section className="address-book">
       {/* Header */}
@@ -329,20 +306,6 @@ export const AddressBookSection: FC<AddressBookSectionProps> = ({
                   <span>Đăng nhập ngay</span>
                 </button>
               )}
-
-              <button
-                type="button"
-                className="address-auth-btn address-auth-btn--demo"
-                onClick={handleQuickDemoLogin}
-                disabled={isLoggingInDemo}
-              >
-                {isLoggingInDemo ? (
-                  <Loader2 size={15} className="spin-icon" />
-                ) : (
-                  <Check size={15} />
-                )}
-                <span>Đăng nhập tài khoản mẫu</span>
-              </button>
             </div>
           </div>
         </div>

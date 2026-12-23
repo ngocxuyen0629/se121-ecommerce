@@ -8,6 +8,7 @@ import com.example.backend.dto.traceability.TraceabilityDtos.CertInfo;
 import com.example.backend.entity.ProductCertification;
 import com.example.backend.entity.Vendor;
 import com.example.backend.entity.VendorCertification;
+import com.example.backend.enums.Certification;
 import com.example.backend.enums.CertificationStatus;
 import com.example.backend.enums.ProductCertificationStatus;
 import com.example.backend.enums.UploadType;
@@ -67,7 +68,14 @@ public class CertificationService {
     @EvictPublicCaches
     public CertInfo update(Long userId, Long id, VendorCertificationRequest req) {
         VendorCertification cert = findOwnedEditable(userId, id);
+        Certification oldType = cert.getCertificationType();
+        String oldCode = cert.getCertificateCode();
+        Set<String> oldScope = scopeKeys(cert);
         apply(cert, req);
+        if (oldType != cert.getCertificationType() || !cert.getCertificateCode().equals(oldCode)
+                || !oldScope.equals(scopeKeys(cert))) {
+            resetVerifiedLinks(id);
+        }
         return mapper.toCertInfo(certificationRepository.save(cert));
     }
 
@@ -131,6 +139,9 @@ public class CertificationService {
             if (link.getVendorCertification().getStatus() != CertificationStatus.APPROVED) {
                 throw new IllegalStateException("Giấy chứng nhận chưa được duyệt, không thể xác minh cho sản phẩm");
             }
+            if (link.getVendorCertification().isExpired()) {
+                throw new IllegalStateException("Giấy chứng nhận đã hết hạn, không thể xác minh cho sản phẩm");
+            }
             link.setStatus(ProductCertificationStatus.APPROVED);
             link.setRejectionReason(null);
         } else {
@@ -172,6 +183,24 @@ public class CertificationService {
         // Nộp mới / nộp lại đều phải chờ duyệt — nhà vườn không tự đặt trạng thái
         cert.setStatus(CertificationStatus.PENDING);
         cert.setRejectionReason(null);
+    }
+
+    // Giấy đã đổi nội dung thì liên kết từng xác minh theo nội dung cũ không còn giá trị: admin phải xác minh lại
+    private void resetVerifiedLinks(Long certificationId) {
+        for (ProductCertification link : productCertificationRepository.findByVendorCertificationId(certificationId)) {
+            if (link.getStatus() == ProductCertificationStatus.APPROVED) {
+                link.setStatus(ProductCertificationStatus.PENDING);
+                link.setReviewedAt(null);
+                productCertificationRepository.save(link);
+            }
+        }
+    }
+
+    // So sánh danh sách sản phẩm trên giấy, không tính thứ tự và hoa thường
+    private static Set<String> scopeKeys(VendorCertification cert) {
+        Set<String> keys = new HashSet<>();
+        cert.getScopeItems().forEach(s -> keys.add(s.toLowerCase(Locale.ROOT)));
+        return keys;
     }
 
     /** Bỏ khoảng trắng thừa, bỏ trùng (không phân biệt hoa thường), giữ thứ tự nhập */

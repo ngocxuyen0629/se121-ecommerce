@@ -1,6 +1,7 @@
 import { request } from './apiClient';
 import type { AddressItem, UserProfile } from '../types/profile';
 import type { ApiResponse } from './addressService';
+import { updateSession } from '../utils/session';
 
 export interface BackendUserProfile {
   id: number;
@@ -32,7 +33,7 @@ export interface UpdateProfilePayload {
 
 /**
  * Ánh xạ dữ liệu người dùng thực tế từ Backend vào UserProfile của giao diện.
- * Giữ lại dữ liệu mock cho các phần Backend chưa có (đơn hàng, nhiệm vụ xanh, voucher).
+ * Các trường không có trong response (vd. đơn hàng) giữ nguyên từ fallback.
  */
 export function mapBackendToUserProfile(
   data: BackendUserProfile,
@@ -123,13 +124,15 @@ export const userService = {
   },
 
   /**
-   * Đổi mật khẩu của người dùng đang đăng nhập
+   * Đổi mật khẩu của người dùng đang đăng nhập. Server thu hồi refresh token cũ (đăng xuất các thiết bị khác)
+   * và trả refresh token mới: lưu lại để thiết bị này vẫn đăng nhập.
    * PUT /api/v1/users/me/password
    */
   changePassword: async (currentPassword: string, newPassword: string): Promise<void> => {
-    await request<ApiResponse<null>>('/users/me/password', {
+    const res = await request<ApiResponse<{ refreshToken: string }>>('/users/me/password', {
       method: 'PUT',
       body: JSON.stringify({ currentPassword, newPassword }),
     });
+    updateSession({ refreshToken: res.data.refreshToken });
   },
 };

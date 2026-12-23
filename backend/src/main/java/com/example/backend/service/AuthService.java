@@ -22,6 +22,9 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.List;
+import java.util.Locale;
+
 @Service
 @RequiredArgsConstructor
 public class AuthService {
@@ -34,7 +37,9 @@ public class AuthService {
 
     @Transactional
     public AuthResponse register(UserRegisterRequest request) {
-        if (userRepository.existsByEmail(request.getEmail())) {
+        // Email lưu ở dạng chữ thường, không phân biệt hoa/thường khi kiểm tra trùng
+        String email = request.getEmail().trim().toLowerCase(Locale.ROOT);
+        if (userRepository.existsByEmailIgnoreCase(email)) {
             throw new IllegalArgumentException("Email này đã được sử dụng!");
         }
 
@@ -46,7 +51,7 @@ public class AuthService {
 
         // 1. Tạo User với mật khẩu đã mã hóa BCrypt
         User user = User.builder()
-                .email(request.getEmail())
+                .email(email)
                 .password(passwordEncoder.encode(request.getPassword()))
                 .phoneNumber(request.getPhoneNumber())
                 .authProvider(AuthProvider.LOCAL)
@@ -92,7 +97,7 @@ public class AuthService {
         // Chặn trước khi đụng tới DB/băm mật khẩu nếu email này đã sai quá nhiều lần
         loginAttemptService.checkAllowed(request.getEmail());
 
-        User user = userRepository.findByEmail(request.getEmail()).orElse(null);
+        User user = findByLoginEmail(request.getEmail().trim());
         // Email không tồn tại và sai mật khẩu cùng một lỗi (401) + cùng thông điệp để không lộ email nào đã đăng ký
         if (user == null || !passwordEncoder.matches(request.getPassword(), user.getPassword())) {
             loginAttemptService.recordFailure(request.getEmail());
@@ -122,6 +127,14 @@ public class AuthService {
                 .role(user.getPrimaryRole())
                 .roles(user.getRoles())
                 .build();
+    }
+
+    // Ưu tiên khớp chính xác; không có thì tìm không phân biệt hoa/thường và chỉ nhận khi có đúng 1 tài khoản
+    private User findByLoginEmail(String email) {
+        return userRepository.findByEmail(email).orElseGet(() -> {
+            List<User> matches = userRepository.findAllByEmailIgnoreCase(email);
+            return matches.size() == 1 ? matches.get(0) : null;
+        });
     }
 
     public AuthResponse refreshToken(RefreshTokenRequest request) {

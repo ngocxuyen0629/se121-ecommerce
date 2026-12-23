@@ -1,9 +1,10 @@
 import { useEffect, useState, type FC } from 'react';
-import { shoppingService, UNIT_LABELS, CERT_LABELS } from '../../services/shoppingService';
+import { shoppingService } from '../../services/shoppingService';
+import { toProductCard } from '../../utils/productCard';
 import { Sparkles } from 'lucide-react';
 import './SeasonalProducts.css';
 import { ProductCard } from '../product/ProductCard';
-import type { ProductItemData } from '../../data/mockProductsData';
+import type { ProductItemData } from '../../types/productItem';
 
 interface SeasonalProductsProps {
   onAddToCart?: (productName: string, productId?: number, imageUrl?: string, price?: number, unit?: string) => void;
@@ -19,30 +20,7 @@ export const SeasonalProducts: FC<SeasonalProductsProps> = ({ onAddToCart, onSel
   useEffect(() => {
     shoppingService
       .getProducts(8)
-      .then((list) =>
-        setProducts(
-          list.map((p) => ({
-            id: p.id,
-            name: p.name,
-            category: p.categoryName,
-            categorySlug: p.categoryName.toLowerCase(),
-            price: p.price,
-            originalPrice: undefined,
-            unit: UNIT_LABELS[p.unit] ?? p.unit,
-            imageUrl:
-              p.imageUrls?.[0] ??
-              'https://images.unsplash.com/photo-1540420773420-3366772f4999?w=500&q=80',
-            certBadge: p.certifications?.[0]
-              ? CERT_LABELS[p.certifications[0]] ?? p.certifications[0]
-              : 'VietGAP',
-            certType: 'VIETGAP' as const,
-            coopName: p.vendorName ?? 'Hợp tác xã Nông nghiệp',
-            qrCode: 'Chuẩn VietGAP',
-            metaText: p.region ?? 'Đà Lạt',
-            region: p.region ?? 'Lâm Đồng',
-          })),
-        ),
-      )
+      .then((list) => setProducts(list.map(toProductCard)))
       .catch(() => setProducts([]));
   }, []);
 

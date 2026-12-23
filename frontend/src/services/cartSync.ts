@@ -50,10 +50,11 @@ function currentOwner(): string | null {
   return owner == null ? null : String(owner);
 }
 
-// Cờ lưu kèm chủ giỏ; không biết chủ thì ghi '?' (không bao giờ khớp => thà bỏ thay đổi còn hơn đẩy nhầm tài khoản)
-function setDirty(on: boolean): void {
+// Cờ lưu kèm chủ giỏ. Lúc hết phiên (401) thông tin user đã bị xóa: dùng chủ lấy trước khi gửi request, rồi tới chủ
+// đang ghi sẵn; không biết chủ thì ghi '?' (không bao giờ khớp => thà bỏ thay đổi còn hơn đẩy nhầm tài khoản)
+function setDirty(on: boolean, owner: string | null = currentOwner()): void {
   try {
-    if (on) localStorage.setItem(DIRTY_KEY, currentOwner() ?? '?');
+    if (on) localStorage.setItem(DIRTY_KEY, owner ?? dirtyOwner() ?? '?');
     else localStorage.removeItem(DIRTY_KEY);
   } catch {
     // ignore
@@ -135,6 +136,7 @@ async function sendLine(key: string, gen: number): Promise<void> {
   if (!op) return; // đã được gửi bởi job trước (gộp thao tác)
   pending.delete(key);
   clearTimer(key);
+  const owner = currentOwner();
 
   for (let attempt = 0; ; attempt++) {
     try {
@@ -152,7 +154,7 @@ async function sendLine(key: string, gen: number): Promise<void> {
         continue;
       }
       if (err instanceof ApiError && err.status === 401) {
-        setDirty(true); // hết phiên: lần tải sau sẽ đồng bộ lại
+        setDirty(true, owner); // hết phiên: lần tải sau sẽ đồng bộ lại
         return;
       }
       // 4xx (vd sản phẩm ngừng bán): giữ lời báo của server; lỗi mạng hết lượt thử thì chỉ khớp lại cả giỏ
@@ -173,6 +175,7 @@ async function reconcile(gen: number, quiet: boolean): Promise<void> {
   const failure = lastFailure;
   lastFailure = null;
   const local = getStoredCartItems();
+  const owner = currentOwner();
   try {
     const cart = await shoppingService.replaceCart(local.slice(0, MAX_SERVER_LINES).map(toLine));
     if (gen !== generation) return;
@@ -188,7 +191,7 @@ async function reconcile(gen: number, quiet: boolean): Promise<void> {
     }
   } catch {
     if (gen !== generation) return;
-    setDirty(true);
+    setDirty(true, owner);
     if (!quiet) notify('Chưa đồng bộ được giỏ hàng với máy chủ, sẽ thử lại sau.');
   }
 }

@@ -10,6 +10,7 @@ import {
   RotateCcw,
 } from 'lucide-react';
 import type { VendorCertificationItem, CertStatus, CertificationType } from '../../types/admin';
+import { today } from '../../utils/date';
 import { AdminReviewDecisionModal } from './AdminReviewDecisionModal';
 import { AdminDocumentPreviewModal } from './AdminDocumentPreviewModal';
 import './AdminCertReview.css';
@@ -52,8 +53,6 @@ const REJECT_PRESETS = [
   'Danh sách sản phẩm khai không khớp với giấy chứng nhận',
   'Giấy chứng nhận đã hết hiệu lực',
 ];
-
-const today = () => new Date().toISOString().slice(0, 10);
 
 const formatDate = (iso?: string) => {
   if (!iso) return null;

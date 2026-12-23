@@ -1,23 +1,18 @@
 import { useState, useMemo, useEffect, type FC } from 'react';
-import { Download, ChevronLeft, ChevronRight, Inbox, Loader2, RefreshCw } from 'lucide-react';
-import type { Order, OrderStatus, MetricCardData, UserProfile } from '../../types/profile';
+import { ChevronLeft, ChevronRight, Inbox, Loader2, RefreshCw } from 'lucide-react';
+import type { Order, OrderStatus, MetricCardData } from '../../types/profile';
 import { shoppingService, UNIT_LABELS, type Order as BackendOrder } from '../../services/shoppingService';
 import { addItem } from '../../services/cartSync';
 import { ProfileMetrics } from './ProfileMetrics';
 import { OrderFilterTabs } from './OrderFilterTabs';
 import { OrderCard } from './OrderCard';
-import { GpsTrackingModal } from './modals/GpsTrackingModal';
-import { TraceabilityModal } from './modals/TraceabilityModal';
-import { InvoiceModal } from './modals/InvoiceModal';
 import { ReviewModal } from './modals/ReviewModal';
-import { DriverContactModal } from './modals/DriverContactModal';
-import { ExportStatementModal } from './modals/ExportStatementModal';
 import { CancelOrderModal } from './modals/CancelOrderModal';
 import './OrderManagementSection.css';
 
 interface OrderManagementSectionProps {
-  user?: UserProfile;
   onShowToast: (msg: string) => void;
+  onPayOrder?: (orderId: number) => void;
 }
 
 const mapStatusToProfile = (
@@ -50,7 +45,7 @@ const mapStatusToProfile = (
     case 'SHIPPING':
       return {
         status: 'cold_delivering',
-        statusBadgeText: 'Đang vận chuyển chuỗi lạnh',
+        statusBadgeText: 'Đang giao hàng',
         statusBadgeVariant: 'cold_delivering',
       };
     case 'DELIVERED':
@@ -148,34 +143,20 @@ const canCustomerCancel = (bo: BackendOrder): boolean => {
 const mapBackendOrderToProfileOrder = (bo: BackendOrder): Order => {
   const { status, statusBadgeText, statusBadgeVariant } = mapStatusToProfile(bo.status);
   const paymentLabel = formatPaymentMethod(bo.paymentMethod);
-  const isDelivering = status === 'cold_delivering';
+  const paymentStatus = bo.paymentStatus ?? bo.payment?.status;
 
   return {
     id: String(bo.id),
     orderCode: bo.orderCode || `#NSV-${bo.id}`,
     orderDateText: formatOrderDate(bo.createdAt),
-    deliveryDateText: bo.status === 'DELIVERED' ? formatOrderDate(bo.createdAt) : undefined,
     deliveryAddress: bo.shippingAddress || 'Địa chỉ giao hàng',
     recipientName: bo.receiverName || '',
     recipientPhone: bo.receiverPhone || '',
     paymentMethod: paymentLabel,
-    paymentStatusText: formatPaymentStatus(bo.paymentStatus ?? bo.payment?.status, bo.paymentMethod, paymentLabel),
+    paymentStatusText: formatPaymentStatus(paymentStatus, bo.paymentMethod, paymentLabel),
     status,
     statusBadgeText,
     statusBadgeVariant,
-    freshnessScore: bo.status === 'DELIVERED' ? 99.8 : undefined,
-    coldChainData: isDelivering
-      ? {
-          tempCelsius: 3.6,
-          humidityPercent: 92,
-          truckPlate: '29C-891.24',
-          driverName: 'Đỗ Văn Tuấn',
-          driverPhone: '0912 345 678',
-          eta: 'Trong ngày hôm nay',
-          isOptimal: true,
-          gpsCoordinates: { lat: 21.0333, lng: 105.8167 },
-        }
-      : undefined,
     items: (bo.items || []).map((it, idx) => ({
       id: `${it.productId}-${it.variantId ?? 0}-${idx}`,
       productId: Number(it.productId),
@@ -191,8 +172,6 @@ const mapBackendOrderToProfileOrder = (bo: BackendOrder): Order => {
       pricePerUnitText: `${Number(it.unitPrice).toLocaleString('vi-VN')} đ/${UNIT_LABELS[it.unit] || it.unit || 'đv'}`,
       imageUrl: it.imageUrl || null,
       imageType: 'veggie_combo',
-      certBadge: { text: 'VietGAP', variant: 'vietgap' },
-      tags: [{ text: 'Đóng gói chuỗi lạnh', variant: 'green' }],
     })),
     shipments: (bo.vendorOrders || []).map((vo) => {
       const s = mapStatusToProfile(vo.status);
@@ -211,21 +190,17 @@ const mapBackendOrderToProfileOrder = (bo: BackendOrder): Order => {
       };
     }),
     totalAmount: Number(bo.totalAmount || 0),
-    canPay:
-      bo.paymentMethod === 'BANK_TRANSFER' &&
-      bo.status !== 'CANCELLED' &&
-      (bo.paymentStatus ?? bo.payment?.status) === 'PENDING',
     discountNote: bo.voucherCode
       ? `Đã áp dụng mã ${bo.voucherCode} (-${Number(bo.discountAmount || 0).toLocaleString('vi-VN')}đ)`
       : undefined,
-    pointsAccumulated: Math.floor(Number(bo.totalAmount || 0) / 10000),
     canCancel: canCustomerCancel(bo),
+    canPay: bo.paymentMethod === 'BANK_TRANSFER' && paymentStatus === 'PENDING' && bo.status !== 'CANCELLED',
   };
 };
 
 export const OrderManagementSection: FC<OrderManagementSectionProps> = ({
-  user,
   onShowToast,
+  onPayOrder,
 }) => {
   const [orders, setOrders] = useState<Order[]>([]);
   const [isLoading, setIsLoading] = useState<boolean>(true);
@@ -234,16 +209,10 @@ export const OrderManagementSection: FC<OrderManagementSectionProps> = ({
 
   const [activeTab, setActiveTab] = useState<OrderStatus>('all');
   const [searchQuery, setSearchQuery] = useState('');
-  const [timeRange, setTimeRange] = useState('30d');
   const [currentPage, setCurrentPage] = useState(1);
 
   // Modal states
-  const [gpsOrder, setGpsOrder] = useState<Order | null>(null);
-  const [traceabilityOrder, setTraceabilityOrder] = useState<Order | null>(null);
-  const [invoiceOrder, setInvoiceOrder] = useState<Order | null>(null);
   const [reviewOrder, setReviewOrder] = useState<Order | null>(null);
-  const [driverContactOrder, setDriverContactOrder] = useState<Order | null>(null);
-  const [showExportModal, setShowExportModal] = useState(false);
   const [cancelOrder, setCancelOrder] = useState<Order | null>(null);
 
   // Fetch real orders from Backend
@@ -276,11 +245,14 @@ export const OrderManagementSection: FC<OrderManagementSectionProps> = ({
     loadOrders();
   }, []);
 
-  // Compute dynamic 4 Metric Cards
+  // 4 thẻ tổng quan, tính hoàn toàn từ danh sách đơn thật
   const metricCards = useMemo<MetricCardData[]>(() => {
-    const coldCount = orders.filter((o) => o.status === 'cold_delivering').length;
+    const inProgressCount = orders.filter((o) => o.status === 'cold_delivering').length;
     const completedCount = orders.filter((o) => o.status === 'completed').length;
-    const userPoints = user?.points ?? user?.loyaltyPoints ?? 0;
+    const pendingCount = orders.filter((o) => o.status === 'pending').length;
+    const totalSpent = orders
+      .filter((o) => o.status === 'completed')
+      .reduce((sum, o) => sum + o.totalAmount, 0);
 
     return [
       {
@@ -288,26 +260,26 @@ export const OrderManagementSection: FC<OrderManagementSectionProps> = ({
         title: 'TỔNG ĐƠN HÀNG',
         value: String(orders.length).padStart(2, '0'),
         unit: 'đơn',
-        subtext: '🌿 100% Nông sản sạch',
+        subtext: pendingCount > 0 ? `${pendingCount} đơn chờ xác nhận` : 'Không có đơn chờ xác nhận',
         icon: 'cart',
         colorTheme: 'blue',
       },
       {
-        id: 'cold_chain',
-        title: 'CHUỖI LẠNH IOT',
-        value: String(coldCount).padStart(2, '0'),
-        unit: 'đang giao',
-        subtext: coldCount > 0 ? '🟢 Duy trì 3.6°C chuẩn tươi' : 'Chưa có đơn đang giao',
-        icon: 'cold',
+        id: 'in_progress',
+        title: 'ĐANG XỬ LÝ & GIAO',
+        value: String(inProgressCount).padStart(2, '0'),
+        unit: 'đơn',
+        subtext: inProgressCount > 0 ? 'Đã xác nhận, đóng gói hoặc đang giao' : 'Chưa có đơn đang giao',
+        icon: 'cart',
         colorTheme: 'green',
       },
       {
-        id: 'points',
-        title: 'ĐIỂM SEN XANH',
-        value: userPoints.toLocaleString('vi-VN'),
-        unit: 'điểm',
-        subtext: `Quy đổi: ${(userPoints * 100).toLocaleString('vi-VN')} đ`,
-        icon: 'lotus',
+        id: 'spent',
+        title: 'ĐÃ CHI TIÊU',
+        value: totalSpent.toLocaleString('vi-VN'),
+        unit: 'đ',
+        subtext: 'Tổng tiền các đơn đã giao',
+        icon: 'voucher',
         colorTheme: 'amber',
       },
       {
@@ -315,12 +287,12 @@ export const OrderManagementSection: FC<OrderManagementSectionProps> = ({
         title: 'ĐƠN HOÀN TẤT',
         value: String(completedCount).padStart(2, '0'),
         unit: 'thành công',
-        subtext: 'Đã giao và kiểm tra độ tươi',
+        subtext: 'Đã giao thành công',
         icon: 'voucher',
         colorTheme: 'slate',
       },
     ];
-  }, [orders, user]);
+  }, [orders]);
 
   // Calculate dynamic order counts for tabs
   const orderCounts = useMemo(() => {
@@ -412,10 +384,6 @@ export const OrderManagementSection: FC<OrderManagementSectionProps> = ({
     fetchOrders(true);
   };
 
-  const handleDriverMessage = (msg: string) => {
-    onShowToast(`Đã chuyển lời nhắn: "${msg}" tới tài xế.`);
-  };
-
   return (
     <section className="order-mgmt">
       {/* 1. Page Section Header & Export button */}
@@ -423,7 +391,7 @@ export const OrderManagementSection: FC<OrderManagementSectionProps> = ({
         <div className="order-mgmt__title-area">
           <h1 className="order-mgmt__title">Quản lý đơn hàng &amp; Lịch sử mua sắm</h1>
           <p className="order-mgmt__subtitle">
-            Theo dõi thời gian thực quy trình thu hoạch, đóng gói và vận chuyển chuỗi lạnh.
+            Theo dõi trạng thái các đơn hàng bạn đã đặt.
           </p>
         </div>
 
@@ -437,15 +405,6 @@ export const OrderManagementSection: FC<OrderManagementSectionProps> = ({
           >
             <RefreshCw size={14} className={isRefreshing ? 'spin-icon' : ''} />
             <span>Làm mới</span>
-          </button>
-
-          <button
-            type="button"
-            className="order-mgmt__export-btn"
-            onClick={() => setShowExportModal(true)}
-          >
-            <Download size={15} />
-            <span>Xuất sao kê mua sắm</span>
           </button>
         </div>
       </div>
@@ -462,10 +421,7 @@ export const OrderManagementSection: FC<OrderManagementSectionProps> = ({
         }}
         searchQuery={searchQuery}
         onSearchChange={setSearchQuery}
-        timeRange={timeRange}
-        onTimeRangeChange={setTimeRange}
         orderCounts={orderCounts}
-        onOpenFilterModal={() => onShowToast('Bộ lọc nâng cao: Đã hiển thị tất cả tùy chọn lọc.')}
       />
 
       {/* 4. Orders List */}
@@ -491,15 +447,10 @@ export const OrderManagementSection: FC<OrderManagementSectionProps> = ({
             <OrderCard
               key={order.id}
               order={order}
-              onTrackGPS={(o) => setGpsOrder(o)}
-              onContactDriver={(o) => setDriverContactOrder(o)}
-              onViewTraceability={(o) => setTraceabilityOrder(o)}
-              onViewInvoice={(o) => setInvoiceOrder(o)}
               onReviewOrder={(o) => setReviewOrder(o)}
               onReorder={handleReorder}
-              onViewDetails={(o) => onShowToast(`Chi tiết đơn hàng ${o.orderCode}`)}
               onCancelOrder={(o) => setCancelOrder(o)}
-              onPayOrder={(o) => window.location.assign(`/order-success?id=${o.id}`)}
+              onPayOrder={onPayOrder && ((o) => onPayOrder(Number(o.id)))}
             />
           ))
         ) : (
@@ -583,28 +534,6 @@ export const OrderManagementSection: FC<OrderManagementSectionProps> = ({
       )}
 
       {/* Modals */}
-      {gpsOrder && (
-        <GpsTrackingModal
-          order={gpsOrder}
-          onClose={() => setGpsOrder(null)}
-          onCallDriver={(phone) => onShowToast(`Đang kết nối cuộc gọi tới tài xế: ${phone}`)}
-        />
-      )}
-
-      {traceabilityOrder && (
-        <TraceabilityModal
-          order={traceabilityOrder}
-          onClose={() => setTraceabilityOrder(null)}
-        />
-      )}
-
-      {invoiceOrder && (
-        <InvoiceModal
-          order={invoiceOrder}
-          onClose={() => setInvoiceOrder(null)}
-        />
-      )}
-
       {reviewOrder && (
         <ReviewModal
           order={reviewOrder}
@@ -613,28 +542,11 @@ export const OrderManagementSection: FC<OrderManagementSectionProps> = ({
         />
       )}
 
-      {driverContactOrder && (
-        <DriverContactModal
-          order={driverContactOrder}
-          onClose={() => setDriverContactOrder(null)}
-          onSendMessage={handleDriverMessage}
-        />
-      )}
-
       {cancelOrder && (
         <CancelOrderModal
           order={cancelOrder}
           onClose={() => setCancelOrder(null)}
           onConfirm={(reason) => handleCancelConfirm(cancelOrder, reason)}
-        />
-      )}
-
-      {showExportModal && (
-        <ExportStatementModal
-          onClose={() => setShowExportModal(false)}
-          onExport={(fmt, range) =>
-            onShowToast(`Đã xuất báo cáo sao kê ${fmt.toUpperCase()} (${range}) thành công!`)
-          }
         />
       )}
     </section>

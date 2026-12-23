@@ -14,6 +14,7 @@ import { AdminVoucherSection } from '../components/admin/AdminVoucherSection';
 import { AdminUserReviewSection } from '../components/admin/AdminUserReviewSection';
 import { AdminRefundSection } from '../components/admin/AdminRefundSection';
 import { adminService } from '../services/adminService';
+import { getSessionUser } from '../utils/session';
 
 import type {
   VendorItem,
@@ -77,14 +78,9 @@ export const AdminPage: React.FC<AdminPageProps> = ({
 
   // Tài khoản admin đang đăng nhập (để ẩn nút tự khóa chính mình)
   const [currentUserId] = useState<number | null>(() => {
-    try {
-      const raw = localStorage.getItem('user') || sessionStorage.getItem('user');
-      const saved = raw ? JSON.parse(raw) : null;
-      const id = Number(saved?.userId ?? saved?.id);
-      return saved && Number.isFinite(id) ? id : null;
-    } catch {
-      return null;
-    }
+    const saved = getSessionUser();
+    const id = Number(saved?.userId ?? saved?.id);
+    return saved && Number.isFinite(id) ? id : null;
   });
 
   // Selected modals

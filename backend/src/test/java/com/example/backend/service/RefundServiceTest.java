@@ -4,6 +4,7 @@ import com.example.backend.dto.payment.RefundDtos.RefundResponse;
 import com.example.backend.entity.Order;
 import com.example.backend.entity.Payment;
 import com.example.backend.entity.Refund;
+import com.example.backend.entity.VendorOrder;
 import com.example.backend.enums.PaymentMethod;
 import com.example.backend.enums.PaymentStatus;
 import com.example.backend.enums.RefundReason;
@@ -19,6 +20,7 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.math.BigDecimal;
+import java.util.List;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -73,6 +75,36 @@ class RefundServiceTest {
         assertEquals(RefundStatus.PENDING, r.getStatus());
         assertEquals(new BigDecimal("245000.00"), r.getAmount());
         assertEquals("ORDER_CANCELLED:BANK-1", r.getIdempotencyKey());
+    }
+
+    @Test
+    void cancellationRefundIsNotRepeatedAfterManualCodeIsReplacedByBankCode() {
+        noRefundsYet();
+        paid.setTransactionCode("MANUAL-ORD26102900123");
+        VendorOrder part = VendorOrder.builder().code("ORD26102900123-1").totalAmount(new BigDecimal("100000")).build();
+        VendorOrder other = VendorOrder.builder().code("ORD26102900123-2").totalAmount(new BigDecimal("145000")).build();
+        Refund ofPart = service.requestForCancelledVendorOrder(paid, part);
+        when(refundRepository.findByPaymentIdOrderByCreatedAtAsc(3L)).thenReturn(List.of(ofPart));
+
+        paid.setTransactionCode("BANK-1");
+        assertSame(ofPart, service.requestForCancelledVendorOrder(paid, part));
+        verify(refundRepository, times(1)).save(any());
+
+        // Phần khác của đơn vẫn được hoàn bình thường
+        assertEquals("ORDER_CANCELLED:BANK-1:ORD26102900123-2",
+                service.requestForCancelledVendorOrder(paid, other).getIdempotencyKey());
+    }
+
+    @Test
+    void legacyCancellationRefundIsNotRepeatedAfterManualCodeIsReplacedByBankCode() {
+        noRefundsYet();
+        paid.setTransactionCode("MANUAL-ORD26102900123");
+        Refund full = service.requestForCancelledOrder(paid);
+        when(refundRepository.findByPaymentIdOrderByCreatedAtAsc(3L)).thenReturn(List.of(full));
+
+        paid.setTransactionCode("BANK-1");
+        assertSame(full, service.requestForCancelledOrder(paid));
+        verify(refundRepository, times(1)).save(any());
     }
 
     @Test

@@ -21,6 +21,7 @@ import com.example.backend.util.VietQrPayload;
 import lombok.RequiredArgsConstructor;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -41,6 +42,8 @@ public class PaymentService {
 
     private static final Logger log = LoggerFactory.getLogger(PaymentService.class);
     private static final String MEMO_PREFIX = "NSV";
+    // Mã tạm khi admin xác nhận thủ công mà chưa có mã giao dịch của ngân hàng
+    private static final String MANUAL_PREFIX = "MANUAL-";
     // Mã đơn có dạng ORD + yyMMdd + 5 số; ngân hàng có thể chèn thêm chữ khác quanh nội dung nên tìm theo mẫu thay vì so khớp cả chuỗi
     private static final Pattern MEMO_PATTERN = Pattern.compile("NSVORD\\d{11}");
 
@@ -48,6 +51,10 @@ public class PaymentService {
     private final BankProperties bank;
     private final RefundService refundService;
     private final RefundRepository refundRepository;
+
+    // Cùng cấu hình với UnpaidOrderCancellationJob, dùng để báo hạn thanh toán cho khách
+    @Value("${app.orders.unpaid-timeout-minutes:30}")
+    private long unpaidTimeoutMinutes = 30;
 
     public boolean isBankTransferAvailable() {
         return bank.isConfigured();
@@ -61,14 +68,12 @@ public class PaymentService {
         payment.setTransferContent(memoFor(order.getOrderCode()));
     }
 
-    // Mã giao dịch tạm khi admin xác nhận tay mà không nhập mã thật
-    private static final String MANUAL_TXN_PREFIX = "MANUAL-";
-
     static String memoFor(String orderCode) {
         return MEMO_PREFIX + orderCode.toUpperCase(Locale.ROOT).replaceAll("[^A-Z0-9]", "");
     }
 
-    // Thông tin thanh toán hiển thị cho khách; chuyển khoản chưa thanh toán thì kèm mã QR
+    // Thông tin thanh toán hiển thị cho khách; chuyển khoản chưa thanh toán thì kèm mã QR và hạn thanh toán.
+    // Đơn đã hủy (kể cả tự hủy do quá hạn) vẫn giữ thanh toán PENDING nhưng không được trả QR để khách khỏi chuyển nhầm
     public PaymentInfo buildInfo(Payment payment, boolean includeQr) {
         PaymentInfo.PaymentInfoBuilder b = PaymentInfo.builder()
                 .method(payment.getPaymentMethod())
@@ -80,7 +85,12 @@ public class PaymentService {
             b.bank(BankInfo.builder().bankName(bank.getBankName()).bin(bank.getBin())
                     .accountNumber(bank.getAccountNumber()).accountName(bank.getAccountName()).build())
                     .transferContent(payment.getTransferContent());
-            if (includeQr && payment.getStatus() == PaymentStatus.PENDING && bank.isConfigured()) {
+            Order order = payment.getOrder();
+            boolean payable = payment.getStatus() == PaymentStatus.PENDING && order.getStatus() != OrderStatus.CANCELLED;
+            if (payable && order.getCreatedAt() != null) {
+                b.expiresAt(order.getCreatedAt().plusMinutes(unpaidTimeoutMinutes));
+            }
+            if (includeQr && payable && bank.isConfigured()) {
                 String payload = VietQrPayload.build(bank.getBin(), bank.getAccountNumber(), payment.getAmount(),
                         payment.getTransferContent());
                 b.qrPayload(payload).qrImage(QrCodeUtil.toDataUri(payload, 320));
@@ -125,20 +135,19 @@ public class PaymentService {
         if (txn.equals(payment.getTransactionCode()) || refundRepository.existsBySourceTransactionCode(txn)) {
             return result("DUPLICATE", "Giao dịch đã được ghi nhận trước đó", order.getOrderCode());
         }
-        // Admin đã xác nhận tay mà không nhập mã giao dịch: webhook đầu tiên báo đủ tiền chính là khoản đó,
-        // chỉ gắn mã giao dịch thật vào, không coi là chuyển trùng và không tạo yêu cầu hoàn tiền
-        if (payment.getStatus() == PaymentStatus.SUCCESS && isPlaceholderTransaction(payment)
-                && req.getAmount().compareTo(payment.getAmount()) >= 0
-                && !paymentRepository.existsByTransactionCode(txn)) {
+        // Admin đã xác nhận thủ công (chưa có mã của ngân hàng) và webhook của chính khoản tiền đó về sau: nhận mã thật thay cho
+        // mã tạm, không coi là chuyển trùng. Sau đó mã không còn là mã tạm nên giao dịch khác tới tiếp vẫn được ghi nhận hoàn lại.
+        // Áp dụng cả khi đơn đã hủy và hoàn tiền xong (REFUNDED): khách chỉ chuyển một lần, không được hoàn lần hai.
+        if ((payment.getStatus() == PaymentStatus.SUCCESS || payment.getStatus() == PaymentStatus.REFUNDED)
+                && payment.getTransactionCode() != null
+                && payment.getTransactionCode().startsWith(MANUAL_PREFIX)
+                && req.getAmount().compareTo(payment.getAmount()) == 0) {
+            if (paymentRepository.existsByTransactionCode(txn)) {
+                return result("DUPLICATE", "Mã giao dịch đã được dùng cho đơn khác", order.getOrderCode());
+            }
             payment.setTransactionCode(txn);
             paymentRepository.save(payment);
-            WebhookResult matched = result("PAID", "Đã đối soát với xác nhận thủ công của quản trị viên", order.getOrderCode());
-            BigDecimal extra = req.getAmount().subtract(payment.getAmount());
-            if (extra.signum() > 0) {
-                matched.setMessage("Đã đối soát với xác nhận thủ công, phần chuyển dư đã tạo yêu cầu hoàn tiền");
-                return withRefund(matched, refundService.record(payment, RefundReason.OVERPAYMENT, extra, txn, req.getSenderName(), req.getSenderAccount()));
-            }
-            return matched;
+            return result("DUPLICATE", "Đơn hàng đã được xác nhận thủ công trước đó, đã cập nhật mã giao dịch", order.getOrderCode());
         }
         if (payment.getStatus() == PaymentStatus.SUCCESS || payment.getStatus() == PaymentStatus.REFUNDED) {
             // Đơn đã thanh toán bằng giao dịch khác: không ghi đè, khoản chuyển thêm được ghi nhận để hoàn lại
@@ -175,7 +184,7 @@ public class PaymentService {
         return r;
     }
 
-    // Admin xác nhận đã nhận tiền thủ công (khi chưa nối webhook). Idempotent: đã thanh toán thì trả nguyên trạng.
+    // Admin xác nhận đã nhận tiền thủ công (khi chưa nối webhook). Idempotent: đã thanh toán hoặc đã hoàn tiền thì trả nguyên trạng.
     @Transactional
     public PaymentInfo confirmManually(Long orderId, String transactionCode) {
         Payment payment = paymentRepository.findByOrderIdForUpdate(orderId)
@@ -183,7 +192,7 @@ public class PaymentService {
         if (payment.getPaymentMethod() != PaymentMethod.BANK_TRANSFER) {
             throw new IllegalArgumentException("Chỉ xác nhận thủ công cho đơn chuyển khoản");
         }
-        if (payment.getStatus() == PaymentStatus.SUCCESS) {
+        if (payment.getStatus() == PaymentStatus.SUCCESS || payment.getStatus() == PaymentStatus.REFUNDED) {
             return buildInfo(payment, false);
         }
         if (payment.getOrder().getStatus() == OrderStatus.CANCELLED) {
@@ -191,16 +200,12 @@ public class PaymentService {
         }
         String txn = transactionCode != null && !transactionCode.isBlank()
                 ? transactionCode.trim()
-                : MANUAL_TXN_PREFIX + payment.getOrder().getOrderCode();
+                : MANUAL_PREFIX + payment.getOrder().getOrderCode();
         if (paymentRepository.existsByTransactionCode(txn)) {
             throw new IllegalArgumentException("Mã giao dịch đã được dùng cho đơn khác");
         }
         markPaid(payment, txn);
         return buildInfo(payment, false);
-    }
-
-    private static boolean isPlaceholderTransaction(Payment payment) {
-        return payment.getTransactionCode() != null && payment.getTransactionCode().startsWith(MANUAL_TXN_PREFIX);
     }
 
     private void markPaid(Payment payment, String transactionCode) {
