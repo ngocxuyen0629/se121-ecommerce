@@ -210,6 +210,68 @@ class PaymentServiceTest {
         verify(paymentRepository, org.mockito.Mockito.times(1)).save(any());
     }
 
+    // Admin xác nhận tay không kèm mã giao dịch: khoản thanh toán mang mã tạm MANUAL-<mã đơn>
+    private void confirmedManuallyWithoutCode() {
+        when(paymentRepository.findByOrderIdForUpdate(1L)).thenReturn(Optional.of(payment));
+        service.confirmManually(1L, null);
+        assertEquals("MANUAL-ORD26102900123", payment.getTransactionCode());
+        paymentExists();
+    }
+
+    @Test
+    void lateWebhookOfManuallyConfirmedPaymentAdoptsBankCodeWithoutRefund() {
+        confirmedManuallyWithoutCode();
+        var paidAt = payment.getPaidAt();
+
+        assertEquals("DUPLICATE", call(hook("BANK-TXN-1", "245000", MEMO)).getResult());
+        assertEquals("BANK-TXN-1", payment.getTransactionCode());
+        assertEquals(PaymentStatus.SUCCESS, payment.getStatus());
+        assertEquals(paidAt, payment.getPaidAt());
+        // Ngân hàng gửi lại cùng giao dịch: vẫn không tạo hoàn tiền
+        assertEquals("DUPLICATE", call(hook("BANK-TXN-1", "245000", MEMO)).getResult());
+        verify(refundService, never()).record(any(), any(), any(), any(), any(), any());
+    }
+
+    @Test
+    void secondTransferAfterManualConfirmIsStillQueuedForRefund() {
+        confirmedManuallyWithoutCode();
+        call(hook("BANK-TXN-1", "245000", MEMO));
+
+        assertEquals("ALREADY_PAID", call(hook("BANK-TXN-2", "245000", MEMO)).getResult());
+        assertEquals("BANK-TXN-1", payment.getTransactionCode());
+        verify(refundService).record(eq(payment), eq(RefundReason.DUPLICATE_PAYMENT), eq(new BigDecimal("245000")), eq("BANK-TXN-2"), any(), any());
+    }
+
+    @Test
+    void differentAmountAfterManualConfirmIsNotAdopted() {
+        confirmedManuallyWithoutCode();
+
+        assertEquals("ALREADY_PAID", call(hook("BANK-TXN-1", "100000", MEMO)).getResult());
+        assertEquals("MANUAL-ORD26102900123", payment.getTransactionCode());
+        verify(refundService).record(eq(payment), eq(RefundReason.DUPLICATE_PAYMENT), eq(new BigDecimal("100000")), eq("BANK-TXN-1"), any(), any());
+    }
+
+    @Test
+    void bankCodeUsedByAnotherOrderIsNotAdopted() {
+        confirmedManuallyWithoutCode();
+        when(paymentRepository.existsByTransactionCode("USED")).thenReturn(true);
+
+        assertEquals("DUPLICATE", call(hook("USED", "245000", MEMO)).getResult());
+        assertEquals("MANUAL-ORD26102900123", payment.getTransactionCode());
+        verify(refundService, never()).record(any(), any(), any(), any(), any(), any());
+    }
+
+    @Test
+    void manualConfirmLeavesRefundedPaymentUnchanged() {
+        payment.setStatus(PaymentStatus.REFUNDED);
+        payment.setTransactionCode("BANK-TXN-1");
+        when(paymentRepository.findByOrderIdForUpdate(1L)).thenReturn(Optional.of(payment));
+
+        assertEquals(PaymentStatus.REFUNDED, service.confirmManually(1L, "KHAC").getStatus());
+        assertEquals("BANK-TXN-1", payment.getTransactionCode());
+        verify(paymentRepository, never()).save(any());
+    }
+
     @Test
     void manualConfirmRejectsNonBankTransferAndCancelledOrders() {
         payment.setPaymentMethod(PaymentMethod.COD);

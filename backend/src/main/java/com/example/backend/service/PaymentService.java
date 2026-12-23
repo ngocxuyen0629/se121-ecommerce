@@ -41,6 +41,8 @@ public class PaymentService {
 
     private static final Logger log = LoggerFactory.getLogger(PaymentService.class);
     private static final String MEMO_PREFIX = "NSV";
+    // Mã tạm khi admin xác nhận thủ công mà chưa có mã giao dịch của ngân hàng
+    private static final String MANUAL_PREFIX = "MANUAL-";
     // Mã đơn có dạng ORD + yyMMdd + 5 số; ngân hàng có thể chèn thêm chữ khác quanh nội dung nên tìm theo mẫu thay vì so khớp cả chuỗi
     private static final Pattern MEMO_PATTERN = Pattern.compile("NSVORD\\d{11}");
 
@@ -122,6 +124,18 @@ public class PaymentService {
         if (txn.equals(payment.getTransactionCode()) || refundRepository.existsBySourceTransactionCode(txn)) {
             return result("DUPLICATE", "Giao dịch đã được ghi nhận trước đó", order.getOrderCode());
         }
+        // Admin đã xác nhận thủ công (chưa có mã của ngân hàng) và webhook của chính khoản tiền đó về sau: nhận mã thật thay cho
+        // mã tạm, không coi là chuyển trùng. Sau đó mã không còn là mã tạm nên giao dịch khác tới tiếp vẫn được ghi nhận hoàn lại.
+        if (payment.getStatus() == PaymentStatus.SUCCESS && payment.getTransactionCode() != null
+                && payment.getTransactionCode().startsWith(MANUAL_PREFIX)
+                && req.getAmount().compareTo(payment.getAmount()) == 0) {
+            if (paymentRepository.existsByTransactionCode(txn)) {
+                return result("DUPLICATE", "Mã giao dịch đã được dùng cho đơn khác", order.getOrderCode());
+            }
+            payment.setTransactionCode(txn);
+            paymentRepository.save(payment);
+            return result("DUPLICATE", "Đơn hàng đã được xác nhận thủ công trước đó, đã cập nhật mã giao dịch", order.getOrderCode());
+        }
         if (payment.getStatus() == PaymentStatus.SUCCESS || payment.getStatus() == PaymentStatus.REFUNDED) {
             // Đơn đã thanh toán bằng giao dịch khác: không ghi đè, khoản chuyển thêm được ghi nhận để hoàn lại
             log.warn("Đơn {} đã thanh toán nhưng nhận thêm giao dịch {} ({} VND)", order.getOrderCode(), txn, req.getAmount());
@@ -157,7 +171,7 @@ public class PaymentService {
         return r;
     }
 
-    // Admin xác nhận đã nhận tiền thủ công (khi chưa nối webhook). Idempotent: đã thanh toán thì trả nguyên trạng.
+    // Admin xác nhận đã nhận tiền thủ công (khi chưa nối webhook). Idempotent: đã thanh toán hoặc đã hoàn tiền thì trả nguyên trạng.
     @Transactional
     public PaymentInfo confirmManually(Long orderId, String transactionCode) {
         Payment payment = paymentRepository.findByOrderIdForUpdate(orderId)
@@ -165,7 +179,7 @@ public class PaymentService {
         if (payment.getPaymentMethod() != PaymentMethod.BANK_TRANSFER) {
             throw new IllegalArgumentException("Chỉ xác nhận thủ công cho đơn chuyển khoản");
         }
-        if (payment.getStatus() == PaymentStatus.SUCCESS) {
+        if (payment.getStatus() == PaymentStatus.SUCCESS || payment.getStatus() == PaymentStatus.REFUNDED) {
             return buildInfo(payment, false);
         }
         if (payment.getOrder().getStatus() == OrderStatus.CANCELLED) {
@@ -173,7 +187,7 @@ public class PaymentService {
         }
         String txn = transactionCode != null && !transactionCode.isBlank()
                 ? transactionCode.trim()
-                : "MANUAL-" + payment.getOrder().getOrderCode();
+                : MANUAL_PREFIX + payment.getOrder().getOrderCode();
         if (paymentRepository.existsByTransactionCode(txn)) {
             throw new IllegalArgumentException("Mã giao dịch đã được dùng cho đơn khác");
         }
