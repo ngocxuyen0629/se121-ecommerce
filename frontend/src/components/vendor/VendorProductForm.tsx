@@ -2,6 +2,7 @@ import { useRef, useState, type FC, type FormEvent } from 'react';
 import { ArrowLeft, BadgeCheck, ImagePlus, LoaderCircle, Plus, Star, Trash2, X } from 'lucide-react';
 import { formatVnd, type Category } from '../../services/shoppingService';
 import { uploadService } from '../../services/uploadService';
+import { today } from '../../utils/date';
 import {
   CERTIFICATION_LABEL,
   CERT_LINK_STATUS_LABEL,
@@ -102,13 +103,6 @@ interface FormState {
 }
 
 type Errors = Partial<Record<keyof FormState, string>>;
-
-/** Hôm nay theo giờ máy (yyyy-mm-dd); toISOString() là giờ UTC nên trước 7h sáng sẽ ra ngày hôm qua */
-const today = () => {
-  const d = new Date();
-  const pad = (n: number) => String(n).padStart(2, '0');
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
-};
 
 /** Chứng nhận gắn được: đã duyệt và chưa hết hạn */
 const isUsableCert = (c: VendorCertificationInfo) =>
