@@ -89,6 +89,8 @@ public class VendorProductService {
         Map<Long, VendorCertification> certs = loadLinkableCerts(vendor, req.getCertificationLinks());
         validateStock(req.getStockQuantity(), "Tồn kho không được âm");
         validateVariants(req.getVariants());
+        req.setStockQuantity(resolveStock(product.getName(), product.getStockQuantity(), req.getStockQuantity(),
+                req.getLoadedStockSent(), req.getLoadedStockQuantity()));
         productService.updateEntity(product, req.toProductRequest(vendor.getId()));
         syncCertificationLinks(product, req.getCertificationLinks(), certs);
         syncVariants(product, req.getVariants());
@@ -264,7 +266,10 @@ public class VendorProductService {
             variant.setName(normalizeName(req.getName()));
             variant.setPrice(req.getPrice());
             variant.setOriginalPrice(req.getOriginalPrice());
-            variant.setStockQuantity(req.getStockQuantity());
+            variant.setStockQuantity(variant.getId() == null
+                    ? req.getStockQuantity()
+                    : resolveStock(variant.getName() + " (" + product.getName() + ")", variant.getStockQuantity(),
+                            req.getStockQuantity(), req.getLoadedStockSent(), req.getLoadedStockQuantity()));
             variant.setDisplayOrder(order++);
         }
         existing.forEach((id, v) -> {
@@ -277,6 +282,28 @@ public class VendorProductService {
                 .map(ProductVariant::getPrice)
                 .min(Comparator.naturalOrder())
                 .ifPresent(product::setPrice);
+    }
+
+    /**
+     * Tránh form sửa cũ ghi đè tồn kho đã bị đơn hàng trừ: nhà vườn mở form lúc còn 10, khách mua 3, bấm lưu
+     * thì không được đưa tồn kho về 10.
+     */
+    private static java.math.BigDecimal resolveStock(String label, java.math.BigDecimal current,
+                                                     java.math.BigDecimal requested, Boolean loadedSent,
+                                                     java.math.BigDecimal loaded) {
+        if (!Boolean.TRUE.equals(loadedSent) || sameStock(requested, loaded)) {
+            return Boolean.TRUE.equals(loadedSent) ? current : requested;
+        }
+        if (!sameStock(current, loaded)) {
+            throw new com.example.backend.exception.ConflictException("Tồn kho của \"" + label
+                    + "\" đã thay đổi (hiện còn " + (current == null ? "không giới hạn" : current.stripTrailingZeros().toPlainString())
+                    + ") kể từ khi bạn mở form. Vui lòng tải lại trang rồi nhập lại tồn kho.");
+        }
+        return requested;
+    }
+
+    private static boolean sameStock(java.math.BigDecimal a, java.math.BigDecimal b) {
+        return a == null ? b == null : b != null && a.compareTo(b) == 0;
     }
 
     // Tồn kho: để trống (null) = không giới hạn, có nhập thì phải >= 0

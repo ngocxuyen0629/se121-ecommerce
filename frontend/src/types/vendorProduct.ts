@@ -119,6 +119,9 @@ export interface ProductVariantPayload {
   originalPrice?: number;
   /** Bỏ trống = không giới hạn */
   stockQuantity?: number;
+  /** Khi sửa: tồn kho lúc mở form (null = không giới hạn) để server không ghi đè số đã bị đơn hàng trừ */
+  loadedStockSent?: boolean;
+  loadedStockQuantity?: number | null;
 }
 
 /** Sản phẩm của nhà vườn — khớp ProductResponse */
@@ -165,6 +168,8 @@ export interface VendorProductPayload {
   variants?: ProductVariantPayload[];
   /** Tồn kho khi không có phân loại; bỏ trống = không giới hạn */
   stockQuantity?: number;
+  loadedStockSent?: boolean;
+  loadedStockQuantity?: number | null;
   unit: ProductUnit;
   region?: string;
   season?: Season;

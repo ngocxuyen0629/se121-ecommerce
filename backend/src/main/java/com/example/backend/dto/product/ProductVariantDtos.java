@@ -38,6 +38,10 @@ public final class ProductVariantDtos {
         @DecimalMin(value = "0.0", message = "Tồn kho của phân loại không được âm")
         @Digits(integer = 13, fraction = 2, message = "Tồn kho của phân loại không hợp lệ")
         private BigDecimal stockQuantity;
+
+        // Tồn kho phân loại lúc form được mở, xem VendorProductRequest.loadedStockSent
+        private Boolean loadedStockSent;
+        private BigDecimal loadedStockQuantity;
     }
 
     @Getter

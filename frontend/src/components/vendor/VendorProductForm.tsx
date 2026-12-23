@@ -322,12 +322,19 @@ export const VendorProductForm: FC<VendorProductFormProps> = ({
         price: form.variants.length > 0 ? (minVariantPrice(form.variants) ?? 0) : Number(form.price),
         // Có phân loại thì tồn kho khai ở từng phân loại; bỏ trống = không giới hạn
         stockQuantity: form.variants.length > 0 ? undefined : stockToPayload(form.stockQuantity),
+        ...(product ? { loadedStockSent: true, loadedStockQuantity: product.stockQuantity ?? null } : {}),
         variants: form.variants.map((v) => ({
           id: v.id,
           name: normalizeName(v.name),
           price: Number(v.price),
           originalPrice: v.originalPrice ? Number(v.originalPrice) : undefined,
           stockQuantity: stockToPayload(v.stockQuantity),
+          ...(v.id != null
+            ? {
+                loadedStockSent: true,
+                loadedStockQuantity: product?.variants?.find((pv) => pv.id === v.id)?.stockQuantity ?? null,
+              }
+            : {}),
         })),
         unit: form.unit,
         status: form.status,
