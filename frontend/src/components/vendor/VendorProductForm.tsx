@@ -103,7 +103,12 @@ interface FormState {
 
 type Errors = Partial<Record<keyof FormState, string>>;
 
-const today = () => new Date().toISOString().slice(0, 10);
+/** Hôm nay theo giờ máy (yyyy-mm-dd); toISOString() là giờ UTC nên trước 7h sáng sẽ ra ngày hôm qua */
+const today = () => {
+  const d = new Date();
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+};
 
 /** Chứng nhận gắn được: đã duyệt và chưa hết hạn */
 const isUsableCert = (c: VendorCertificationInfo) =>
