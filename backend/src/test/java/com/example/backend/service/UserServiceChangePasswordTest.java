@@ -1,6 +1,8 @@
 package com.example.backend.service;
 
 import com.example.backend.dto.user.ChangePasswordRequest;
+import com.example.backend.dto.user.ChangePasswordResponse;
+import com.example.backend.entity.RefreshToken;
 import com.example.backend.entity.User;
 import com.example.backend.enums.AuthProvider;
 import com.example.backend.mapper.AddressMapper;
@@ -33,6 +35,8 @@ class UserServiceChangePasswordTest {
     private AddressMapper addressMapper;
     @Mock
     private PasswordEncoder passwordEncoder;
+    @Mock
+    private RefreshTokenService refreshTokenService;
 
     @InjectMocks
     private UserService service;
@@ -55,6 +59,7 @@ class UserServiceChangePasswordTest {
         assertEquals("$2a$hash-old", user.getPassword());
         verify(passwordEncoder, never()).encode(anyString());
         verify(userRepository, never()).save(any());
+        verify(refreshTokenService, never()).createRefreshToken(any());
     }
 
     @Test
@@ -75,10 +80,25 @@ class UserServiceChangePasswordTest {
         when(userRepository.findById(1L)).thenReturn(Optional.of(user));
         when(passwordEncoder.matches("cu123456", "$2a$hash-old")).thenReturn(true);
         when(passwordEncoder.encode("moi123456")).thenReturn("$2a$hash-new");
+        when(refreshTokenService.createRefreshToken(1L)).thenReturn(RefreshToken.builder().token("rt-new").build());
 
         service.changeMyPassword(1L, new ChangePasswordRequest("cu123456", "moi123456"));
 
         assertEquals("$2a$hash-new", user.getPassword());
         verify(userRepository).save(user);
+    }
+
+    @Test
+    void changeMyPassword_success_rotatesRefreshTokenAndReturnsNewOne() {
+        User user = localUser();
+        when(userRepository.findById(1L)).thenReturn(Optional.of(user));
+        when(passwordEncoder.matches("cu123456", "$2a$hash-old")).thenReturn(true);
+        when(passwordEncoder.encode("moi123456")).thenReturn("$2a$hash-new");
+        when(refreshTokenService.createRefreshToken(1L)).thenReturn(RefreshToken.builder().token("rt-new").build());
+
+        ChangePasswordResponse response = service.changeMyPassword(1L, new ChangePasswordRequest("cu123456", "moi123456"));
+
+        verify(refreshTokenService).createRefreshToken(1L);
+        assertEquals("rt-new", response.getRefreshToken());
     }
 }
