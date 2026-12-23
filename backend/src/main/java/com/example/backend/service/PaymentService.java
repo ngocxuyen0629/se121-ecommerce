@@ -137,7 +137,9 @@ public class PaymentService {
         }
         // Admin đã xác nhận thủ công (chưa có mã của ngân hàng) và webhook của chính khoản tiền đó về sau: nhận mã thật thay cho
         // mã tạm, không coi là chuyển trùng. Sau đó mã không còn là mã tạm nên giao dịch khác tới tiếp vẫn được ghi nhận hoàn lại.
-        if (payment.getStatus() == PaymentStatus.SUCCESS && payment.getTransactionCode() != null
+        // Áp dụng cả khi đơn đã hủy và hoàn tiền xong (REFUNDED): khách chỉ chuyển một lần, không được hoàn lần hai.
+        if ((payment.getStatus() == PaymentStatus.SUCCESS || payment.getStatus() == PaymentStatus.REFUNDED)
+                && payment.getTransactionCode() != null
                 && payment.getTransactionCode().startsWith(MANUAL_PREFIX)
                 && req.getAmount().compareTo(payment.getAmount()) == 0) {
             if (paymentRepository.existsByTransactionCode(txn)) {

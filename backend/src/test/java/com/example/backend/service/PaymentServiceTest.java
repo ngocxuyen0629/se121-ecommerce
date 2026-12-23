@@ -245,6 +245,17 @@ class PaymentServiceTest {
     }
 
     @Test
+    void lateWebhookAfterManualConfirmAndFullRefundDoesNotRefundAgain() {
+        confirmedManuallyWithoutCode();
+        payment.setStatus(PaymentStatus.REFUNDED);
+
+        assertEquals("DUPLICATE", call(hook("BANK-TXN-1", "245000", MEMO)).getResult());
+        assertEquals("BANK-TXN-1", payment.getTransactionCode());
+        assertEquals(PaymentStatus.REFUNDED, payment.getStatus());
+        verify(refundService, never()).record(any(), any(), any(), any(), any(), any());
+    }
+
+    @Test
     void differentAmountAfterManualConfirmIsNotAdopted() {
         confirmedManuallyWithoutCode();
 
