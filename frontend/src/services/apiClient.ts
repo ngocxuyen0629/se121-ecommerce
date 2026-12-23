@@ -87,6 +87,13 @@ export async function request<T>(endpoint: string, options: RequestInit = {}, re
   if (response.status === 401) {
     localStorage.removeItem('accessToken');
     sessionStorage.removeItem('accessToken');
+    // Phiên đã chết thật (refresh cũng thất bại): bỏ luôn 'user' kèm refresh token để không bị đọc nhầm ở lần đăng nhập sau
+    if (token && !endpoint.startsWith('/auth/')) {
+      for (const storage of [localStorage, sessionStorage]) {
+        storage.removeItem('user');
+        storage.removeItem('refreshToken');
+      }
+    }
     throw fail('Phiên đăng nhập đã hết hạn hoặc không hợp lệ. Vui lòng đăng nhập lại!');
   }
 

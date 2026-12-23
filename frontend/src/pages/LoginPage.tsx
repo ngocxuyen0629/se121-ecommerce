@@ -33,13 +33,7 @@ export const LoginPage: FC<LoginPageProps> = ({ initialTab = 'login', onNavigate
         password: data.password,
       });
       // 1. Lưu token vào localStorage / sessionStorage
-      if (data.rememberMe) {
-        localStorage.setItem('accessToken', res.data.accessToken);
-        localStorage.setItem('user', JSON.stringify(res.data));
-      } else {
-        sessionStorage.setItem('accessToken', res.data.accessToken);
-        sessionStorage.setItem('user', JSON.stringify(res.data));
-      }
+      authService.saveSession(res.data, data.rememberMe);
       showToast(`Chào mừng ${res.data.fullName || res.data.email} trở lại!`, 'success');
       // 2. Cập nhật state người dùng trong App ngay lập tức
       if (onLoginSuccess) {

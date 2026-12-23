@@ -257,8 +257,7 @@ export const AddressBookSection: FC<AddressBookSectionProps> = ({
         email: 'mai.nguyen@example.com',
         password: 'Password123@',
       });
-      localStorage.setItem('accessToken', res.data.accessToken);
-      localStorage.setItem('user', JSON.stringify(res.data));
+      authService.saveSession(res.data, true);
       setAuthToken(res.data.accessToken);
       onShowToast(`Đã kết nối tài khoản: ${res.data.fullName || res.data.email}`);
       await fetchAddresses(false);

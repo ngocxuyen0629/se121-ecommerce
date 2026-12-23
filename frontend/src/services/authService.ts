@@ -45,7 +45,20 @@ const readRefreshToken = (): string | null => {
   return null;
 };
 
+const AUTH_KEYS = ['accessToken', 'refreshToken', 'user'];
+
 export const authService = {
+  /**
+   * Lưu phiên đăng nhập mới. Xóa sạch phiên cũ ở CẢ HAI nơi lưu trước, nếu không phiên cũ (còn sót ở
+   * localStorage) sẽ bị đọc trước phiên mới ở sessionStorage khi người dùng bỏ tick "Duy trì đăng nhập".
+   */
+  saveSession: (data: { accessToken: string }, remember: boolean): void => {
+    for (const storage of [localStorage, sessionStorage]) AUTH_KEYS.forEach((k) => storage.removeItem(k));
+    const target = remember ? localStorage : sessionStorage;
+    target.setItem('accessToken', data.accessToken);
+    target.setItem('user', JSON.stringify(data));
+  },
+
   /**
    * Kết thúc phiên đăng nhập: gửi yêu cầu thu hồi refresh token lên server TRƯỚC khi xóa khỏi trình duyệt
    * (đọc token xong mới xóa), rồi xóa token khỏi cả localStorage và sessionStorage.
