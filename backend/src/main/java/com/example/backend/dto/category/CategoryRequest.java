@@ -1,5 +1,6 @@
 package com.example.backend.dto.category;
 
+import com.example.backend.enums.CategoryStatus;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 import lombok.*;
@@ -17,5 +18,9 @@ public class CategoryRequest {
 
     private String description;
 
+    // Không truyền khi cập nhật = giữ ảnh hiện có
     private String imageUrl;
+
+    // Không truyền: tạo mới = ACTIVE, cập nhật = giữ nguyên
+    private CategoryStatus status;
 }

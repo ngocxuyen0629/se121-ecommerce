@@ -1,0 +1,73 @@
+.brand-logo {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  text-decoration: none;
+  user-select: none;
+}
+
+.brand-logo__mark {
+  height: 44px;
+  width: auto;
+  flex-shrink: 0;
+  transition: transform 0.2s ease;
+}
+
+.brand-logo:hover .brand-logo__mark {
+  transform: scale(1.06) rotate(-3deg);
+}
+
+.brand-logo__text-group {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.1;
+}
+
+.brand-logo__title {
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 20px;
+  letter-spacing: -0.01em;
+  color: #0f6b30;
+}
+
+.brand-logo__title-accent {
+  color: #5a9a1e;
+}
+
+.brand-logo__subtitle {
+  font-weight: 700;
+  font-size: 9.5px;
+  letter-spacing: 0.1em;
+  color: #4a6a2d;
+  margin-top: 4px;
+}
+
+/* Footer variant */
+.brand-logo--footer .brand-logo__mark {
+  height: 34px;
+}
+
+.brand-logo--footer .brand-logo__title {
+  font-size: 17px;
+}
+
+/* Trên nền tối: đặt logo trên chip kem để giữ nguyên màu thương hiệu */
+.brand-logo--white .brand-logo__mark {
+  height: 42px;
+  padding: 4px 6px;
+  border-radius: 14px;
+  background: #fffaf5;
+}
+
+.brand-logo--white .brand-logo__title {
+  color: #ffffff;
+}
+
+.brand-logo--white .brand-logo__title-accent {
+  color: #F9EDB2;
+}
+
+.brand-logo--white .brand-logo__subtitle {
+  color: rgba(255, 255, 255, 0.8);
+}

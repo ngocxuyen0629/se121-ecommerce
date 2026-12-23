@@ -6,6 +6,7 @@ import com.example.backend.enums.UserStatus;
 import lombok.*;
 
 import java.time.LocalDateTime;
+import java.util.Set;
 
 @Getter
 @Setter
@@ -18,6 +19,7 @@ public class UserResponse {
     private String phoneNumber;
     private AuthProvider authProvider;
     private UserStatus status;
-    private Role role;
+    private Role role; // role chính (tương thích ngược)
+    private Set<Role> roles; // tất cả vai trò
     private LocalDateTime createdAt;
 }

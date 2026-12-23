@@ -1,0 +1,358 @@
+/* ===== Doanh thu của nhà vườn (vrev-) ===== */
+
+.vrev-panel {
+  padding: 0;
+  overflow: hidden;
+}
+
+/* ----- Chọn khoảng thời gian ----- */
+
+.vrev-custom {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 10px 12px;
+  padding: 14px 16px 0;
+}
+
+.vrev-custom__field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 150px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: #5b6b57;
+}
+
+.vrev-custom__field .vprod-input {
+  padding: 8px 10px;
+}
+
+.vrev-custom .vendor-channel__btn {
+  padding-top: 9px;
+  padding-bottom: 9px;
+}
+
+.vrev-custom__error {
+  flex-basis: 100%;
+  font-size: 13px;
+  color: #b91c1c;
+}
+
+.vrev-range {
+  margin: 0;
+  padding: 12px 16px 0;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--color-ink);
+}
+
+.vrev-range__prev {
+  font-weight: 400;
+  color: #6b7a66;
+}
+
+/* ----- Ô chỉ số ----- */
+
+.vrev-kpis {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+  padding: 14px 16px 16px;
+}
+
+.vrev-kpi {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  padding: 14px 16px;
+  border: 1px solid #e3e8dd;
+  border-radius: 14px;
+  background: #f7f9f5;
+}
+
+.vrev-kpi__label {
+  font-size: 13px;
+  font-weight: 600;
+  color: #5b6b57;
+}
+
+.vrev-kpi__value {
+  font-size: 22px;
+  font-weight: 700;
+  line-height: 1.2;
+  color: var(--color-forest);
+  overflow-wrap: anywhere;
+}
+
+.vrev-kpi__foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+}
+
+.vrev-kpi__vs {
+  font-size: 12px;
+  color: #8a9785;
+}
+
+.vrev-kpi__sub {
+  font-size: 12px;
+  line-height: 1.45;
+  color: #6b7a66;
+}
+
+.vrev-change {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.vrev-change--good {
+  background: #e8f5e1;
+  color: #2f6b1a;
+}
+
+.vrev-change--bad {
+  background: #fdecec;
+  color: #b91c1c;
+}
+
+.vrev-change--flat,
+.vrev-change--none {
+  background: #eceeea;
+  color: #5b6457;
+}
+
+/* ----- Khối biểu đồ / bảng ----- */
+
+.vrev-block {
+  padding: 16px;
+  border-top: 1px solid #eef2ea;
+}
+
+.vrev-block__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 12px;
+  margin-bottom: 12px;
+}
+
+.vrev-block__title {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--color-ink);
+}
+
+.vrev-block__hint {
+  margin: 0;
+  font-size: 12.5px;
+  color: #6b7a66;
+}
+
+.vrev-empty {
+  border-top: 1px solid #eef2ea;
+}
+
+/* ----- Sản phẩm bán chạy ----- */
+
+.vrev-top {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.vrev-top__row {
+  display: grid;
+  grid-template-columns: 28px minmax(0, 1fr) 90px 120px minmax(120px, 180px);
+  align-items: center;
+  gap: 12px;
+  padding: 10px 0;
+  border-bottom: 1px solid #eef2ea;
+  font-size: 14px;
+  color: var(--color-ink);
+}
+
+.vrev-top__row:last-child {
+  border-bottom: none;
+}
+
+.vrev-top__row--head {
+  padding-top: 0;
+  font-size: 12px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.02em;
+  color: #6b7a66;
+}
+
+.vrev-top__rank {
+  font-weight: 700;
+  color: #6b7a66;
+  text-align: center;
+}
+
+.vrev-top__product {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.vrev-top__product .vprod-thumb {
+  width: 44px;
+  height: 44px;
+}
+
+.vrev-top__name {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.vrev-top__num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.vrev-top__revenue {
+  font-weight: 700;
+}
+
+.vrev-top__share {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.vrev-top__bar {
+  flex: 1;
+  height: 8px;
+  border-radius: 999px;
+  background: #eef2ea;
+  overflow: hidden;
+}
+
+.vrev-top__bar > span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--color-leaf);
+}
+
+.vrev-top__pct {
+  min-width: 42px;
+  font-size: 12.5px;
+  color: #5b6b57;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ----- Ghi chú định nghĩa ----- */
+
+.vrev-note {
+  display: flex;
+  gap: 8px;
+  margin: 0;
+  padding: 12px 16px 16px;
+  border-top: 1px solid #eef2ea;
+  font-size: 12.5px;
+  line-height: 1.55;
+  color: #6b7a66;
+}
+
+.vrev-note svg {
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+
+/* ----- Responsive ----- */
+
+@media (max-width: 1024px) {
+  .vrev-kpis {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 640px) {
+  .vrev-kpis {
+    gap: 10px;
+    padding: 12px;
+  }
+
+  .vrev-kpi {
+    padding: 12px;
+  }
+
+  .vrev-kpi__value {
+    font-size: 18px;
+  }
+
+  .vrev-block,
+  .vrev-note {
+    padding-left: 12px;
+    padding-right: 12px;
+  }
+
+  .vrev-custom,
+  .vrev-range {
+    padding-left: 12px;
+    padding-right: 12px;
+  }
+
+  .vrev-custom__field {
+    flex: 1 1 140px;
+  }
+
+  /* Bảng sản phẩm thành thẻ: tên ở trên, số lượng / tiền / tỉ trọng ở dưới */
+  .vrev-top__row--head {
+    display: none;
+  }
+
+  .vrev-top__row {
+    grid-template-columns: 22px minmax(0, 1fr) auto;
+    grid-template-areas:
+      'rank product product'
+      '. qty revenue'
+      '. share share';
+    gap: 6px 10px;
+  }
+
+  .vrev-top__rank {
+    grid-area: rank;
+  }
+
+  .vrev-top__product {
+    grid-area: product;
+  }
+
+  .vrev-top__num[data-label='Đã bán'] {
+    grid-area: qty;
+    text-align: left;
+    font-size: 13px;
+    color: #5b6b57;
+  }
+
+  .vrev-top__num[data-label='Đã bán']::before {
+    content: 'Đã bán ';
+  }
+
+  .vrev-top__revenue {
+    grid-area: revenue;
+  }
+
+  .vrev-top__share {
+    grid-area: share;
+  }
+}

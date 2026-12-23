@@ -1,0 +1,221 @@
+.order-mgmt {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.order-mgmt__header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 20px;
+  flex-wrap: wrap;
+}
+
+.order-mgmt__title-area {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.order-mgmt__title {
+  font-size: 20px;
+  font-weight: 800;
+  color: #001910;
+  margin: 0;
+  letter-spacing: -0.3px;
+}
+
+.order-mgmt__subtitle {
+  font-size: 13px;
+  color: #5d6b5c;
+  margin: 0;
+}
+
+.order-mgmt__export-btn {
+  background-color: #ecfdf5;
+  border: 1px solid #a7f3d0;
+  color: #065f46;
+  padding: 8px 14px;
+  border-radius: 8px;
+  font-size: 12.5px;
+  font-weight: 600;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+  transition: all 0.15s ease;
+  white-space: nowrap;
+}
+
+.order-mgmt__export-btn:hover {
+  background-color: #C7D9B5;
+  border-color: #6ee7b7;
+  color: #047857;
+}
+
+.order-mgmt__refresh-btn {
+  background-color: #ffffff;
+  border: 1px solid #cbd5e1;
+  color: #4a5a42;
+  padding: 8px 12px;
+  border-radius: 8px;
+  font-size: 12.5px;
+  font-weight: 600;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+  transition: all 0.15s ease;
+  white-space: nowrap;
+}
+
+.order-mgmt__refresh-btn:hover:not(:disabled) {
+  background-color: #FFFAF5;
+  border-color: #94a3b8;
+  color: #1e293b;
+}
+
+.order-mgmt__refresh-btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.order-mgmt__loading,
+.order-mgmt__error {
+  background: #ffffff;
+  border: 1px solid #E9E3D3;
+  border-radius: 12px;
+  padding: 48px 24px;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 20px;
+  color: #5d6b5c;
+}
+
+.order-mgmt__error {
+  border-color: #fecaca;
+  background-color: #fef2f2;
+  color: #b91c1c;
+}
+
+.order-mgmt__list {
+  display: flex;
+  flex-direction: column;
+}
+
+.order-mgmt__empty {
+  background: #ffffff;
+  border: 1px dashed #cbd5e1;
+  border-radius: 12px;
+  padding: 48px 24px;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 20px;
+}
+
+.order-mgmt__empty p {
+  color: #5d6b5c;
+  font-size: 14px;
+  margin: 0;
+}
+
+.order-mgmt__btn-reset {
+  background: #385723;
+  color: #ffffff;
+  border: none;
+  padding: 8px 16px;
+  border-radius: 8px;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+/* Pagination Bar */
+.order-mgmt__pagination {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 16px 4px 8px 4px;
+  flex-wrap: wrap;
+}
+
+.order-mgmt__pagination-count {
+  font-size: 12.5px;
+  color: #5d6b5c;
+}
+
+.order-mgmt__pagination-pages {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.order-mgmt__page-arrow {
+  width: 30px;
+  height: 30px;
+  border-radius: 6px;
+  border: 1px solid #E9E3D3;
+  background: #ffffff;
+  color: #5d6b5c;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.order-mgmt__page-arrow:hover:not(:disabled) {
+  border-color: #cbd5e1;
+  color: #1e293b;
+  background-color: #FFFAF5;
+}
+
+.order-mgmt__page-arrow:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.order-mgmt__page-num {
+  width: 30px;
+  height: 30px;
+  border-radius: 6px;
+  border: 1px solid #E9E3D3;
+  background: #ffffff;
+  color: #4a5a42;
+  font-size: 13px;
+  font-weight: 600;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.order-mgmt__page-num:hover:not(.order-mgmt__page-num--active) {
+  border-color: #cbd5e1;
+  background-color: #FFFAF5;
+}
+
+.order-mgmt__page-num--active {
+  background: #385723 !important;
+  border-color: #385723 !important;
+  color: #ffffff !important;
+}
+
+@media (max-width: 600px) {
+  .order-mgmt__pagination {
+    flex-direction: column;
+    align-items: center;
+    gap: 12px;
+  }
+}

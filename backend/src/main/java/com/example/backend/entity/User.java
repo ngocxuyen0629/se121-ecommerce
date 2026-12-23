@@ -10,6 +10,9 @@ import org.hibernate.annotations.CreationTimestamp;
 import org.hibernate.annotations.UpdateTimestamp;
 
 import java.time.LocalDateTime;
+import java.util.Comparator;
+import java.util.HashSet;
+import java.util.Set;
 
 @Entity
 @Table(name = "users")
@@ -49,13 +52,37 @@ public class User {
     @Column(name = "status")
     private UserStatus status;
 
+    // Một tài khoản có thể có nhiều vai trò (vd: vừa CUSTOMER vừa VENDOR)
+    // EAGER vì CustomUserDetails đọc roles ngoài transaction
+    @ElementCollection(fetch = FetchType.EAGER)
+    @CollectionTable(name = "user_roles", joinColumns = @JoinColumn(name = "user_id"))
     @Enumerated(EnumType.STRING)
-    @Column(name = "role")
-    private Role role;
+    @Column(name = "role", nullable = false)
+    @Builder.Default
+    private Set<Role> roles = new HashSet<>();
 
     @OneToOne(mappedBy = "user", cascade = CascadeType.ALL, fetch = FetchType.LAZY)
     private Customer customer;
 
     @OneToOne(mappedBy = "user", cascade = CascadeType.ALL, fetch = FetchType.LAZY)
     private Vendor vendor;
+
+    public boolean hasRole(Role role) {
+        return roles.contains(role);
+    }
+
+    public void addRole(Role role) {
+        roles.add(role);
+    }
+
+    public void removeRole(Role role) {
+        roles.remove(role);
+    }
+
+    /** Role chính để hiển thị / tương thích ngược: ADMIN > VENDOR > CUSTOMER */
+    public Role getPrimaryRole() {
+        return roles.stream()
+                .min(Comparator.comparingInt(Role::ordinal))
+                .orElse(Role.CUSTOMER);
+    }
 }

@@ -5,6 +5,7 @@ import com.example.backend.dto.PageResponse;
 import com.example.backend.dto.product.ProductFilter;
 import com.example.backend.dto.product.ProductRequest;
 import com.example.backend.dto.product.ProductResponse;
+import com.example.backend.dto.product.ProductStatusRequest;
 import com.example.backend.enums.Certification;
 import com.example.backend.enums.ProductStatus;
 import com.example.backend.enums.Season;
@@ -44,6 +45,11 @@ public class ProductController {
                 .build();
         return ApiResponse.success(productService.search(filter, sort, page, size),
                 "Lấy danh sách sản phẩm thành công");
+    }
+
+    @GetMapping("/products/regions")
+    public ResponseEntity<ApiResponse<java.util.List<String>>> regions() {
+        return ApiResponse.success(productService.getRegions(), "Lấy danh sách vùng miền thành công");
     }
 
     @GetMapping("/products/{id}")
@@ -88,6 +94,13 @@ public class ProductController {
     public ResponseEntity<ApiResponse<ProductResponse>> update(@PathVariable Long id,
             @Valid @RequestBody ProductRequest request) {
         return ApiResponse.success(productService.update(id, request), "Cập nhật sản phẩm thành công");
+    }
+
+    @PatchMapping("/admin/products/{id}/status")
+    public ResponseEntity<ApiResponse<ProductResponse>> updateStatus(@PathVariable Long id,
+            @Valid @RequestBody ProductStatusRequest request) {
+        return ApiResponse.success(productService.updateStatus(id, request.getStatus()),
+                "Cập nhật trạng thái sản phẩm thành công");
     }
 
     @DeleteMapping("/admin/products/{id}")

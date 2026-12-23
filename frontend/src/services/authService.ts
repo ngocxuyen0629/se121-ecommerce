@@ -1,0 +1,72 @@
+import { request } from './apiClient';
+import { clearSession, getSessionUser } from '../utils/session';
+
+export interface LoginPayload {
+  email: string;
+  password: string;
+}
+
+export interface RegisterPayload {
+  email: string;
+  password: string;
+  fullName: string;
+  phoneNumber?: string;
+  role?: 'CUSTOMER' | 'VENDOR';
+}
+
+export interface BackendAuthResponse {
+  status: string;
+  message: string;
+  data: {
+    accessToken: string;
+    refreshToken: string;
+    tokenType: string;
+    userId: number;
+    email: string;
+    fullName: string;
+    role: string; // role chính
+    roles: string[]; // tất cả vai trò
+  };
+  errorCode: string | null;
+  timestamp: string;
+}
+
+// Refresh token được lưu trong object 'user' (cùng chỗ với access token); bản cũ lưu ở khóa riêng 'refreshToken'
+const readRefreshToken = (): string | null =>
+  getSessionUser()?.refreshToken || localStorage.getItem('refreshToken') || sessionStorage.getItem('refreshToken');
+
+export const authService = {
+  /**
+   * Kết thúc phiên đăng nhập: gửi yêu cầu thu hồi refresh token lên server TRƯỚC khi xóa khỏi trình duyệt
+   * (đọc token xong mới xóa), rồi xóa token khỏi cả localStorage và sessionStorage.
+   * Không chờ server trả lời để đăng xuất luôn nhanh, kể cả khi mất mạng.
+   */
+  endSession: (): void => {
+    void authService.logout(readRefreshToken());
+    clearSession();
+  },
+
+  // Thu hồi refresh token ở backend (không chặn đăng xuất nếu mạng lỗi)
+  logout: async (refreshToken: string | null): Promise<void> => {
+    if (!refreshToken) return;
+    try {
+      await request<unknown>('/auth/logout', { method: 'POST', body: JSON.stringify({ refreshToken }) });
+    } catch {
+      // vẫn đăng xuất phía client
+    }
+  },
+
+  login: async (payload: LoginPayload): Promise<BackendAuthResponse> => {
+    return request<BackendAuthResponse>('/auth/login', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  },
+
+  register: async (payload: RegisterPayload): Promise<BackendAuthResponse> => {
+    return request<BackendAuthResponse>('/auth/register', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  },
+};

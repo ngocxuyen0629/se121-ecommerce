@@ -1,0 +1,155 @@
+.review-modal__title-group {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.review-stars-box {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 16px;
+  background: #FFFAF5;
+  border-radius: 12px;
+  border: 1px solid #E9E3D3;
+}
+
+.review-stars-row {
+  display: flex;
+  gap: 8px;
+}
+
+.star-btn {
+  background: none;
+  border: none;
+  cursor: pointer;
+  color: #cbd5e1;
+  transition: transform 0.15s ease, color 0.15s ease;
+  padding: 2px;
+}
+
+.star-btn:hover {
+  transform: scale(1.15);
+}
+
+.star-btn--filled {
+  color: #f59e0b;
+}
+
+.rating-desc {
+  font-size: 12px;
+  font-weight: 600;
+  color: #385723;
+}
+
+.field-lbl {
+  display: block;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: #2f3d31;
+  margin-bottom: 6px;
+}
+
+.review-textarea {
+  width: 100%;
+  border: 1px solid #D8D2C0;
+  border-radius: 8px;
+  padding: 10px 12px;
+  font-size: 13px;
+  outline: none;
+  resize: vertical;
+  box-sizing: border-box;
+}
+
+.review-textarea:focus {
+  border-color: #94AB71;
+}
+
+/* Form bọc phần thân + chân modal: cho phép phần thân cuộn khi đơn có nhiều sản phẩm */
+.review-modal__form {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.review-item {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px;
+  border: 1px solid #E9E3D3;
+  border-radius: 12px;
+}
+
+.review-item--disabled {
+  background: #FAFAF7;
+}
+
+.review-item__head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.review-item__img {
+  width: 44px;
+  height: 44px;
+  border-radius: 8px;
+  object-fit: cover;
+  flex-shrink: 0;
+}
+
+.review-item__info {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  flex: 1;
+  min-width: 0;
+}
+
+.review-item__name {
+  font-size: 13.5px;
+  font-weight: 600;
+  color: #001910;
+}
+
+.review-item__status {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 12px;
+  color: #5d6b5c;
+  flex-shrink: 0;
+}
+
+.review-item__status--done {
+  color: #385723;
+  font-weight: 600;
+}
+
+.review-item__status--muted {
+  color: #94a3b8;
+}
+
+.review-item__spin {
+  animation: review-spin 1s linear infinite;
+}
+
+@keyframes review-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.review-item__error {
+  margin: 0;
+  font-size: 12.5px;
+  color: #b91c1c;
+}
+
+.review-modal__note {
+  margin: 0;
+  font-size: 12px;
+  color: #5d6b5c;
+}

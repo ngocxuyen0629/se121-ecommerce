@@ -1,0 +1,236 @@
+.traceability-section {
+  padding: 56px 0;
+  background: linear-gradient(180deg, #F1F6EA 0%, #ffffff 100%);
+  border-top: 1px solid #e7f7ed;
+  border-bottom: 1px solid #e7f7ed;
+}
+
+.traceability-section__container {
+  max-width: 1280px;
+  margin: 0 auto;
+  padding: 0 24px;
+}
+
+.traceability-section__header {
+  text-align: center;
+  max-width: 720px;
+  margin: 0 auto 40px auto;
+}
+
+.traceability-section__badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background-color: #DDE9CF;
+  color: #385723;
+  padding: 4px 14px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 700;
+  margin-bottom: 10px;
+}
+
+.traceability-section__title {
+  font-size: 30px;
+  font-weight: 800;
+  color: #14231a;
+  letter-spacing: -0.02em;
+  margin: 0 0 10px 0;
+}
+
+.traceability-section__subtitle {
+  font-size: 14.5px;
+  color: #4a5a42;
+  line-height: 1.6;
+  margin: 0;
+}
+
+/* 5 Steps */
+.traceability-steps {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 16px;
+  margin-bottom: 40px;
+}
+
+.traceability-step-card {
+  background: #ffffff;
+  border: 1px solid #DDE9CF;
+  border-radius: 16px;
+  padding: 20px 14px;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  box-shadow: 0 4px 12px rgba(22, 101, 52, 0.04);
+  transition: transform 0.2s ease;
+}
+
+.traceability-step-card:hover {
+  transform: translateY(-3px);
+  border-color: #C7D9B5;
+}
+
+.traceability-step-circle {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: #385723;
+  color: #ffffff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 18px;
+  font-weight: 800;
+  margin-bottom: 14px;
+  box-shadow: 0 4px 10px rgba(22, 101, 52, 0.25);
+}
+
+.traceability-step-title {
+  font-size: 14px;
+  font-weight: 700;
+  color: #14231a;
+  margin: 0 0 6px 0;
+}
+
+.traceability-step-desc {
+  font-size: 12px;
+  color: #5d6b5c;
+  line-height: 1.45;
+  margin: 0;
+}
+
+/* Lookup Card */
+.traceability-lookup-card {
+  background: #ffffff;
+  border: 2px solid #C7D9B5;
+  border-radius: 20px;
+  padding: 24px 32px;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  box-shadow: 0 8px 24px rgba(22, 101, 52, 0.08);
+}
+
+.traceability-lookup__sample {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding-bottom: 16px;
+  border-bottom: 1px dashed #e2ece5;
+}
+
+.traceability-lookup__qr {
+  width: 56px;
+  height: 56px;
+  background-color: #F1F6EA;
+  border: 1px solid #C7D9B5;
+  border-radius: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #385723;
+  flex-shrink: 0;
+}
+
+.traceability-lookup__tag {
+  font-size: 10px;
+  font-weight: 700;
+  background-color: #fef3c7;
+  color: #d97706;
+  padding: 2px 8px;
+  border-radius: 999px;
+  display: inline-block;
+  margin-bottom: 4px;
+}
+
+.traceability-lookup__item-title {
+  font-size: 16px;
+  font-weight: 700;
+  color: #385723;
+  margin: 0 0 4px 0;
+}
+
+.traceability-lookup__item-meta {
+  font-size: 12.5px;
+  color: #4a5a42;
+  margin: 0;
+}
+
+/* Form */
+.traceability-lookup__form {
+  display: flex;
+  gap: 14px;
+  align-items: center;
+}
+
+.traceability-lookup__input-wrap {
+  flex: 1;
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.traceability-lookup__icon {
+  position: absolute;
+  left: 14px;
+  color: #8a9684;
+}
+
+.traceability-lookup__input-wrap input {
+  width: 100%;
+  padding: 12px 14px 12px 42px;
+  border: 1.5px solid #D8D2C0;
+  border-radius: 12px;
+  font-size: 14px;
+  outline: none;
+  transition: all 0.2s;
+}
+
+.traceability-lookup__input-wrap input:focus {
+  border-color: #385723;
+  box-shadow: 0 0 0 3px rgba(22, 101, 52, 0.12);
+}
+
+.traceability-lookup__btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  background: linear-gradient(135deg, #385723 0%, #2c441b 100%);
+  color: #ffffff;
+  border: none;
+  border-radius: 12px;
+  padding: 12px 24px;
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  white-space: nowrap;
+}
+
+.traceability-lookup__btn:hover {
+  background: linear-gradient(135deg, #2c441b 0%, #233816 100%);
+  transform: translateY(-1px);
+}
+
+.traceability-lookup__result {
+  background-color: #F1F6EA;
+  border: 1px solid #C7D9B5;
+  border-radius: 10px;
+  padding: 10px 14px;
+  font-size: 13px;
+  color: #385723;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+@media (max-width: 900px) {
+  .traceability-steps {
+    grid-template-columns: repeat(2, 1fr);
+  }
+  .traceability-lookup__form {
+    flex-direction: column;
+    align-items: stretch;
+  }
+}

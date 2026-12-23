@@ -1,0 +1,189 @@
+import { useState, useEffect, type FC } from 'react';
+import { HomeHeader } from '../components/home/HomeHeader';
+import { HeroSection } from '../components/home/HeroSection';
+import { AiChatWidget } from '../components/ai/AiChatWidget';
+import { RecommendedProducts } from '../components/ai/RecommendedProducts';
+import { CategoryList } from '../components/home/CategoryList';
+import { SeasonalProducts } from '../components/home/SeasonalProducts';
+import { TraceabilitySection } from '../components/home/TraceabilitySection';
+import { FarmerStories } from '../components/home/FarmerStories';
+import { HomeFooter } from '../components/home/HomeFooter';
+import { CheckCircle2 } from 'lucide-react';
+import { userService } from '../services/userService';
+import { shoppingService, isLoggedIn } from '../services/shoppingService';
+import { getStoredCartCount, subscribeCartCount } from '../services/cartStorage';
+import { addItem, resetCart, subscribeCartNotice } from '../services/cartSync';
+import { consumePendingSection } from '../utils/scrollToSection';
+import './HomePage.css';
+import { authService } from '../services/authService';
+import { getSessionUser, subscribeSessionEnded, updateSession } from '../utils/session';
+
+interface HomePageProps {
+  onNavigateAuth: (tab: 'login' | 'register') => void;
+  onNavigateProfile?: (tab?: string) => void;
+  onNavigateCart?: () => void;
+  onExploreCategory?: (categoryId: number) => void;
+  onNavigateProducts?: (categoryId?: number, keyword?: string) => void;
+  onNavigateProductDetail?: (productId: number) => void;
+  onNavigateTrace?: (code: string) => void;
+}
+
+interface UserSession {
+  fullName?: string;
+  email?: string;
+  role?: string;
+  roles?: string[];
+}
+
+export const HomePage: FC<HomePageProps> = ({
+  onNavigateAuth,
+  onNavigateProfile,
+  onNavigateCart,
+  onExploreCategory,
+  onNavigateProducts,
+  onNavigateProductDetail,
+  onNavigateTrace,
+}) => {
+  const [currentUser, setCurrentUser] = useState<UserSession | null>(() => getSessionUser());
+  const [cartCount, setCartCount] = useState<number>(() => getStoredCartCount());
+  const [toastMessage, setToastMessage] = useState<string | null>(null);
+
+  useEffect(() => {
+    const token = localStorage.getItem('accessToken') || sessionStorage.getItem('accessToken');
+    if (!token) return;
+
+    // Refresh profile in background if logged in
+    userService.getMyProfile().then((profile) => {
+      if (profile) {
+        const profileName = profile.name || profile.email;
+        setCurrentUser((prev) => ({
+          ...prev,
+          fullName: profileName,
+          email: profile.email || prev?.email,
+          role: profile.role || prev?.role,
+          roles: profile.roles ?? prev?.roles,
+        }));
+        updateSession({ userId: profile.id, fullName: profileName, name: profileName, email: profile.email, role: profile.role, roles: profile.roles });
+      }
+    }).catch(() => {
+      // Ignored if offline or session expired
+    });
+  }, []);
+
+  // Hết phiên đăng nhập (401): đưa header về trạng thái khách
+  useEffect(() => subscribeSessionEnded(() => setCurrentUser(null)), []);
+
+  // Lắng nghe thay đổi số lượng giỏ hàng thời gian thực
+  useEffect(() => {
+    const unsubscribe = subscribeCartCount((count) => {
+      setCartCount(count);
+    });
+    return unsubscribe;
+  }, []);
+
+  // Đến từ tab điều hướng ở trang khác: cuộn tới section đã chọn
+  useEffect(() => consumePendingSection(), []);
+
+  const showToast = (msg: string) => {
+    setToastMessage(msg);
+    setTimeout(() => {
+      setToastMessage(null);
+    }, 3000);
+  };
+
+  const handleLogout = () => {
+    authService.endSession();
+    setCurrentUser(null);
+    resetCart();
+    showToast('Đã đăng xuất thành công!');
+  };
+
+  // Đồng bộ giỏ nền gặp lỗi (vd sản phẩm ngừng bán): báo bằng toast
+  useEffect(
+    () =>
+      subscribeCartNotice((msg) => {
+        setToastMessage(msg);
+        setTimeout(() => setToastMessage(null), 3000);
+      }),
+    [],
+  );
+
+  const handleAddToCart = async (
+    productName: string,
+    productId?: number,
+    imageUrl?: string,
+    price?: number,
+    unit?: string,
+  ) => {
+    if (!isLoggedIn()) {
+      onNavigateAuth('login');
+      return;
+    }
+
+    try {
+      const id = productId ?? (await shoppingService.findProductIdByName(productName));
+      if (id == null) {
+        showToast('Không tìm thấy sản phẩm, vui lòng thử lại sau.');
+        return;
+      }
+      // Thêm ngay vào giỏ local, đồng bộ server chạy nền
+      addItem({ productId: id, productName, imageUrl, unitPrice: price, unit }, 1);
+      showToast(`Đã thêm "${productName}" vào giỏ hàng!`);
+    } catch (e) {
+      showToast(e instanceof Error ? e.message : 'Không thể thêm vào giỏ hàng');
+    }
+  };
+
+  return (
+    <div className="home-page">
+      {/* Toast popup */}
+      {toastMessage && (
+        <div className="home-toast" role="status">
+          <CheckCircle2 size={18} className="home-toast__icon" />
+          <span>{toastMessage}</span>
+        </div>
+      )}
+
+      {/* Header */}
+      <HomeHeader
+        onNavigateAuth={onNavigateAuth}
+        onNavigateHome={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
+        onNavigateProfile={onNavigateProfile}
+        currentUser={currentUser}
+        onLogout={handleLogout}
+        cartCount={cartCount}
+        onNavigateCart={onNavigateCart}
+        onNavigateProducts={(catId, keyword) => {
+          if (onNavigateProducts) {
+            onNavigateProducts(catId, keyword);
+          } else {
+            onExploreCategory?.(catId ?? 0);
+          }
+        }}
+      />
+
+      {/* Main Content Sections */}
+      <main className="home-page__main">
+        <HeroSection />
+        <CategoryList onExplore={onExploreCategory} />
+        <SeasonalProducts
+          onAddToCart={handleAddToCart}
+          onSelectProduct={onNavigateProductDetail}
+        />
+        <RecommendedProducts
+          onAddToCart={handleAddToCart}
+          onSelectProduct={onNavigateProductDetail}
+        />
+        <TraceabilitySection onLookup={onNavigateTrace} />
+        <FarmerStories />
+      </main>
+
+      {/* Footer */}
+      <HomeFooter />
+
+      {/* Trợ lý AI cố định góc dưới bên phải */}
+      <AiChatWidget onSelectProduct={onNavigateProductDetail} />
+    </div>
+  );
+};
+export default HomePage;

@@ -1,5 +1,6 @@
 package com.example.backend.enums;
 
 public enum Role {
-    ADMIN, CUSTOMER, VENDOR
+    // Thứ tự = độ ưu tiên khi chọn role chính (User#getPrimaryRole)
+    ADMIN, VENDOR, CUSTOMER
 }

@@ -1,13 +1,13 @@
 package com.example.backend.security;
 
 import java.util.Collection;
-import java.util.List;
 
 import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.userdetails.UserDetails;
 
 import com.example.backend.entity.User;
+import com.example.backend.enums.UserStatus;
 
 public class CustomUserDetails implements UserDetails {
 
@@ -19,8 +19,9 @@ public class CustomUserDetails implements UserDetails {
 
     @Override
     public Collection<? extends GrantedAuthority> getAuthorities() {
-        return List.of(
-                new SimpleGrantedAuthority("ROLE_" + user.getRole().name()));
+        return user.getRoles().stream()
+                .map(r -> new SimpleGrantedAuthority("ROLE_" + r.name()))
+                .toList();
     }
 
     public Long getId() {
@@ -54,6 +55,7 @@ public class CustomUserDetails implements UserDetails {
 
     @Override
     public boolean isEnabled() {
-        return true;
+        // Chỉ tài khoản ACTIVE được dùng (đăng nhập cũng yêu cầu ACTIVE); bị khóa thì JWT filter bỏ qua token
+        return user.getStatus() == UserStatus.ACTIVE;
     }
 }

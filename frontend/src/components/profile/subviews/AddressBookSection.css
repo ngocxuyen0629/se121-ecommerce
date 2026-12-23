@@ -1,0 +1,515 @@
+.address-book {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.address-book__header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 20px;
+  flex-wrap: wrap;
+}
+
+.address-book__title-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.address-book__title {
+  font-size: 20px;
+  font-weight: 800;
+  color: #001910;
+  margin: 0;
+  letter-spacing: -0.3px;
+}
+
+.address-book__be-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 10px;
+  border-radius: 9999px;
+  font-size: 11.5px;
+  font-weight: 600;
+}
+
+.address-book__be-badge--connected {
+  background: #ecfdf5;
+  color: #059669;
+  border: 1px solid #a7f3d0;
+}
+
+.address-book__be-badge--unauth {
+  background: #fffbeb;
+  color: #d97706;
+  border: 1px solid #fde68a;
+}
+
+.address-book__be-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background-color: currentColor;
+}
+
+.address-book__subtitle {
+  font-size: 13px;
+  color: #5d6b5c;
+  margin: 4px 0 0 0;
+}
+
+.address-book__subtitle code {
+  color: #385723;
+  background: #F1F6EA;
+  padding: 1px 6px;
+  border-radius: 4px;
+  font-family: ui-monospace, SFMono-Regular, monospace;
+}
+
+.address-book__header-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.address-book__refresh-btn {
+  background: #ffffff;
+  border: 1px solid #E9E3D3;
+  color: #4a5a42;
+  padding: 8px 12px;
+  border-radius: 8px;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  transition: all 0.15s ease;
+}
+
+.address-book__refresh-btn:hover:not(:disabled) {
+  background: #FFFAF5;
+  color: #001910;
+  border-color: #cbd5e1;
+}
+
+.address-book__refresh-btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.address-book__add-btn {
+  background: #385723;
+  border: 1px solid #385723;
+  color: #ffffff;
+  padding: 8px 14px;
+  border-radius: 8px;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  transition: all 0.15s ease;
+  box-shadow: 0 1px 2px rgba(21, 128, 61, 0.15);
+}
+
+.address-book__add-btn:hover:not(:disabled) {
+  background: #385723;
+  box-shadow: 0 2px 4px rgba(21, 128, 61, 0.25);
+}
+
+.address-book__add-btn:disabled {
+  background: #94a3b8;
+  border-color: #94a3b8;
+  cursor: not-allowed;
+  box-shadow: none;
+}
+
+/* Notice for unauthorized state */
+.address-auth-notice {
+  background: #fffdf5;
+  border: 1px solid #fef08a;
+  border-radius: 12px;
+  padding: 16px 20px;
+  display: flex;
+  align-items: flex-start;
+  gap: 16px;
+  margin-bottom: 20px;
+  box-shadow: 0 1px 3px rgba(234, 179, 8, 0.05);
+}
+
+.address-auth-notice__icon {
+  color: #d97706;
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+
+.address-auth-notice__content {
+  flex: 1;
+}
+
+.address-auth-notice__title {
+  margin: 0 0 4px 0;
+  font-size: 14.5px;
+  font-weight: 700;
+  color: #92400e;
+}
+
+.address-auth-notice__text {
+  margin: 0 0 12px 0;
+  font-size: 13px;
+  color: #78350f;
+  line-height: 1.5;
+}
+
+.address-auth-notice__actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.address-auth-btn {
+  padding: 7px 14px;
+  border-radius: 7px;
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  transition: all 0.15s ease;
+}
+
+.address-auth-btn--primary {
+  background: #385723;
+  border: 1px solid #385723;
+  color: #ffffff;
+}
+
+.address-auth-btn--primary:hover {
+  background: #385723;
+}
+
+.address-auth-btn--demo {
+  background: #ffffff;
+  border: 1px solid #cbd5e1;
+  color: #2f3d31;
+}
+
+.address-auth-btn--demo:hover:not(:disabled) {
+  background: #F6F1E6;
+  color: #001910;
+}
+
+/* Loading & Empty & Error states */
+.address-book__loading {
+  background: #ffffff;
+  border: 1px solid #E9E3D3;
+  border-radius: 12px;
+  padding: 40px 20px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  color: #5d6b5c;
+  font-size: 13.5px;
+}
+
+.address-book__loading .spin-icon {
+  color: #385723;
+}
+
+.address-book__error {
+  background: #fef2f2;
+  border: 1px solid #fecaca;
+  border-radius: 12px;
+  padding: 16px 20px;
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+  color: #dc2626;
+  margin-bottom: 16px;
+}
+
+.address-book__error-content {
+  flex: 1;
+}
+
+.address-book__error-msg {
+  margin: 0 0 8px 0;
+  font-size: 13.5px;
+  font-weight: 500;
+}
+
+.address-book__retry-btn {
+  background: #dc2626;
+  color: #ffffff;
+  border: none;
+  padding: 5px 12px;
+  border-radius: 6px;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 0.15s ease;
+}
+
+.address-book__retry-btn:hover {
+  background: #b91c1c;
+}
+
+.address-book__empty {
+  background: #ffffff;
+  border: 1px dashed #cbd5e1;
+  border-radius: 14px;
+  padding: 48px 24px;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.address-book__empty-icon {
+  color: #94a3b8;
+  margin-bottom: 12px;
+}
+
+.address-book__empty-title {
+  margin: 0 0 6px 0;
+  font-size: 16px;
+  font-weight: 700;
+  color: #1e293b;
+}
+
+.address-book__empty-text {
+  margin: 0 0 18px 0;
+  font-size: 13px;
+  color: #5d6b5c;
+  max-width: 380px;
+}
+
+/* Address List */
+.address-book__list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.address-item-card {
+  background: #ffffff;
+  border: 1px solid #E9E3D3;
+  border-radius: 12px;
+  padding: 18px 20px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04);
+  transition: all 0.15s ease;
+}
+
+.address-item-card:hover {
+  border-color: #cbd5e1;
+  box-shadow: 0 3px 8px rgba(0, 0, 0, 0.06);
+}
+
+.address-item-card--default {
+  border-color: #C7D9B5;
+  background: #fbfefb;
+  box-shadow: 0 2px 6px rgba(22, 163, 74, 0.06);
+}
+
+.address-item-card__main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.address-item-card__top {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.address-item-card__receiver-group {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.address-item-card__name {
+  font-size: 14.5px;
+  font-weight: 700;
+  color: #001910;
+}
+
+.address-item-card__divider {
+  color: #cbd5e1;
+}
+
+.address-item-card__phone {
+  font-size: 13px;
+  color: #5d6b5c;
+  font-weight: 500;
+}
+
+.address-item-card__default-badge {
+  font-size: 11px;
+  font-weight: 700;
+  background: #385723;
+  color: #ffffff;
+  padding: 2px 8px;
+  border-radius: 9999px;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.address-item-card__detail {
+  font-size: 13.5px;
+  color: #2f3d31;
+  margin: 0;
+  display: flex;
+  align-items: flex-start;
+  gap: 7px;
+  line-height: 1.45;
+}
+
+.address-item-card__pin {
+  color: #385723;
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+
+.address-item-card__meta {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-top: 2px;
+}
+
+.address-item-card__db-id {
+  font-size: 11px;
+  color: #94a3b8;
+}
+
+.address-item-card__db-id code {
+  color: #059669;
+  font-weight: 600;
+}
+
+.address-item-card__created {
+  font-size: 11px;
+  color: #94a3b8;
+}
+
+.address-item-card__actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.address-action-btn {
+  padding: 6px 12px;
+  border-radius: 6px;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.15s ease;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.address-action-btn--edit {
+  background: #ffffff;
+  border: 1px solid #cbd5e1;
+  color: #2f3d31;
+}
+
+.address-action-btn--edit:hover {
+  background: #F6F1E6;
+  color: #001910;
+  border-color: #94a3b8;
+}
+
+.address-action-btn--default {
+  background: #ffffff;
+  border: 1px solid #D8D2C0;
+  color: #2f3d31;
+}
+
+.address-action-btn--default:hover {
+  background: #FFFAF5;
+  color: #001910;
+}
+
+.address-action-btn--delete {
+  background: #ffffff;
+  border: 1px solid #fecaca;
+  color: #dc2626;
+  padding: 6px 8px;
+}
+
+.address-action-btn--delete:hover {
+  background: #fef2f2;
+}
+
+/* Modal form extras */
+.address-modal-alert {
+  background: #fef2f2;
+  border: 1px solid #fecaca;
+  color: #dc2626;
+  border-radius: 8px;
+  padding: 10px 14px;
+  font-size: 12.5px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.field-hint {
+  display: block;
+  font-size: 11.5px;
+  color: #94a3b8;
+  margin-top: 4px;
+}
+
+.spin-icon {
+  animation: spin 1s linear infinite;
+}
+
+@keyframes spin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (max-width: 768px) {
+  .address-item-card {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .address-item-card__actions {
+    width: 100%;
+    justify-content: flex-end;
+    padding-top: 10px;
+    border-top: 1px solid #F6F1E6;
+  }
+}

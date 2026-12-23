@@ -1,0 +1,219 @@
+.hero-section {
+  padding: 36px 0 24px 0;
+  background: radial-gradient(900px 400px at 85% 0%, rgba(249, 237, 178, 0.7), transparent 70%), linear-gradient(180deg, #FFFAF5 0%, #ffffff 100%);
+}
+
+.hero-section__container {
+  max-width: 1280px;
+  margin: 0 auto;
+  padding: 0 24px;
+  display: grid;
+  grid-template-columns: 1.15fr 0.95fr;
+  gap: 36px;
+  align-items: center;
+}
+
+/* Left Content */
+.hero-section__pill-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  background-color: #F1F6EA;
+  border: 1px solid #C7D9B5;
+  color: #385723;
+  padding: 5px 14px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 700;
+  margin-bottom: 16px;
+}
+
+.hero-section__pill-icon {
+  color: #94AB71;
+}
+
+.hero-section__title {
+  font-size: 52px;
+  font-weight: 600;
+  line-height: 1.12;
+  color: #001910;
+  letter-spacing: -0.02em;
+  margin: 0 0 16px 0;
+}
+
+.hero-section__description {
+  font-size: 16.5px;
+  line-height: 1.7;
+  color: #4a5a42;
+  margin: 0 0 28px 0;
+  max-width: 580px;
+}
+
+.hero-section__cta-group {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin-bottom: 36px;
+}
+
+.hero-section__btn-primary {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  background: linear-gradient(135deg, #385723 0%, #001910 100%);
+  color: #ffffff;
+  padding: 13px 26px;
+  border-radius: 12px;
+  font-size: 15px;
+  font-weight: 700;
+  text-decoration: none;
+  box-shadow: 0 4px 14px rgba(27, 102, 53, 0.25);
+  transition: all 0.2s ease;
+}
+
+.hero-section__btn-primary:hover {
+  background: linear-gradient(135deg, #2c441b 0%, #233816 100%);
+  transform: translateY(-2px);
+  box-shadow: 0 6px 18px rgba(27, 102, 53, 0.35);
+}
+
+.hero-section__btn-secondary {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  background-color: #ffffff;
+  color: #385723;
+  border: 1.5px solid #C7D9B5;
+  padding: 12px 22px;
+  border-radius: 12px;
+  font-size: 14.5px;
+  font-weight: 600;
+  text-decoration: none;
+  transition: all 0.2s ease;
+}
+
+.hero-section__btn-secondary:hover {
+  background-color: #F1F6EA;
+  border-color: #C7D9B5;
+}
+
+/* 4 Quick Badges */
+.hero-section__features-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 14px;
+}
+
+.hero-section__feature-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  background: #ffffff;
+  border: 1px solid #eef3ef;
+  border-radius: 12px;
+  padding: 10px 14px;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.02);
+}
+
+.hero-section__feature-icon {
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  background-color: #F1F6EA;
+  color: #385723;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.hero-section__feature-text {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.25;
+}
+
+.hero-section__feature-text strong {
+  font-size: 12.5px;
+  color: #1d2b21;
+}
+
+.hero-section__feature-text span {
+  font-size: 11px;
+  color: #5d6b5c;
+}
+
+/* Right Visual */
+.hero-section__visual {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+}
+
+.hero-section__image-card {
+  position: relative;
+  border-radius: 160px 160px 28px 28px;
+  overflow: hidden;
+  box-shadow: 0 24px 56px rgba(15, 61, 34, 0.22);
+  height: 440px;
+}
+
+.hero-section__image {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.hero-section__badge-overlay {
+  position: absolute;
+  top: 28px;
+  left: 50%;
+  transform: translateX(-50%);
+  white-space: nowrap;
+  background: rgba(0, 25, 16, 0.7);
+  backdrop-filter: blur(8px);
+  color: #ffffff;
+  padding: 6px 14px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.hero-section__floating-pills {
+  position: absolute;
+  bottom: 16px;
+  left: 16px;
+  right: 16px;
+  display: flex;
+  gap: 10px;
+}
+
+.hero-section__float-pill {
+  flex: 1;
+  background: rgba(255, 255, 255, 0.94);
+  backdrop-filter: blur(8px);
+  padding: 8px 12px;
+  border-radius: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  font-size: 12px;
+  font-weight: 700;
+  color: #385723;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
+}
+
+@media (max-width: 992px) {
+  .hero-section__container {
+    grid-template-columns: 1fr;
+    gap: 32px;
+  }
+  .hero-section__title {
+    font-size: 36px;
+  }
+}
