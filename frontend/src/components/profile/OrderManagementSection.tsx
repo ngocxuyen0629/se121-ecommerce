@@ -12,6 +12,7 @@ import './OrderManagementSection.css';
 
 interface OrderManagementSectionProps {
   onShowToast: (msg: string) => void;
+  onPayOrder?: (orderId: number) => void;
 }
 
 const mapStatusToProfile = (
@@ -142,6 +143,7 @@ const canCustomerCancel = (bo: BackendOrder): boolean => {
 const mapBackendOrderToProfileOrder = (bo: BackendOrder): Order => {
   const { status, statusBadgeText, statusBadgeVariant } = mapStatusToProfile(bo.status);
   const paymentLabel = formatPaymentMethod(bo.paymentMethod);
+  const paymentStatus = bo.paymentStatus ?? bo.payment?.status;
 
   return {
     id: String(bo.id),
@@ -151,7 +153,7 @@ const mapBackendOrderToProfileOrder = (bo: BackendOrder): Order => {
     recipientName: bo.receiverName || '',
     recipientPhone: bo.receiverPhone || '',
     paymentMethod: paymentLabel,
-    paymentStatusText: formatPaymentStatus(bo.paymentStatus ?? bo.payment?.status, bo.paymentMethod, paymentLabel),
+    paymentStatusText: formatPaymentStatus(paymentStatus, bo.paymentMethod, paymentLabel),
     status,
     statusBadgeText,
     statusBadgeVariant,
@@ -192,11 +194,13 @@ const mapBackendOrderToProfileOrder = (bo: BackendOrder): Order => {
       ? `Đã áp dụng mã ${bo.voucherCode} (-${Number(bo.discountAmount || 0).toLocaleString('vi-VN')}đ)`
       : undefined,
     canCancel: canCustomerCancel(bo),
+    canPay: bo.paymentMethod === 'BANK_TRANSFER' && paymentStatus === 'PENDING' && bo.status !== 'CANCELLED',
   };
 };
 
 export const OrderManagementSection: FC<OrderManagementSectionProps> = ({
   onShowToast,
+  onPayOrder,
 }) => {
   const [orders, setOrders] = useState<Order[]>([]);
   const [isLoading, setIsLoading] = useState<boolean>(true);
@@ -446,6 +450,7 @@ export const OrderManagementSection: FC<OrderManagementSectionProps> = ({
               onReviewOrder={(o) => setReviewOrder(o)}
               onReorder={handleReorder}
               onCancelOrder={(o) => setCancelOrder(o)}
+              onPayOrder={onPayOrder && ((o) => onPayOrder(Number(o.id)))}
             />
           ))
         ) : (

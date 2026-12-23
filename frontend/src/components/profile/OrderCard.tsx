@@ -1,5 +1,5 @@
 import type { FC } from 'react';
-import { MapPin, Star, RotateCcw, Store, XCircle } from 'lucide-react';
+import { MapPin, QrCode, Star, RotateCcw, Store, XCircle } from 'lucide-react';
 import type { Order } from '../../types/profile';
 import { ProductThumbnail } from './ProductThumbnail';
 import './OrderCard.css';
@@ -9,6 +9,7 @@ interface OrderCardProps {
   onReviewOrder?: (order: Order) => void;
   onReorder?: (order: Order) => void;
   onCancelOrder?: (order: Order) => void;
+  onPayOrder?: (order: Order) => void;
 }
 
 export const OrderCard: FC<OrderCardProps> = ({
@@ -16,6 +17,7 @@ export const OrderCard: FC<OrderCardProps> = ({
   onReviewOrder,
   onReorder,
   onCancelOrder,
+  onPayOrder,
 }) => {
   const renderItem = (item: Order['items'][number]) => (
     <div key={item.id} className="order-card__item">
@@ -179,6 +181,17 @@ export const OrderCard: FC<OrderCardProps> = ({
             >
               <XCircle size={14} />
               <span>Hủy đơn</span>
+            </button>
+          )}
+
+          {order.canPay && onPayOrder && (
+            <button
+              type="button"
+              className="order-card__btn order-card__btn--primary-green"
+              onClick={() => onPayOrder(order)}
+            >
+              <QrCode size={14} />
+              <span>Thanh toán ngay</span>
             </button>
           )}
 

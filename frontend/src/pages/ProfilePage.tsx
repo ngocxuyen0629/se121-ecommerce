@@ -25,6 +25,7 @@ interface ProfilePageProps {
   currentUser?: { fullName?: string; email?: string } | null;
   onLogout?: () => void;
   onNavigateVendorRegister?: () => void;
+  onPayOrder?: (orderId: number) => void;
 }
 
 // Chỉ giữ các tab có backend thật. Link cũ trỏ tới tab đã gỡ (voucher/điểm thưởng, yêu thích,
@@ -58,6 +59,7 @@ export const ProfilePage: FC<ProfilePageProps> = ({
   currentUser,
   onLogout,
   onNavigateVendorRegister,
+  onPayOrder,
 }) => {
   // Profile trống dùng khi chưa đăng nhập hoặc chưa có dữ liệu
   const emptyProfile: UserProfile = {
@@ -242,7 +244,7 @@ export const ProfilePage: FC<ProfilePageProps> = ({
     switch (activeNavId) {
       case 'orders':
         return (
-          <OrderManagementSection onShowToast={showToast} />
+          <OrderManagementSection onShowToast={showToast} onPayOrder={onPayOrder} />
         );
       case 'addresses':
         return (
