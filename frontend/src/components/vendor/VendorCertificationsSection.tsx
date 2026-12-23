@@ -21,6 +21,7 @@ import {
   type VendorCertificationInfo,
   type VendorCertificationPayload,
 } from '../../types/vendorProduct';
+import { today } from '../../utils/date';
 import './VendorProducts.css';
 import './VendorCertifications.css';
 
@@ -32,8 +33,6 @@ const formatDate = (iso?: string | null) => {
   const d = new Date(iso);
   return Number.isNaN(d.getTime()) ? null : d.toLocaleDateString('vi-VN');
 };
-
-const today = () => new Date().toISOString().slice(0, 10);
 
 /** Trạng thái hiển thị: chứng nhận đã duyệt nhưng quá hạn thì coi là Hết hạn */
 const displayStatus = (c: VendorCertificationInfo): CertificationStatus =>

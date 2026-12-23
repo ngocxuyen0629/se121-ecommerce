@@ -20,7 +20,9 @@ import org.springframework.cache.CacheManager;
 
 import java.math.BigDecimal;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 import static com.example.backend.enums.OrderStatus.*;
@@ -63,6 +65,12 @@ class StockTrackingTest {
                 .flatMap(p -> p.getVariants().stream())
                 .filter(v -> v.getId().equals(inv.getArgument(0))).findFirst()
                 .map(ProductVariant::getStockQuantity).orElse(null));
+        when(variantRepository.findActiveStocks(anyLong())).thenAnswer(inv -> products.stream()
+                .filter(p -> p.getId().equals(inv.getArgument(0)))
+                .flatMap(p -> p.getActiveVariants().stream()).map(ProductVariant::getStockQuantity)
+                .collect(ArrayList::new, ArrayList::add, ArrayList::addAll));
+        when(productRepository.updateStatusIfCurrent(anyLong(), any(), any())).thenAnswer(inv -> products.stream()
+                .anyMatch(p -> p.getId().equals(inv.getArgument(0)) && p.getStatus() == inv.getArgument(1)) ? 1 : 0);
     }
 
     private final List<Product> products = new ArrayList<>();
@@ -206,6 +214,176 @@ class StockTrackingTest {
         stock.reserve(List.of(line(strawberry, small, "2")));
 
         assertEquals(ProductStatus.OUT_OF_STOCK, strawberry.getStatus());
+    }
+
+    // ===== Entity nạp trước khi khóa nên giữ số cũ =====
+
+    /**
+     * DB tách khỏi entity, mô phỏng Hibernate: chỉ ghi trường khác với lúc nạp (dirty checking), và tự flush trước mỗi
+     * câu truy vấn. Tạo sau khi khai báo sản phẩm; sửa các map để giả lập giao dịch khác vừa commit.
+     */
+    private class FakeDb {
+        final Map<Long, BigDecimal> stock = new HashMap<>();
+        final Map<Long, BigDecimal> variantStock = new HashMap<>();
+        final Map<Long, ProductStatus> status = new HashMap<>();
+        private final Map<Object, Object> loaded = new HashMap<>();
+
+        FakeDb() {
+            for (Product p : products) {
+                stock.put(p.getId(), p.getStockQuantity());
+                status.put(p.getId(), p.getStatus());
+                p.getVariants().forEach(v -> variantStock.put(v.getId(), v.getStockQuantity()));
+            }
+            flush();
+            when(productRepository.findStockByIdForUpdate(anyLong())).thenAnswer(inv -> {
+                flush();
+                return stock.get(inv.<Long>getArgument(0));
+            });
+            when(variantRepository.findStockByIdForUpdate(anyLong())).thenAnswer(inv -> {
+                flush();
+                return variantStock.get(inv.<Long>getArgument(0));
+            });
+            when(productRepository.updateStock(anyLong(), any())).thenAnswer(inv -> {
+                flush();
+                stock.put(inv.getArgument(0), inv.getArgument(1));
+                return 1;
+            });
+            when(variantRepository.updateStock(anyLong(), any())).thenAnswer(inv -> {
+                flush();
+                variantStock.put(inv.getArgument(0), inv.getArgument(1));
+                return 1;
+            });
+            when(productRepository.updateStatusIfCurrent(anyLong(), any(), any())).thenAnswer(inv -> {
+                flush();
+                return status.replace(inv.<Long>getArgument(0), inv.getArgument(1), inv.getArgument(2)) ? 1 : 0;
+            });
+            when(variantRepository.findActiveStocks(anyLong())).thenAnswer(inv -> {
+                flush();
+                List<BigDecimal> res = new ArrayList<>();
+                products.stream().filter(p -> p.getId().equals(inv.getArgument(0)))
+                        .flatMap(p -> p.getActiveVariants().stream())
+                        .forEach(v -> res.add(variantStock.get(v.getId())));
+                return res;
+            });
+        }
+
+        void flush() {
+            for (Product p : products) {
+                write("stock" + p.getId(), p.getId(), p.getStockQuantity(), stock);
+                write("status" + p.getId(), p.getId(), p.getStatus(), status);
+                p.getVariants().forEach(v -> write("variant" + v.getId(), v.getId(), v.getStockQuantity(), variantStock));
+            }
+        }
+
+        private <T> void write(String field, Long id, T value, Map<Long, T> column) {
+            if (loaded.containsKey(field) && !java.util.Objects.equals(loaded.get(field), value)) {
+                column.put(id, value);
+            }
+            loaded.put(field, value);
+        }
+    }
+
+    @Test
+    void restoredStockEqualToStaleValueIsStillWritten() {
+        Product tomato = product(1L, "Cà chua", "10");
+        Product strawberry = product(4L, "Dâu tây", null);
+        ProductVariant small = variant(strawberry, 11L, "Hộp 500g", "10");
+        FakeDb db = new FakeDb();
+        // Sau khi nạp entity (10), đơn khác mua 3 và commit; hoàn 3 thì ra đúng 10 như số cũ
+        db.stock.put(1L, new BigDecimal("7"));
+        db.variantStock.put(11L, new BigDecimal("7"));
+
+        stock.restore(List.of(item(tomato, null, "3"), item(strawberry, small, "3")));
+        db.flush();
+
+        assertQty("10", db.stock.get(1L));
+        assertQty("10", db.variantStock.get(11L));
+        assertQty("10", tomato.getStockQuantity());
+    }
+
+    @Test
+    void repeatedRestoresInOneTransactionAccumulate() {
+        Product tomato = product(1L, "Cà chua", "10");
+        Product melon = product(2L, "Dưa hấu", "5");
+        FakeDb db = new FakeDb();
+        db.stock.put(1L, new BigDecimal("0"));
+        db.status.put(1L, ProductStatus.OUT_OF_STOCK);
+
+        // Hủy đơn nhiều nhà vườn: mỗi đơn con gọi hoàn kho một lần trong cùng transaction
+        stock.restore(List.of(item(tomato, null, "10")));
+        stock.restore(List.of(item(melon, null, "1")));
+        stock.restore(List.of(item(tomato, null, "2")));
+        db.flush();
+
+        assertQty("12", db.stock.get(1L));
+        assertQty("6", db.stock.get(2L));
+        assertEquals(ProductStatus.AVAILABLE, db.status.get(1L));
+    }
+
+    @Test
+    void restoreReopensProductSoldOutAfterEntityWasLoaded() {
+        Product tomato = product(1L, "Cà chua", "3");
+        FakeDb db = new FakeDb();
+        db.stock.put(1L, new BigDecimal("0"));
+        db.status.put(1L, ProductStatus.OUT_OF_STOCK);
+
+        stock.restore(List.of(item(tomato, null, "3")));
+        db.flush();
+
+        assertQty("3", db.stock.get(1L));
+        assertEquals(ProductStatus.AVAILABLE, db.status.get(1L));
+    }
+
+    @Test
+    void statusSetByVendorMeanwhileIsNotOverwritten() {
+        Product tomato = product(1L, "Cà chua", "3");
+        Product melon = product(2L, "Dưa hấu", "0");
+        melon.setStatus(ProductStatus.OUT_OF_STOCK);
+        FakeDb db = new FakeDb();
+        db.status.put(1L, ProductStatus.HIDDEN);
+        db.status.put(2L, ProductStatus.SEASONAL);
+
+        stock.reserve(List.of(line(tomato, null, "3")));
+        stock.restore(List.of(item(melon, null, "2")));
+        db.flush();
+
+        assertEquals(ProductStatus.HIDDEN, db.status.get(1L));
+        assertEquals(ProductStatus.SEASONAL, db.status.get(2L));
+    }
+
+    @Test
+    void soldOutDecisionUsesFreshStockOfOtherVariants() {
+        Product strawberry = product(4L, "Dâu tây", null);
+        ProductVariant small = variant(strawberry, 11L, "Hộp 500g", "2");
+        variant(strawberry, 12L, "Hộp 1kg", "5");
+        Product mango = product(5L, "Xoài", null);
+        ProductVariant bag = variant(mango, 21L, "Túi", "2");
+        variant(mango, 22L, "Thùng", "0");
+        FakeDb db = new FakeDb();
+        // Hộp 1kg vừa bán hết; Thùng vừa được chuyển sang không giới hạn
+        db.variantStock.put(12L, new BigDecimal("0"));
+        db.variantStock.put(22L, null);
+
+        stock.reserve(List.of(line(strawberry, small, "2"), line(mango, bag, "2")));
+        db.flush();
+
+        assertEquals(ProductStatus.OUT_OF_STOCK, db.status.get(4L));
+        assertEquals(ProductStatus.AVAILABLE, db.status.get(5L));
+    }
+
+    @Test
+    void stockSwitchedToUnlimitedMeanwhileStaysUnlimited() {
+        Product tomato = product(1L, "Cà chua", "10");
+        FakeDb db = new FakeDb();
+        db.stock.put(1L, null);
+
+        stock.reserve(List.of(line(tomato, null, "50")));
+        stock.restore(List.of(item(tomato, null, "50")));
+        db.flush();
+
+        assertNull(db.stock.get(1L));
+        assertEquals(ProductStatus.AVAILABLE, db.status.get(1L));
+        verify(productRepository, never()).updateStock(anyLong(), any());
     }
 
     // ===== Giỏ hàng / xem trước: chặn sớm, không khóa =====

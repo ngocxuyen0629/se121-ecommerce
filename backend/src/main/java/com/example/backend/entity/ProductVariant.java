@@ -3,6 +3,7 @@ package com.example.backend.entity;
 import jakarta.persistence.*;
 import lombok.*;
 import org.hibernate.annotations.CreationTimestamp;
+import org.hibernate.annotations.DynamicUpdate;
 import org.hibernate.annotations.UpdateTimestamp;
 
 import java.math.BigDecimal;
@@ -14,6 +15,8 @@ import java.time.LocalDateTime;
  */
 @Entity
 @Table(name = "product_variants")
+// Chỉ ghi các cột thực sự đổi: đơn hàng (trừ tồn kho) và nhà vườn (sửa thông tin) chạy song song không đè dữ liệu của nhau
+@DynamicUpdate
 @Getter
 @Setter
 @NoArgsConstructor

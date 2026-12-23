@@ -8,6 +8,7 @@ import org.hibernate.annotations.CreationTimestamp;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -67,4 +68,15 @@ public class VendorCertification {
     @CreationTimestamp
     @Column(name = "created_at", updatable = false)
     private LocalDateTime createdAt;
+
+    /** Ngày hôm nay theo giờ Việt Nam, dùng để xét hạn chứng nhận */
+    public static LocalDate today() {
+        return LocalDate.now(ZoneId.of("Asia/Ho_Chi_Minh"));
+    }
+
+    /** Hết hạn từ ngày sau expiryDate; không ghi ngày hết hạn thì không bao giờ hết hạn */
+    @Transient
+    public boolean isExpired() {
+        return expiryDate != null && expiryDate.isBefore(today());
+    }
 }
