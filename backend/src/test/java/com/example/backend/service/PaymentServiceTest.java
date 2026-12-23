@@ -19,8 +19,10 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.security.access.AccessDeniedException;
+import org.springframework.test.util.ReflectionTestUtils;
 
 import java.math.BigDecimal;
+import java.time.LocalDateTime;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -293,6 +295,31 @@ class PaymentServiceTest {
         assertTrue(info.getQrPayload().contains(MEMO));
         assertTrue(info.getQrPayload().contains("245000"));
         assertTrue(info.getQrImage().startsWith("data:image/png;base64,"));
+    }
+
+    @Test
+    void cancelledOrderHasNoQrAndNoDeadline() {
+        order.setStatus(OrderStatus.CANCELLED);
+        order.setCreatedAt(LocalDateTime.of(2026, 12, 23, 10, 0));
+
+        PaymentInfo info = service.buildInfo(payment, true);
+
+        assertEquals(PaymentStatus.PENDING, info.getStatus());
+        assertNull(info.getQrPayload());
+        assertNull(info.getQrImage());
+        assertNull(info.getExpiresAt());
+    }
+
+    @Test
+    void deadlineIsOrderCreationPlusConfiguredTimeoutWhileAwaitingTransfer() {
+        order.setCreatedAt(LocalDateTime.of(2026, 12, 23, 10, 0));
+        assertEquals(LocalDateTime.of(2026, 12, 23, 10, 30), service.buildInfo(payment, true).getExpiresAt());
+
+        ReflectionTestUtils.setField(service, "unpaidTimeoutMinutes", 45L);
+        assertEquals(LocalDateTime.of(2026, 12, 23, 10, 45), service.buildInfo(payment, true).getExpiresAt());
+
+        payment.setStatus(PaymentStatus.SUCCESS);
+        assertNull(service.buildInfo(payment, true).getExpiresAt());
     }
 
     @Test

@@ -21,6 +21,7 @@ import com.example.backend.util.VietQrPayload;
 import lombok.RequiredArgsConstructor;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -51,6 +52,10 @@ public class PaymentService {
     private final RefundService refundService;
     private final RefundRepository refundRepository;
 
+    // Cùng cấu hình với UnpaidOrderCancellationJob, dùng để báo hạn thanh toán cho khách
+    @Value("${app.orders.unpaid-timeout-minutes:30}")
+    private long unpaidTimeoutMinutes = 30;
+
     public boolean isBankTransferAvailable() {
         return bank.isConfigured();
     }
@@ -67,7 +72,8 @@ public class PaymentService {
         return MEMO_PREFIX + orderCode.toUpperCase(Locale.ROOT).replaceAll("[^A-Z0-9]", "");
     }
 
-    // Thông tin thanh toán hiển thị cho khách; chuyển khoản chưa thanh toán thì kèm mã QR
+    // Thông tin thanh toán hiển thị cho khách; chuyển khoản chưa thanh toán thì kèm mã QR và hạn thanh toán.
+    // Đơn đã hủy (kể cả tự hủy do quá hạn) vẫn giữ thanh toán PENDING nhưng không được trả QR để khách khỏi chuyển nhầm
     public PaymentInfo buildInfo(Payment payment, boolean includeQr) {
         PaymentInfo.PaymentInfoBuilder b = PaymentInfo.builder()
                 .method(payment.getPaymentMethod())
@@ -79,7 +85,12 @@ public class PaymentService {
             b.bank(BankInfo.builder().bankName(bank.getBankName()).bin(bank.getBin())
                     .accountNumber(bank.getAccountNumber()).accountName(bank.getAccountName()).build())
                     .transferContent(payment.getTransferContent());
-            if (includeQr && payment.getStatus() == PaymentStatus.PENDING && bank.isConfigured()) {
+            Order order = payment.getOrder();
+            boolean payable = payment.getStatus() == PaymentStatus.PENDING && order.getStatus() != OrderStatus.CANCELLED;
+            if (payable && order.getCreatedAt() != null) {
+                b.expiresAt(order.getCreatedAt().plusMinutes(unpaidTimeoutMinutes));
+            }
+            if (includeQr && payable && bank.isConfigured()) {
                 String payload = VietQrPayload.build(bank.getBin(), bank.getAccountNumber(), payment.getAmount(),
                         payment.getTransferContent());
                 b.qrPayload(payload).qrImage(QrCodeUtil.toDataUri(payload, 320));
