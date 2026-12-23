@@ -239,20 +239,27 @@ export interface AdminRefundItem {
   completedAt: string | null;
 }
 
-export type DiscountType = 'PERCENT' | 'FIXED_AMOUNT';
+/** Khớp enum DiscountType của backend */
+export type DiscountType = 'PERCENT' | 'FIXED';
 export type VoucherStatus = 'ACTIVE' | 'EXPIRED' | 'PAUSED';
 
 export interface AdminVoucherItem {
   id: number;
   code: string;
   name: string;
+  /** Mô tả gốc của backend (name dùng code thay thế khi mô tả trống) */
+  description?: string | null;
   discountType: DiscountType;
   discountValue: number;
-  minOrderAmount: number;
-  maxDiscountAmount: number;
-  startAt: string;
-  endAt: string;
-  usageLimit: number;
+  /** null = không yêu cầu đơn tối thiểu */
+  minOrderAmount: number | null;
+  /** null = không giới hạn số tiền giảm */
+  maxDiscountAmount: number | null;
+  /** Giờ địa phương không kèm múi giờ (LocalDateTime); null = không giới hạn */
+  startAt: string | null;
+  endAt: string | null;
+  /** null = không giới hạn lượt dùng */
+  usageLimit: number | null;
   usedCount: number;
   status: VoucherStatus;
 }

@@ -112,11 +112,12 @@ export interface BackendVoucherResponse {
   description: string;
   discountType: DiscountType;
   discountValue: number;
-  minOrderAmount?: number;
-  maxDiscountAmount?: number;
-  startDate?: string;
-  expiryDate?: string;
-  usageLimit?: number;
+  // null = không giới hạn
+  minOrderAmount?: number | string | null;
+  maxDiscountAmount?: number | string | null;
+  startDate?: string | null;
+  expiryDate?: string | null;
+  usageLimit?: number | null;
   usedCount?: number;
   active: boolean;
 }
@@ -216,13 +217,15 @@ export const mapBackendVoucherToAdminItem = (v: BackendVoucherResponse): AdminVo
   id: v.id,
   code: v.code,
   name: v.description || v.code,
+  description: v.description ?? null,
   discountType: v.discountType || 'PERCENT',
   discountValue: Number(v.discountValue) || 0,
-  minOrderAmount: Number(v.minOrderAmount) || 0,
-  maxDiscountAmount: Number(v.maxDiscountAmount) || 0,
-  startAt: v.startDate || new Date().toISOString(),
-  endAt: v.expiryDate || new Date().toISOString(),
-  usageLimit: v.usageLimit || 100,
+  // Giữ nguyên null (= không giới hạn) để khi lưu lại không ghi đè bằng giá trị tự chế
+  minOrderAmount: toNumberOrNull(v.minOrderAmount),
+  maxDiscountAmount: toNumberOrNull(v.maxDiscountAmount),
+  startAt: v.startDate ?? null,
+  endAt: v.expiryDate ?? null,
+  usageLimit: v.usageLimit ?? null,
   usedCount: v.usedCount || 0,
   status: v.active ? 'ACTIVE' : 'PAUSED',
 });
@@ -459,13 +462,13 @@ export const adminService = {
       method: 'PUT',
       body: JSON.stringify({
         code: fullItem.code,
-        description: data.name || fullItem.name,
+        description: data.name !== undefined ? data.name : fullItem.description,
         discountType: data.discountType || fullItem.discountType,
         discountValue: data.discountValue !== undefined ? data.discountValue : fullItem.discountValue,
         minOrderAmount: data.minOrderAmount !== undefined ? data.minOrderAmount : fullItem.minOrderAmount,
         maxDiscountAmount: data.maxDiscountAmount !== undefined ? data.maxDiscountAmount : fullItem.maxDiscountAmount,
-        startDate: data.startAt || fullItem.startAt,
-        expiryDate: data.endAt || fullItem.endAt,
+        startDate: data.startAt !== undefined ? data.startAt : fullItem.startAt,
+        expiryDate: data.endAt !== undefined ? data.endAt : fullItem.endAt,
         usageLimit: data.usageLimit !== undefined ? data.usageLimit : fullItem.usageLimit,
         active: nextStatus === 'ACTIVE',
       }),

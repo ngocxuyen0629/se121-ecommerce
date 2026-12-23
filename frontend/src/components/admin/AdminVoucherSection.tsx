@@ -29,12 +29,31 @@ interface AdminVoucherSectionProps {
   onDeleteVoucher: (voucherId: number) => void;
 }
 
-// ISO → giá trị cho input datetime-local (giờ địa phương)
-const toLocalInput = (iso: string) => {
+// LocalDateTime của backend (giờ địa phương, không kèm múi giờ) → giá trị cho input datetime-local
+const toLocalInput = (iso: string | null) => {
+  if (!iso) return '';
   const d = new Date(iso);
   if (isNaN(d.getTime())) return '';
   const pad = (n: number) => String(n).padStart(2, '0');
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+};
+
+// Ngược lại: gửi đúng giờ địa phương, KHÔNG đổi sang UTC vì backend lưu LocalDateTime. Trống = không giới hạn.
+// Không sửa ô thời gian thì giữ nguyên giá trị đã tải (input chỉ chính xác tới phút).
+const toLocalDateTime = (input: string, loaded: string | null | undefined) => {
+  if (!input) return null;
+  if (loaded && toLocalInput(loaded) === input) return loaded;
+  return input.length === 16 ? `${input}:00` : input;
+};
+
+// Dữ liệu cũ có thể lưu 0 cho ô bỏ trống: cũng là không giới hạn
+const isUnlimited = (v: number | null) => v === null || v <= 0;
+
+const formatPeriod = (start: string | null, end: string | null) => {
+  const date = (v: string) => new Date(v).toLocaleDateString('vi-VN');
+  if (!start && !end) return 'Không giới hạn';
+  if (!start) return `Đến ${date(end!)}`;
+  return `${date(start)} → ${end ? date(end) : 'Không giới hạn'}`;
 };
 
 export const AdminVoucherSection: React.FC<AdminVoucherSectionProps> = ({
@@ -94,7 +113,7 @@ export const AdminVoucherSection: React.FC<AdminVoucherSectionProps> = ({
     setMaxDiscountAmount(v.maxDiscountAmount || '');
     setStartAt(toLocalInput(v.startAt));
     setEndAt(toLocalInput(v.endAt));
-    setUsageLimit(v.usageLimit);
+    setUsageLimit(v.usageLimit || '');
     setVoucherStatus(v.status === 'ACTIVE' ? 'ACTIVE' : 'PAUSED');
     setEditingVoucher(v);
     setShowCreateModal(true);
@@ -110,11 +129,7 @@ export const AdminVoucherSection: React.FC<AdminVoucherSectionProps> = ({
       alert('Vui lòng nhập giá trị giảm giá hợp lệ!');
       return;
     }
-    if (!startAt || !endAt) {
-      alert('Vui lòng chọn thời gian bắt đầu và kết thúc!');
-      return;
-    }
-    if (new Date(endAt) <= new Date(startAt)) {
+    if (startAt && endAt && new Date(endAt) <= new Date(startAt)) {
       alert('Ngày hết hạn phải sau ngày bắt đầu!');
       return;
     }
@@ -123,11 +138,12 @@ export const AdminVoucherSection: React.FC<AdminVoucherSectionProps> = ({
       name: name.trim(),
       discountType,
       discountValue: Number(discountValue),
-      minOrderAmount: Number(minOrderAmount) || 0,
-      maxDiscountAmount: Number(maxDiscountAmount) || 0,
-      startAt: new Date(startAt).toISOString(),
-      endAt: new Date(endAt).toISOString(),
-      usageLimit: Number(usageLimit) || 0,
+      // Bỏ trống = không giới hạn (null), không gửi 0
+      minOrderAmount: Number(minOrderAmount) || null,
+      maxDiscountAmount: Number(maxDiscountAmount) || null,
+      startAt: toLocalDateTime(startAt, editingVoucher?.startAt),
+      endAt: toLocalDateTime(endAt, editingVoucher?.endAt),
+      usageLimit: Number(usageLimit) || null,
       status: voucherStatus,
     };
     if (editingVoucher) {
@@ -175,7 +191,7 @@ export const AdminVoucherSection: React.FC<AdminVoucherSectionProps> = ({
       ) : (
       <div className="admin-voucher-grid">
         {vouchers.map((v) => {
-          const usedPct = v.usageLimit > 0 ? Math.round((v.usedCount / v.usageLimit) * 100) : 0;
+          const usedPct = v.usageLimit && v.usageLimit > 0 ? Math.round((v.usedCount / v.usageLimit) * 100) : 0;
           return (
             <div key={v.id} className="admin-voucher-card">
               <div className="admin-voucher-card-top">
@@ -204,21 +220,21 @@ export const AdminVoucherSection: React.FC<AdminVoucherSectionProps> = ({
                 <div className="text-sm font-semibold text-leaf">
                   Giảm:{' '}
                   {v.discountType === 'PERCENT'
-                    ? `${v.discountValue}% (Tối đa ${formatCurrency(v.maxDiscountAmount)})`
+                    ? `${v.discountValue}% (Tối đa: ${isUnlimited(v.maxDiscountAmount) ? 'Không giới hạn' : formatCurrency(v.maxDiscountAmount)})`
                     : formatCurrency(v.discountValue)}
                 </div>
                 <div className="text-xs text-muted mt-1">
                   Đơn tối thiểu: <span className="font-medium text-ink">{formatCurrency(v.minOrderAmount)}</span>
                 </div>
                 <div className="text-xs text-muted mt-0.5">
-                  Thời hạn: {new Date(v.startAt).toLocaleDateString('vi-VN')} → {new Date(v.endAt).toLocaleDateString('vi-VN')}
+                  Thời hạn: {formatPeriod(v.startAt, v.endAt)}
                 </div>
 
                 {/* Progress bar of usage */}
                 <div className="mt-3">
                   <div className="flex justify-between text-xs text-muted mb-1">
-                    <span>Đã dùng: {v.usedCount} / {v.usageLimit}</span>
-                    <span className="font-semibold text-ink">{usedPct}%</span>
+                    <span>Đã dùng: {v.usedCount} / {isUnlimited(v.usageLimit) ? 'Không giới hạn' : v.usageLimit}</span>
+                    {!isUnlimited(v.usageLimit) && <span className="font-semibold text-ink">{usedPct}%</span>}
                   </div>
                   <div className="admin-cat-progress-track">
                     <div
@@ -335,8 +351,8 @@ export const AdminVoucherSection: React.FC<AdminVoucherSectionProps> = ({
                           </button>
                           <button
                             type="button"
-                            className={`admin-pill-opt ${discountType === 'FIXED_AMOUNT' ? 'is-selected' : ''}`}
-                            onClick={() => setDiscountType('FIXED_AMOUNT')}
+                            className={`admin-pill-opt ${discountType === 'FIXED' ? 'is-selected' : ''}`}
+                            onClick={() => setDiscountType('FIXED')}
                           >
                             <DollarSign size={14} />
                             <span>Số Tiền (đ)</span>
@@ -406,6 +422,7 @@ export const AdminVoucherSection: React.FC<AdminVoucherSectionProps> = ({
                             min={0}
                           />
                         </div>
+                        <span className="admin-form-hint">Bỏ trống = không giới hạn</span>
                       </div>
                     </div>
 
@@ -432,7 +449,6 @@ export const AdminVoucherSection: React.FC<AdminVoucherSectionProps> = ({
                       <div className="admin-form-group">
                         <label className="admin-form-label">
                           <span>SỐ LƯỢT DÙNG TỐI ĐA</span>
-                          <span className="admin-form-label-required">*</span>
                         </label>
                         <div className="admin-input-group">
                           <Users size={16} className="admin-input-icon" />
@@ -443,9 +459,9 @@ export const AdminVoucherSection: React.FC<AdminVoucherSectionProps> = ({
                             value={usageLimit}
                             onChange={(e) => setUsageLimit(e.target.value === '' ? '' : Number(e.target.value))}
                             min={1}
-                            required
                           />
                         </div>
+                        <span className="admin-form-hint">Bỏ trống = không giới hạn</span>
                       </div>
                     </div>
 
@@ -460,9 +476,9 @@ export const AdminVoucherSection: React.FC<AdminVoucherSectionProps> = ({
                             className="admin-form-input text-xs"
                             value={startAt}
                             onChange={(e) => setStartAt(e.target.value)}
-                            required
                           />
                         </div>
+                        <span className="admin-form-hint">Bỏ trống = áp dụng ngay</span>
                       </div>
 
                       <div className="admin-form-group">
@@ -474,9 +490,9 @@ export const AdminVoucherSection: React.FC<AdminVoucherSectionProps> = ({
                             className="admin-form-input text-xs"
                             value={endAt}
                             onChange={(e) => setEndAt(e.target.value)}
-                            required
                           />
                         </div>
+                        <span className="admin-form-hint">Bỏ trống = không hết hạn</span>
                       </div>
                     </div>
 
@@ -554,12 +570,11 @@ export const AdminVoucherSection: React.FC<AdminVoucherSectionProps> = ({
                           <div>
                             • Hiệu lực:{' '}
                             <span className="font-mono text-xs">
-                              {startAt ? new Date(startAt).toLocaleDateString('vi-VN') : '--/--/----'} -{' '}
-                              {endAt ? new Date(endAt).toLocaleDateString('vi-VN') : '--/--/----'}
+                              {formatPeriod(startAt, endAt)}
                             </span>
                           </div>
                           <div>
-                            • Ngân sách giới hạn: <strong>{usageLimit ? `${usageLimit} lượt sử dụng` : 'Chưa thiết lập'}</strong>
+                            • Ngân sách giới hạn: <strong>{usageLimit ? `${usageLimit} lượt sử dụng` : 'Không giới hạn'}</strong>
                           </div>
                         </div>
                       </div>

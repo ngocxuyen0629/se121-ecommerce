@@ -1,6 +1,7 @@
 package com.example.backend.service;
 
 import com.example.backend.dto.voucher.VoucherDtos.VoucherRequest;
+import com.example.backend.dto.voucher.VoucherDtos.VoucherResponse;
 import com.example.backend.entity.Voucher;
 import com.example.backend.enums.DiscountType;
 import com.example.backend.repository.OrderRepository;
@@ -118,5 +119,77 @@ class VoucherServiceTest {
         when(voucherRepository.existsByCodeIgnoreCase("OTHER")).thenReturn(true);
 
         assertThrows(IllegalArgumentException.class, () -> service.update(1L, request("other")));
+    }
+
+    private Voucher fixedVoucher(String value) {
+        return Voucher.builder().id(1L).code("GIAM50K")
+                .discountType(DiscountType.FIXED).discountValue(new BigDecimal(value)).build();
+    }
+
+    private static void assertAmount(String expected, BigDecimal actual) {
+        assertEquals(0, new BigDecimal(expected).compareTo(actual), "actual: " + actual);
+    }
+
+    @Test
+    void calculateDiscount_zeroMaxDiscountMeansUnlimited() {
+        Voucher fixed = fixedVoucher("50000");
+        fixed.setMaxDiscountAmount(new BigDecimal("0.00"));
+        assertAmount("50000", service.calculateDiscount(fixed, new BigDecimal("200000")));
+
+        Voucher percent = voucher(0);
+        percent.setMaxDiscountAmount(BigDecimal.ZERO);
+        assertAmount("20000", service.calculateDiscount(percent, new BigDecimal("200000")));
+    }
+
+    @Test
+    void calculateDiscount_positiveMaxDiscountStillCaps() {
+        Voucher percent = voucher(0);
+        percent.setMaxDiscountAmount(new BigDecimal("15000"));
+        assertAmount("15000", service.calculateDiscount(percent, new BigDecimal("200000")));
+    }
+
+    @Test
+    void calculateDiscount_zeroOrNullUsageLimitMeansUnlimited() {
+        Voucher v = voucher(5);
+        v.setUsageLimit(0);
+        assertAmount("20000", service.calculateDiscount(v, new BigDecimal("200000")));
+        v.setUsageLimit(null);
+        assertAmount("20000", service.calculateDiscount(v, new BigDecimal("200000")));
+    }
+
+    @Test
+    void calculateDiscount_usageLimitReached_throws() {
+        Voucher v = voucher(5);
+        v.setUsageLimit(5);
+        assertThrows(IllegalArgumentException.class,
+                () -> service.calculateDiscount(v, new BigDecimal("200000")));
+    }
+
+    @Test
+    void create_normalisesNonPositiveLimitsToNull() {
+        when(voucherRepository.save(any(Voucher.class))).thenAnswer(inv -> inv.getArgument(0));
+        VoucherRequest r = request("moi");
+        r.setMaxDiscountAmount(BigDecimal.ZERO);
+        r.setUsageLimit(0);
+
+        VoucherResponse res = service.create(r);
+
+        assertNull(res.getMaxDiscountAmount());
+        assertNull(res.getUsageLimit());
+    }
+
+    @Test
+    void update_keepsPositiveLimits() {
+        Voucher v = voucher(0);
+        when(voucherRepository.findById(1L)).thenReturn(Optional.of(v));
+        when(voucherRepository.save(any(Voucher.class))).thenAnswer(inv -> inv.getArgument(0));
+        VoucherRequest r = request("SALE10");
+        r.setMaxDiscountAmount(new BigDecimal("30000"));
+        r.setUsageLimit(100);
+
+        VoucherResponse res = service.update(1L, r);
+
+        assertAmount("30000", res.getMaxDiscountAmount());
+        assertEquals(100, res.getUsageLimit());
     }
 }
