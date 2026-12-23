@@ -1,5 +1,5 @@
 import type { FC } from 'react';
-import { Search, ChevronDown, SlidersHorizontal } from 'lucide-react';
+import { Search } from 'lucide-react';
 import type { OrderStatus } from '../../types/profile';
 import './OrderFilterTabs.css';
 
@@ -8,8 +8,6 @@ interface OrderFilterTabsProps {
   onTabChange: (tab: OrderStatus) => void;
   searchQuery: string;
   onSearchChange: (query: string) => void;
-  timeRange: string;
-  onTimeRangeChange: (val: string) => void;
   orderCounts: {
     all: number;
     cold_delivering: number;
@@ -17,7 +15,6 @@ interface OrderFilterTabsProps {
     completed: number;
     cancelled: number;
   };
-  onOpenFilterModal?: () => void;
 }
 
 export const OrderFilterTabs: FC<OrderFilterTabsProps> = ({
@@ -25,14 +22,11 @@ export const OrderFilterTabs: FC<OrderFilterTabsProps> = ({
   onTabChange,
   searchQuery,
   onSearchChange,
-  timeRange,
-  onTimeRangeChange,
   orderCounts,
-  onOpenFilterModal,
 }) => {
   const tabs: { key: OrderStatus; label: string; count: number }[] = [
     { key: 'all', label: 'Tất cả', count: orderCounts.all },
-    { key: 'cold_delivering', label: 'Đang giao hàng lạnh', count: orderCounts.cold_delivering },
+    { key: 'cold_delivering', label: 'Đang xử lý & giao', count: orderCounts.cold_delivering },
     { key: 'pending', label: 'Chờ xác nhận', count: orderCounts.pending },
     { key: 'completed', label: 'Hoàn tất', count: orderCounts.completed },
     { key: 'cancelled', label: 'Đã hủy', count: orderCounts.cancelled },
@@ -62,7 +56,7 @@ export const OrderFilterTabs: FC<OrderFilterTabsProps> = ({
         })}
       </div>
 
-      {/* 2. Search & Time Range & Filter Row */}
+      {/* 2. Search */}
       <div className="order-filters__row">
         <div className="order-filters__search-wrap">
           <Search size={16} className="order-filters__search-icon" />
@@ -74,30 +68,6 @@ export const OrderFilterTabs: FC<OrderFilterTabsProps> = ({
             onChange={(e) => onSearchChange(e.target.value)}
           />
         </div>
-
-        <div className="order-filters__time-dropdown">
-          <select
-            className="order-filters__select"
-            value={timeRange}
-            onChange={(e) => onTimeRangeChange(e.target.value)}
-          >
-            <option value="30d">30 ngày qua</option>
-            <option value="60d">60 ngày qua</option>
-            <option value="90d">3 tháng gần đây</option>
-            <option value="2024">Năm 2024</option>
-            <option value="all">Tất cả thời gian</option>
-          </select>
-          <ChevronDown size={14} className="order-filters__select-chevron" />
-        </div>
-
-        <button
-          type="button"
-          className="order-filters__filter-btn"
-          onClick={onOpenFilterModal}
-        >
-          <SlidersHorizontal size={14} />
-          <span>Lọc</span>
-        </button>
       </div>
     </div>
   );

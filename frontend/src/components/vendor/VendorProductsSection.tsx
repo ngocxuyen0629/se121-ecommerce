@@ -13,7 +13,7 @@ import {
   Trash2,
 } from 'lucide-react';
 import { shoppingService, type Category } from '../../services/shoppingService';
-import { VENDOR_PRODUCTS_MOCK, vendorProductService } from '../../services/vendorProductService';
+import { vendorProductService } from '../../services/vendorProductService';
 import {
   CERTIFICATION_LABEL,
   CERT_LINK_STATUS_LABEL,
@@ -150,13 +150,12 @@ export const VendorProductsSection: FC<VendorProductsSectionProps> = ({ onOpenCe
   const categoryName = (id: number) => categories.find((c) => c.id === id)?.name;
 
   const handleSubmit = async (payload: VendorProductPayload) => {
-    const name = categoryName(payload.categoryId);
     if (view.mode === 'edit') {
-      const updated = await vendorProductService.update(view.product.id, payload, name);
+      const updated = await vendorProductService.update(view.product.id, payload);
       setProducts((list) => list.map((p) => (p.id === updated.id ? updated : p)));
       setToast('Đã lưu thay đổi');
     } else {
-      const created = await vendorProductService.create(payload, name);
+      const created = await vendorProductService.create(payload);
       setProducts((list) => [created, ...list]);
       setToast('Đã đăng bán sản phẩm');
     }
@@ -221,12 +220,6 @@ export const VendorProductsSection: FC<VendorProductsSectionProps> = ({ onOpenCe
           <Plus size={16} /> Thêm sản phẩm
         </button>
       </header>
-
-      {VENDOR_PRODUCTS_MOCK && (
-        <div className="vprod-mock-note">
-          Đang dùng <strong>dữ liệu mẫu</strong> để xem giao diện — thay đổi sẽ mất khi tải lại trang.
-        </div>
-      )}
 
       <section className="vendor-channel__panel vprod-list">
         <div className="vprod-tabs" role="tablist" aria-label="Lọc theo trạng thái">

@@ -1,5 +1,5 @@
 import { CERT_LABELS, SEASON_LABELS, UNIT_LABELS, type ProductSummary } from '../services/shoppingService';
-import type { ProductItemData } from '../data/mockProductsData';
+import type { ProductItemData } from '../types/productItem';
 
 const FALLBACK_IMAGE = 'https://images.unsplash.com/photo-1540420773420-3366772f4999?w=500&q=80';
 const CERT_TYPES = ['VIETGAP', 'OCOP', 'ORGANIC', 'GLOBALGAP'] as const;

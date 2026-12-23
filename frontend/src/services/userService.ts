@@ -32,7 +32,7 @@ export interface UpdateProfilePayload {
 
 /**
  * Ánh xạ dữ liệu người dùng thực tế từ Backend vào UserProfile của giao diện.
- * Giữ lại dữ liệu mock cho các phần Backend chưa có (đơn hàng, nhiệm vụ xanh, voucher).
+ * Các trường không có trong response (vd. đơn hàng) giữ nguyên từ fallback.
  */
 export function mapBackendToUserProfile(
   data: BackendUserProfile,

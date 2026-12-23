@@ -1,6 +1,5 @@
 import { useState, type FC, type FormEvent } from 'react';
 import { User, Lock, Eye, EyeOff, ArrowRight, Check } from 'lucide-react';
-import { SocialLogin } from './SocialLogin';
 import { TrustBadges } from './TrustBadges';
 import type { AuthTab, LoginFormData } from '../../types/auth';
 import './LoginForm.css';
@@ -9,16 +8,12 @@ interface LoginFormProps {
   activeTab: AuthTab;
   onTabChange: (tab: AuthTab) => void;
   onSubmit?: (data: LoginFormData) => void;
-  onForgotPassword?: () => void;
-  onGoogleLogin?: () => void;
 }
 
 export const LoginForm: FC<LoginFormProps> = ({
   activeTab,
   onTabChange,
   onSubmit,
-  onForgotPassword,
-  onGoogleLogin,
 }) => {
   const [formData, setFormData] = useState<LoginFormData>({
     identifier: '',
@@ -71,7 +66,6 @@ export const LoginForm: FC<LoginFormProps> = ({
           onClick={() => onTabChange('register')}
         >
           <span>Đăng ký tài khoản</span>
-          <span className="auth-tabs__badge">+50K</span>
           {activeTab === 'register' && <div className="auth-tabs__indicator" />}
         </button>
       </div>
@@ -123,13 +117,6 @@ export const LoginForm: FC<LoginFormProps> = ({
             <label htmlFor="login-password" className="form-label">
               Mật khẩu
             </label>
-            <button
-              type="button"
-              onClick={onForgotPassword}
-              className="form-forgot-link"
-            >
-              Quên mật khẩu?
-            </button>
           </div>
           <div className="form-input-wrapper">
             <span className="form-input-icon">
@@ -196,7 +183,6 @@ export const LoginForm: FC<LoginFormProps> = ({
       </form>
 
       {/* Social Login - Google Only (per user requirements) */}
-      <SocialLogin onGoogleLogin={onGoogleLogin} isLoading={isSubmitting} />
 
       {/* Trust & Guarantee Badges */}
       <TrustBadges />

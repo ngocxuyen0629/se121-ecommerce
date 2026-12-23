@@ -2,7 +2,7 @@ import { useState, type FC } from 'react';
 import { X, Loader2 } from 'lucide-react';
 import type { Order } from '../../../types/profile';
 // Dùng chung style modal (.modal-backdrop, .modal-container, .btn-primary...)
-import './GpsTrackingModal.css';
+import './ProfileModal.css';
 
 interface CancelOrderModalProps {
   order: Order;
