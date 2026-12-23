@@ -46,6 +46,12 @@ public class VendorProductRequest {
     @Digits(integer = 13, fraction = 2, message = "Tồn kho không hợp lệ")
     private BigDecimal stockQuantity;
 
+    // Khi sửa: nhà vườn có đổi ô tồn kho không. null = client cũ không gửi, lấy thẳng stockQuantity.
+    private Boolean stockChanged;
+
+    // Tồn kho nhà vườn nhìn thấy lúc mở form (null = không giới hạn); chỉ xét khi stockChanged = true
+    private BigDecimal baseStockQuantity;
+
     @Size(max = 255, message = "Vùng trồng tối đa 255 ký tự")
     private String region;
 

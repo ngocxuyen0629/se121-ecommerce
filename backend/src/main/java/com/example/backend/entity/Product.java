@@ -6,6 +6,7 @@ import com.example.backend.enums.Season;
 import jakarta.persistence.*;
 import lombok.*;
 import org.hibernate.annotations.CreationTimestamp;
+import org.hibernate.annotations.DynamicUpdate;
 import org.hibernate.annotations.UpdateTimestamp;
 
 import java.math.BigDecimal;
@@ -15,6 +16,8 @@ import java.util.List;
 
 @Entity
 @Table(name = "products")
+// Chỉ ghi các cột thực sự đổi: đơn hàng (trừ tồn kho) và nhà vườn (sửa thông tin) chạy song song không đè dữ liệu của nhau
+@DynamicUpdate
 @Getter
 @Setter
 @NoArgsConstructor
