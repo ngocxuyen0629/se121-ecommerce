@@ -89,6 +89,9 @@ export interface BackendProductResponse {
   season: string;
   certifications?: string[];
   imageUrls?: string[];
+  // BigDecimal: có thể là số hoặc chuỗi; null = không giới hạn
+  stockQuantity?: number | string | null;
+  variants?: Array<{ id: number; name: string; stockQuantity?: number | string | null }> | null;
   status: 'AVAILABLE' | 'OUT_OF_STOCK' | 'SEASONAL' | 'HIDDEN';
   createdAt: string;
 }
@@ -188,12 +191,23 @@ export const mapBackendProductToAdminItem = (p: BackendProductResponse): AdminPr
     slug: p.slug,
     description: p.description || '',
     price: p.price,
-    status: p.status === 'AVAILABLE' ? 'ACTIVE' : p.status === 'HIDDEN' ? 'INACTIVE' : 'OUT_OF_STOCK',
+    // SEASONAL vẫn đang bán (theo mùa)
+    status:
+      p.status === 'AVAILABLE' || p.status === 'SEASONAL'
+        ? 'ACTIVE'
+        : p.status === 'HIDDEN'
+        ? 'INACTIVE'
+        : 'OUT_OF_STOCK',
     unit: unitMap[p.unit] || 'kg',
     createdAt: p.createdAt || new Date().toISOString(),
     imageUrl: p.imageUrls?.[0] || 'https://images.unsplash.com/photo-1540420773420-3366772f4999?auto=format&fit=crop&w=400&q=80',
     certifications: p.certifications || [],
-    stockQuantity: 100,
+    stockQuantity: toNumberOrNull(p.stockQuantity),
+    variants: (p.variants || []).map((v) => ({
+      id: v.id,
+      name: v.name,
+      stockQuantity: toNumberOrNull(v.stockQuantity),
+    })),
     soldQuantity: 0,
   };
 };
@@ -383,12 +397,22 @@ export const adminService = {
     const params = new URLSearchParams();
     if (categoryId && categoryId > 0) params.set('categoryId', String(categoryId));
     if (keyword) params.set('keyword', keyword);
-    params.set('size', '50');
+    params.set('size', '100'); // tối đa backend cho phép mỗi trang
 
-    const res = await request<ApiResponse<{ content: BackendProductResponse[] }>>(
-      `/admin/products?${params.toString()}`
-    );
-    return (res.data?.content || []).map(mapBackendProductToAdminItem);
+    // Tải hết các trang: trang admin lọc, tìm và đếm sản phẩm ngay trên trình duyệt
+    const items: AdminProductItem[] = [];
+    let page = 0;
+    let totalPages = 1;
+    while (page < totalPages) {
+      params.set('page', String(page));
+      const res = await request<ApiResponse<{ content: BackendProductResponse[]; totalPages: number }>>(
+        `/admin/products?${params.toString()}`
+      );
+      items.push(...(res.data?.content || []).map(mapBackendProductToAdminItem));
+      totalPages = res.data?.totalPages ?? 0;
+      page += 1;
+    }
+    return items;
   },
 
   toggleProductStatus: async (id: number, currentProduct: AdminProductItem): Promise<void> => {

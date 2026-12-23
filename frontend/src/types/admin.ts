@@ -93,7 +93,10 @@ export interface AdminProductItem {
   updatedAt?: string;
   imageUrl: string;
   certifications: string[];
-  stockQuantity: number;
+  /** Tồn kho khi không có phân loại; null = không giới hạn */
+  stockQuantity: number | null;
+  /** Phân loại đang bán (rỗng = bán theo giá chung), mỗi phân loại có tồn kho riêng */
+  variants: Array<{ id: number; name: string; stockQuantity: number | null }>;
   soldQuantity: number;
 }
 
