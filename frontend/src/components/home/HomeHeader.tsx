@@ -732,7 +732,6 @@ export const HomeHeader: FC<HomeHeaderProps> = ({
                   >
                     <Sparkles size={14} />
                     <span>Đăng ký</span>
-                    <span className="home-header__register-bonus">+50K</span>
                   </button>
                 </div>
               </>

@@ -14,21 +14,15 @@ import {
   MIN_QTY,
 } from '../services/cartSync';
 import { userService } from '../services/userService';
+import { getSessionUser } from '../utils/session';
 import './CartPage.css';
 
 const formatQty = (n: number) => new Intl.NumberFormat('vi-VN', { maximumFractionDigits: 2 }).format(n);
 
-// Đọc thông tin user từ localStorage/sessionStorage
+// Đọc thông tin user của phiên đăng nhập hiện tại
 function readUserFromStorage(): { fullName?: string; email?: string } | null {
-  try {
-    const token = localStorage.getItem('accessToken') || sessionStorage.getItem('accessToken');
-    const raw = localStorage.getItem('user') || sessionStorage.getItem('user');
-    if (!token || !raw) return null;
-    const u = JSON.parse(raw);
-    return { fullName: u.fullName || u.name || u.email, email: u.email };
-  } catch {
-    return null;
-  }
+  const u = getSessionUser();
+  return u ? { fullName: u.fullName || u.name || u.email, email: u.email } : null;
 }
 
 interface CartPageProps {

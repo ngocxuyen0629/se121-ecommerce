@@ -31,6 +31,7 @@ import { ProfileFooter } from '../components/profile/ProfileFooter';
 import { FileUploadSlot, type DocValue } from '../components/vendor-register/FileUploadSlot';
 import { vendorService } from '../services/vendorService';
 import { navigateToVendorChannel } from '../utils/navigation';
+import { getSessionUser } from '../utils/session';
 import { uploadService } from '../services/uploadService';
 import { getStoredCartCount, subscribeCartCount } from '../services/cartStorage';
 import type { BusinessType, VendorApplicationPayload, VendorProfile } from '../types/vendor';
@@ -133,14 +134,7 @@ const formatDate = (value?: string | null) => {
 const formatCoords = (lat: number, lng: number) =>
   `${Math.abs(lat).toFixed(4)}° ${lat >= 0 ? 'N' : 'S'}, ${Math.abs(lng).toFixed(4)}° ${lng >= 0 ? 'E' : 'W'}`;
 
-const getAccountEmail = (fallback?: string) => {
-  try {
-    const raw = localStorage.getItem('user') || sessionStorage.getItem('user');
-    return (raw ? JSON.parse(raw).email : '') || fallback || '';
-  } catch {
-    return fallback || '';
-  }
-};
+const getAccountEmail = (fallback?: string) => getSessionUser()?.email || fallback || '';
 
 const isLoggedIn = () => Boolean(localStorage.getItem('accessToken') || sessionStorage.getItem('accessToken'));
 

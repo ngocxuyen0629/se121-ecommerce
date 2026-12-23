@@ -1,7 +1,7 @@
 export type AuthTab = 'login' | 'register';
 
 export interface LoginFormData {
-  identifier: string; // Phone or Email
+  identifier: string; // Email
   password: string;
   rememberMe: boolean;
 }

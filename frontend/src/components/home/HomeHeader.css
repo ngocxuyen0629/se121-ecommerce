@@ -802,15 +802,6 @@
   transform: translateY(-1px);
 }
 
-.home-header__register-bonus {
-  background-color: #fef3c7;
-  color: #d97706;
-  font-size: 10px;
-  font-weight: 700;
-  padding: 1px 6px;
-  border-radius: 999px;
-}
-
 /* Logged In User State */
 .home-header__logged-user {
   position: relative;

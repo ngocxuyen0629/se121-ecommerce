@@ -1,3 +1,5 @@
+import { getSessionUser } from './session';
+
 export type Role = 'ADMIN' | 'VENDOR' | 'CUSTOMER';
 
 type WithRoles = { role?: string; roles?: string[] } | null | undefined;
@@ -12,12 +14,5 @@ export const hasRole = (user: WithRoles, role: Role): boolean => {
   return user.role === role;
 };
 
-/** Đọc user đã lưu (localStorage/sessionStorage 'user'). */
-export const getStoredUser = (): WithRoles => {
-  try {
-    const raw = localStorage.getItem('user') || sessionStorage.getItem('user');
-    return raw ? (JSON.parse(raw) as WithRoles) : null;
-  } catch {
-    return null;
-  }
-};
+/** Đọc user của phiên đăng nhập hiện tại. */
+export const getStoredUser = (): WithRoles => getSessionUser();

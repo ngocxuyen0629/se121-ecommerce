@@ -18,6 +18,7 @@ import { addItem, resetCart, subscribeCartNotice } from '../services/cartSync';
 import { userService } from '../services/userService';
 import './ProductListPage.css';
 import { authService } from '../services/authService';
+import { getSessionUser, subscribeSessionEnded, updateSession } from '../utils/session';
 
 interface ProductListPageProps {
   categoryId?: number;
@@ -78,16 +79,7 @@ export const ProductListPage: FC<ProductListPageProps> = ({
   onNavigateProducts,
 }) => {
   // 1. User Session & Cart Count
-  const [currentUser, setCurrentUser] = useState<UserSession | null>(() => {
-    const token = localStorage.getItem('accessToken') || sessionStorage.getItem('accessToken');
-    const savedUserStr = localStorage.getItem('user') || sessionStorage.getItem('user');
-    if (!token || !savedUserStr) return null;
-    try {
-      return JSON.parse(savedUserStr);
-    } catch {
-      return null;
-    }
-  });
+  const [currentUser, setCurrentUser] = useState<UserSession | null>(() => getSessionUser());
   const [cartCount, setCartCount] = useState<number>(() => getStoredCartCount());
 
   useEffect(() => {
@@ -103,21 +95,13 @@ export const ProductListPage: FC<ProductListPageProps> = ({
           role: profile.role || prev?.role,
           roles: profile.roles ?? prev?.roles,
         }));
-        try {
-          const raw = localStorage.getItem('user') || sessionStorage.getItem('user');
-          const prevObj = raw ? JSON.parse(raw) : {};
-          const merged = { ...prevObj, fullName: profileName, name: profileName, email: profile.email || prevObj.email, role: profile.role || prevObj.role, roles: profile.roles ?? prevObj.roles };
-          if (localStorage.getItem('accessToken')) {
-            localStorage.setItem('user', JSON.stringify(merged));
-          } else {
-            sessionStorage.setItem('user', JSON.stringify(merged));
-          }
-        } catch {
-          // Bỏ qua: dữ liệu user trong storage hỏng thì giữ nguyên
-        }
+        updateSession({ userId: profile.id, fullName: profileName, name: profileName, email: profile.email, role: profile.role, roles: profile.roles });
       }
     }).catch(() => { });
   }, []);
+
+  // Hết phiên đăng nhập (401): đưa header về trạng thái khách
+  useEffect(() => subscribeSessionEnded(() => setCurrentUser(null)), []);
 
   useEffect(() => {
     return subscribeCartCount(setCartCount);
