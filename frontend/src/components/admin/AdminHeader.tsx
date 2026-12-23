@@ -8,22 +8,7 @@ import {
   ChevronDown,
   Sparkles,
 } from 'lucide-react';
-
-interface StoredUser {
-  fullName?: string;
-  name?: string;
-  email?: string;
-}
-
-// Người dùng đăng nhập được lưu trong 'user' (localStorage nếu "ghi nhớ", ngược lại sessionStorage)
-const readStoredUser = (): StoredUser | null => {
-  try {
-    const raw = localStorage.getItem('user') || sessionStorage.getItem('user');
-    return raw ? (JSON.parse(raw) as StoredUser) : null;
-  } catch {
-    return null;
-  }
-};
+import { getSessionUser } from '../../utils/session';
 
 /** Chữ viết tắt: chữ cái đầu của từ đầu và từ cuối trong họ tên (VD: "Nguyễn Văn An" -> "NA") */
 const getInitials = (displayName: string): string => {
@@ -47,7 +32,7 @@ export const AdminHeader: React.FC<AdminHeaderProps> = ({
   onSearchChange,
   pendingCount,
 }) => {
-  const storedUser = readStoredUser();
+  const storedUser = getSessionUser();
   const displayName =
     storedUser?.fullName?.trim() || storedUser?.name?.trim() || storedUser?.email?.trim() || 'Ban Quản Trị';
 

@@ -13,6 +13,7 @@ import { AddressBookSection } from '../components/profile/subviews/AddressBookSe
 import { ProfileFooter } from '../components/profile/ProfileFooter';
 import './ProfilePage.css';
 import { authService } from '../services/authService';
+import { getSessionUser } from '../utils/session';
 
 interface ProfilePageProps {
   onNavigateHome: () => void;
@@ -85,24 +86,17 @@ export const ProfilePage: FC<ProfilePageProps> = ({
 
   // Khởi tạo thông tin người dùng từ dữ liệu đăng nhập nếu có
   const [user, setUser] = useState<UserProfile>(() => {
-    const storedUser = localStorage.getItem('user') || sessionStorage.getItem('user');
-    if (storedUser) {
-      try {
-        const parsed = JSON.parse(storedUser);
-        return {
-          ...emptyProfile,
-          id: parsed.userId || 0,
-          name: parsed.fullName || parsed.email || '',
-          email: parsed.email || '',
-          phone: parsed.phoneNumber || '',
-          role: parsed.role || 'CUSTOMER',
-          roles: parsed.roles ?? [parsed.role || 'CUSTOMER'],
-        };
-      } catch {
-        return emptyProfile;
-      }
-    }
-    return emptyProfile;
+    const parsed = getSessionUser();
+    if (!parsed) return emptyProfile;
+    return {
+      ...emptyProfile,
+      id: parsed.userId || 0,
+      name: parsed.fullName || parsed.email || '',
+      email: parsed.email || '',
+      phone: parsed.phoneNumber || '',
+      role: (parsed.role || 'CUSTOMER') as UserProfile['role'],
+      roles: (parsed.roles ?? [parsed.role || 'CUSTOMER']) as UserProfile['roles'],
+    };
   });
 
   // Tải thông tin người dùng thực tế từ Backend khi đã đăng nhập
@@ -287,7 +281,7 @@ export const ProfilePage: FC<ProfilePageProps> = ({
         }}
         currentUser={
           currentUser ||
-          (user.name || user.email ? { fullName: user.name, email: user.email } : null)
+          (getSessionUser() && (user.name || user.email) ? { fullName: user.name, email: user.email } : null)
         }
         onLogout={handleLogout}
         cartCount={cartCount}

@@ -1,4 +1,5 @@
 import { request } from './apiClient';
+import { clearSession, getSessionUser } from '../utils/session';
 
 export interface LoginPayload {
   email: string;
@@ -30,20 +31,9 @@ export interface BackendAuthResponse {
   timestamp: string;
 }
 
-// Refresh token được lưu trong object 'user' (cùng chỗ với access token: localStorage nếu "ghi nhớ", ngược lại sessionStorage)
-const readRefreshToken = (): string | null => {
-  for (const storage of [localStorage, sessionStorage]) {
-    try {
-      const user = JSON.parse(storage.getItem('user') || '{}');
-      if (user?.refreshToken) return user.refreshToken;
-    } catch {
-      // bỏ qua dữ liệu hỏng
-    }
-    const legacy = storage.getItem('refreshToken');
-    if (legacy) return legacy;
-  }
-  return null;
-};
+// Refresh token được lưu trong object 'user' (cùng chỗ với access token); bản cũ lưu ở khóa riêng 'refreshToken'
+const readRefreshToken = (): string | null =>
+  getSessionUser()?.refreshToken || localStorage.getItem('refreshToken') || sessionStorage.getItem('refreshToken');
 
 export const authService = {
   /**
@@ -53,11 +43,7 @@ export const authService = {
    */
   endSession: (): void => {
     void authService.logout(readRefreshToken());
-    for (const storage of [localStorage, sessionStorage]) {
-      storage.removeItem('accessToken');
-      storage.removeItem('refreshToken');
-      storage.removeItem('user');
-    }
+    clearSession();
   },
 
   // Thu hồi refresh token ở backend (không chặn đăng xuất nếu mạng lỗi)

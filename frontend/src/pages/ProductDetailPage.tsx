@@ -29,6 +29,7 @@ import { reviewService } from '../services/reviewService';
 import { userService } from '../services/userService';
 import './ProductDetailPage.css';
 import { authService } from '../services/authService';
+import { getSessionUser, subscribeSessionEnded, updateSession } from '../utils/session';
 
 // Tên nhóm phân loại hiển thị trên trang (sản phẩm có 1 cấp phân loại do nhà vườn khai)
 const VARIANT_ATTR = 'Phân loại';
@@ -173,16 +174,7 @@ export const ProductDetailPage: FC<ProductDetailPageProps> = ({
   onNavigateCheckout,
 }) => {
   // 1. User & Cart Session
-  const [currentUser, setCurrentUser] = useState<UserSession | null>(() => {
-    const token = localStorage.getItem('accessToken') || sessionStorage.getItem('accessToken');
-    const savedUserStr = localStorage.getItem('user') || sessionStorage.getItem('user');
-    if (!token || !savedUserStr) return null;
-    try {
-      return JSON.parse(savedUserStr);
-    } catch {
-      return null;
-    }
-  });
+  const [currentUser, setCurrentUser] = useState<UserSession | null>(() => getSessionUser());
   const [cartCount, setCartCount] = useState<number>(() => getStoredCartCount());
   const [toastMessage, setToastMessage] = useState<string | null>(null);
 
@@ -201,22 +193,14 @@ export const ProductDetailPage: FC<ProductDetailPageProps> = ({
             role: profile.role || prev?.role,
             roles: profile.roles ?? prev?.roles,
           }));
-          try {
-            const raw = localStorage.getItem('user') || sessionStorage.getItem('user');
-            const prevObj = raw ? JSON.parse(raw) : {};
-            const merged = { ...prevObj, fullName: profileName, name: profileName, email: profile.email || prevObj.email, role: profile.role || prevObj.role, roles: profile.roles ?? prevObj.roles };
-            if (localStorage.getItem('accessToken')) {
-              localStorage.setItem('user', JSON.stringify(merged));
-            } else {
-              sessionStorage.setItem('user', JSON.stringify(merged));
-            }
-          } catch {
-            // Bỏ qua: dữ liệu user trong storage hỏng thì giữ nguyên
-          }
+          updateSession({ userId: profile.id, fullName: profileName, name: profileName, email: profile.email, role: profile.role, roles: profile.roles });
         }
       })
       .catch(() => {});
   }, []);
+
+  // Hết phiên đăng nhập (401): đưa header về trạng thái khách
+  useEffect(() => subscribeSessionEnded(() => setCurrentUser(null)), []);
 
   useEffect(() => {
     return subscribeCartCount(setCartCount);
