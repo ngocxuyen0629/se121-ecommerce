@@ -66,19 +66,24 @@ public class RefundService {
         if (payment == null || payment.getStatus() != PaymentStatus.SUCCESS || payment.getTransactionCode() == null) {
             return null;
         }
+        Refund existing = findCancellationRefund(payment, "");
+        if (existing != null) {
+            return existing;
+        }
         return record(payment, RefundReason.ORDER_CANCELLED, payment.getAmount(), payment.getTransactionCode(), null, null);
     }
 
     // Một đơn con (phần của một nhà vườn) bị hủy sau khi khách đã thanh toán: hoàn đúng số tiền của đơn con đó.
-    // Idempotent theo (giao dịch gốc + mã đơn con).
+    // Idempotent theo mã đơn con.
     @Transactional
     public Refund requestForCancelledVendorOrder(Payment payment, VendorOrder vendorOrder) {
         if (payment == null || payment.getStatus() != PaymentStatus.SUCCESS || payment.getTransactionCode() == null
                 || vendorOrder.getTotalAmount() == null || vendorOrder.getTotalAmount().signum() <= 0) {
             return null;
         }
-        String key = RefundReason.ORDER_CANCELLED + ":" + payment.getTransactionCode() + ":" + vendorOrder.getCode();
-        Refund existing = refundRepository.findByIdempotencyKey(key).orElse(null);
+        String suffix = ":" + vendorOrder.getCode();
+        String key = RefundReason.ORDER_CANCELLED + ":" + payment.getTransactionCode() + suffix;
+        Refund existing = findCancellationRefund(payment, suffix);
         if (existing != null) {
             return existing;
         }
@@ -92,6 +97,15 @@ public class RefundService {
                 .build());
         log.info("Tạo yêu cầu hoàn tiền {} đồng cho đơn con {} đã hủy", vendorOrder.getTotalAmount(), vendorOrder.getCode());
         return saved;
+    }
+
+    // Yêu cầu hoàn tiền do hủy đơn đã ghi nhận cho khoản thanh toán này. So khóa theo giao dịch gốc lưu trên từng yêu cầu thay vì
+    // mã giao dịch hiện tại, vì mã tạm "MANUAL-..." có thể đã được thay bằng mã ngân hàng sau khi yêu cầu được tạo.
+    private Refund findCancellationRefund(Payment payment, String keySuffix) {
+        return refundRepository.findByPaymentIdOrderByCreatedAtAsc(payment.getId()).stream()
+                .filter(r -> (RefundReason.ORDER_CANCELLED + ":" + r.getSourceTransactionCode() + keySuffix)
+                        .equals(r.getIdempotencyKey()))
+                .findFirst().orElse(null);
     }
 
     // Admin chủ động hoàn một phần/toàn bộ tiền của đơn đã thanh toán (vd khách trả hàng). Idempotent theo khóa do client gửi.

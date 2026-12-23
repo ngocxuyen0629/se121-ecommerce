@@ -44,6 +44,8 @@ public final class PaymentDtos {
         private BankInfo bank;
         // Nội dung khách phải nhập khi chuyển khoản (định danh đơn hàng)
         private String transferContent;
+        // Hạn chuyển khoản: quá hạn mà chưa nhận được tiền thì đơn tự hủy (chỉ có khi còn chờ chuyển khoản)
+        private LocalDateTime expiresAt;
         // Chuỗi VietQR và ảnh PNG dạng data URI của chính chuỗi đó
         private String qrPayload;
         private String qrImage;

@@ -54,7 +54,7 @@ class StockTrackingTest {
     @BeforeEach
     void setUp() {
         stock = new StockService(productRepository, variantRepository, cacheManager);
-        fulfillment = new OrderFulfillmentService(refundService, orderRepository, paymentRepository, stock);
+        fulfillment = new OrderFulfillmentService(refundService, orderRepository, paymentRepository, stock, voucherRepository);
         // Mặc định DB trả về đúng tồn kho đang có trên entity (test riêng sẽ đổi để mô phỏng dữ liệu mới hơn)
         when(productRepository.findStockByIdForUpdate(anyLong())).thenAnswer(inv -> products.stream()
                 .filter(p -> p.getId().equals(inv.getArgument(0))).findFirst()

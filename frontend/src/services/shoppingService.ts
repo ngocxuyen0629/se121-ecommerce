@@ -67,6 +67,8 @@ export interface PaymentInfo {
   transactionCode: string | null;
   bank?: BankInfo | null;
   transferContent?: string | null;
+  /** Hạn chuyển khoản, quá hạn đơn tự hủy (chỉ có khi còn chờ chuyển khoản) */
+  expiresAt?: string | null;
   qrPayload?: string | null;
   qrImage?: string | null;
 }

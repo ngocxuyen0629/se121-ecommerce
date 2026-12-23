@@ -494,6 +494,7 @@ function App() {
         currentUser={currentUser}
         onLogout={handleLogout}
         onNavigateVendorRegister={handleNavigateVendorRegister}
+        onPayOrder={(orderId) => go('order-success', `/order-success?id=${orderId}`, orderId)}
         onTabChange={(tab) => {
           setRouteInfo((prev) => ({ ...prev, profileTab: tab }));
         }}
