@@ -14,6 +14,7 @@ import {
   Sparkles,
   Store,
   XCircle,
+  QrCode,
 } from 'lucide-react';
 import type { Order } from '../../types/profile';
 import { ProductThumbnail } from './ProductThumbnail';
@@ -29,6 +30,7 @@ interface OrderCardProps {
   onReorder?: (order: Order) => void;
   onViewDetails?: (order: Order) => void;
   onCancelOrder?: (order: Order) => void;
+  onPayOrder?: (order: Order) => void;
 }
 
 export const OrderCard: FC<OrderCardProps> = ({
@@ -41,6 +43,7 @@ export const OrderCard: FC<OrderCardProps> = ({
   onReorder,
   onViewDetails,
   onCancelOrder,
+  onPayOrder,
 }) => {
   const isColdDelivering = order.status === 'cold_delivering';
 
@@ -274,6 +277,17 @@ export const OrderCard: FC<OrderCardProps> = ({
 
         {/* Action Buttons */}
         <div className="order-card__actions">
+          {order.canPay && onPayOrder && (
+            <button
+              type="button"
+              className="order-card__btn order-card__btn--primary-green"
+              onClick={() => onPayOrder(order)}
+            >
+              <QrCode size={14} />
+              <span>Thanh toán ngay</span>
+            </button>
+          )}
+
           {order.canCancel && onCancelOrder && (
             <button
               type="button"

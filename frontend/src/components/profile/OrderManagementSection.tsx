@@ -211,6 +211,10 @@ const mapBackendOrderToProfileOrder = (bo: BackendOrder): Order => {
       };
     }),
     totalAmount: Number(bo.totalAmount || 0),
+    canPay:
+      bo.paymentMethod === 'BANK_TRANSFER' &&
+      bo.status !== 'CANCELLED' &&
+      (bo.paymentStatus ?? bo.payment?.status) === 'PENDING',
     discountNote: bo.voucherCode
       ? `Đã áp dụng mã ${bo.voucherCode} (-${Number(bo.discountAmount || 0).toLocaleString('vi-VN')}đ)`
       : undefined,
@@ -495,6 +499,7 @@ export const OrderManagementSection: FC<OrderManagementSectionProps> = ({
               onReorder={handleReorder}
               onViewDetails={(o) => onShowToast(`Chi tiết đơn hàng ${o.orderCode}`)}
               onCancelOrder={(o) => setCancelOrder(o)}
+              onPayOrder={(o) => window.location.assign(`/order-success?id=${o.id}`)}
             />
           ))
         ) : (

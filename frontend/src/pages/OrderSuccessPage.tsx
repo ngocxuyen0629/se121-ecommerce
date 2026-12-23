@@ -1,5 +1,5 @@
 import { useEffect, useState, type FC } from 'react';
-import { CheckCircle2, Check, Copy } from 'lucide-react';
+import { CheckCircle2, Check, Copy, XCircle } from 'lucide-react';
 import { shoppingService, formatVnd, UNIT_LABELS, type Order } from '../services/shoppingService';
 import './ShoppingPages.css';
 
@@ -43,7 +43,9 @@ export const OrderSuccessPage: FC<OrderSuccessPageProps> = ({ orderId, onNavigat
   }, [orderId]);
 
   // Đơn chuyển khoản chưa thanh toán: hỏi lại backend định kỳ, tiền về là cập nhật ngay (backend xác nhận qua webhook ngân hàng)
-  const awaitingTransfer = order?.payment?.method === 'BANK_TRANSFER' && order.payment.status === 'PENDING';
+  const isCancelled = order?.status === 'CANCELLED';
+  const awaitingTransfer =
+    !isCancelled && order?.payment?.method === 'BANK_TRANSFER' && order.payment.status === 'PENDING';
   useEffect(() => {
     if (!awaitingTransfer) return;
     const timer = setInterval(() => {
@@ -57,8 +59,13 @@ export const OrderSuccessPage: FC<OrderSuccessPageProps> = ({ orderId, onNavigat
   return (
     <div className="shop-page">
       <div className="shop-card success-box">
-        <CheckCircle2 size={56} className="success-box__icon" />
-        <h2>Đặt hàng thành công!</h2>
+        {isCancelled ? <XCircle size={56} className="success-box__icon" /> : <CheckCircle2 size={56} className="success-box__icon" />}
+        <h2>{isCancelled ? 'Đơn hàng đã bị hủy' : 'Đặt hàng thành công!'}</h2>
+        {isCancelled && (
+          <div className="shop-error" role="status">
+            Đơn hàng này đã bị hủy nên không thể thanh toán. Vui lòng không chuyển khoản; nếu đã chuyển, hãy liên hệ cửa hàng để được hoàn tiền.
+          </div>
+        )}
         {error && <div className="shop-error">{error}</div>}
         {order && (
           <>
