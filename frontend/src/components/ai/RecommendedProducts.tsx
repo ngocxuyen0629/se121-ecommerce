@@ -1,12 +1,8 @@
 import { useEffect, useState, type FC } from 'react';
 import { Sparkles } from 'lucide-react';
 import { aiService } from '../../services/aiService';
-import {
-  CERT_LABELS,
-  UNIT_LABELS,
-  isLoggedIn,
-  type ProductSummary,
-} from '../../services/shoppingService';
+import { isLoggedIn } from '../../services/shoppingService';
+import { toProductCard } from '../../utils/productCard';
 import type { ProductItemData } from '../../types/productItem';
 import { ProductCard } from '../product/ProductCard';
 import '../home/SeasonalProducts.css';
@@ -15,24 +11,6 @@ interface RecommendedProductsProps {
   onAddToCart?: (productName: string, productId?: number, imageUrl?: string, price?: number, unit?: string) => void;
   onSelectProduct?: (productId: number) => void;
 }
-
-const toItem = (p: ProductSummary): ProductItemData => ({
-  id: p.id,
-  name: p.name,
-  category: p.categoryName,
-  categorySlug: p.categoryName.toLowerCase(),
-  price: p.price,
-  originalPrice: undefined,
-  unit: UNIT_LABELS[p.unit] ?? p.unit,
-  imageUrl:
-    p.imageUrls?.[0] ?? 'https://images.unsplash.com/photo-1540420773420-3366772f4999?w=500&q=80',
-  certBadge: p.certifications?.[0] ? CERT_LABELS[p.certifications[0]] ?? p.certifications[0] : 'VietGAP',
-  certType: 'VIETGAP' as const,
-  coopName: p.vendorName ?? 'Hợp tác xã Nông nghiệp',
-  qrCode: 'Chuẩn VietGAP',
-  metaText: p.region ?? '',
-  region: p.region ?? '',
-});
 
 // "Gợi ý cho bạn": theo lịch sử mua khi đã đăng nhập, theo mùa vụ hiện tại khi chưa.
 // AI service lỗi hoặc không có gợi ý thì ẩn cả mục để không ảnh hưởng trang chủ.
@@ -46,7 +24,7 @@ export const RecommendedProducts: FC<RecommendedProductsProps> = ({ onAddToCart,
     let alive = true;
     aiService
       .recommendForMe(4)
-      .then((list) => alive && setProducts(list.map(toItem)))
+      .then((list) => alive && setProducts(list.map(toProductCard)))
       .catch(() => alive && setProducts([]));
     return () => {
       alive = false;

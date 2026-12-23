@@ -23,4 +23,7 @@ export interface ProductItemData {
   /** Dữ liệu thật từ backend: id danh mục và mọi loại chứng nhận đã xác minh */
   categoryId?: number;
   certTypes?: string[];
+  /** Có phân loại: phải vào trang chi tiết để chọn, không thêm thẳng vào giỏ */
+  hasVariants?: boolean;
+  outOfStock?: boolean;
 }
