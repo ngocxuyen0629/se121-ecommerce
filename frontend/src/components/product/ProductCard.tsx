@@ -109,13 +109,28 @@ export const ProductCard: FC<ProductCardProps> = ({
             <button
               type="button"
               className={`plist-card__cart-btn ${isAdded ? 'plist-card__cart-btn--added' : ''}`}
+              disabled={product.outOfStock}
               onClick={(e) => {
                 e.stopPropagation();
-                onAddToCart(e, product);
+                // Sản phẩm có phân loại: mở trang chi tiết để chọn, thêm thẳng sẽ bị server từ chối
+                if (product.hasVariants) onSelectProduct?.(product);
+                else onAddToCart(e, product);
               }}
-              title={isAdded ? 'Đã thêm vào giỏ' : 'Thêm vào giỏ hàng'}
+              title={
+                product.outOfStock
+                  ? 'Sản phẩm đã hết hàng'
+                  : product.hasVariants
+                    ? 'Chọn phân loại sản phẩm'
+                    : isAdded
+                      ? 'Đã thêm vào giỏ'
+                      : 'Thêm vào giỏ hàng'
+              }
             >
-              {isAdded ? (
+              {product.outOfStock ? (
+                <span>Hết hàng</span>
+              ) : product.hasVariants ? (
+                <span>Chọn loại</span>
+              ) : isAdded ? (
                 <>
                   <Check size={14} />
                   <span>Đã thêm</span>

@@ -400,11 +400,6 @@
   color: #1e293b;
 }
 
-.cart-summary-row__val--free {
-  color: #385723;
-  font-weight: 700;
-}
-
 .cart-summary-row__val--discount {
   color: #ef4444;
   font-weight: 700;

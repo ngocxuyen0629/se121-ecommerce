@@ -234,6 +234,15 @@
   box-shadow: 0 5px 12px rgba(20, 83, 45, 0.32);
 }
 
+.plist-card__cart-btn:disabled,
+.plist-card__cart-btn:disabled:hover {
+  background: #cbd5e1;
+  color: #475569;
+  box-shadow: none;
+  transform: none;
+  cursor: not-allowed;
+}
+
 .plist-card__cart-btn:active {
   transform: scale(0.96);
 }

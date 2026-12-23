@@ -156,10 +156,9 @@ export const CartPage: FC<CartPageProps> = ({
     removeItem(item.productId, item.variantId);
   };
 
-  // Tạm tính theo các dòng đang chọn; voucher áp dụng ở bước thanh toán (server tính)
+  // Tạm tính theo các dòng đang chọn; phí ship (theo từng nhà vườn) và voucher do server tính ở bước thanh toán
   const selectedCount = selectedItems.length;
   const subtotal = selectedItems.reduce((sum, i) => sum + i.unitPrice * i.quantity, 0);
-  const total = subtotal;
 
   // Proceed to Checkout
   const handleProceedCheckout = () => {
@@ -383,22 +382,22 @@ export const CartPage: FC<CartPageProps> = ({
                 <h3 className="cart-summary-card__title">Thông tin đơn hàng</h3>
 
                 <div className="cart-summary-row">
-                  <span>Tạm tính ({selectedCount} sản phẩm)</span>
+                  <span>Tiền hàng ({selectedCount} sản phẩm)</span>
                   <span className="cart-summary-row__val">{formatVnd(subtotal)}</span>
                 </div>
 
                 <div className="cart-summary-row">
                   <span>Phí vận chuyển</span>
-                  <span className="cart-summary-row__val cart-summary-row__val--free">Miễn phí</span>
+                  <span className="cart-summary-row__val">Tính ở bước thanh toán</span>
                 </div>
 
                 <div className="cart-summary-divider" />
 
                 <div className="cart-summary-total-row">
-                  <span className="cart-summary-total-label">Tổng cộng</span>
+                  <span className="cart-summary-total-label">Tạm tính</span>
                   <div className="cart-summary-total-box">
-                    <div className="cart-summary-total-amount">{formatVnd(total)}</div>
-                    <div className="cart-summary-total-sub">(Đã bao gồm VAT)</div>
+                    <div className="cart-summary-total-amount">{formatVnd(subtotal)}</div>
+                    <div className="cart-summary-total-sub">(Đã gồm VAT, chưa gồm phí vận chuyển)</div>
                   </div>
                 </div>
 

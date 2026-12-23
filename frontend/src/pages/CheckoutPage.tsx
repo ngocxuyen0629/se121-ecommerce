@@ -37,6 +37,8 @@ import {
   setQuantity,
   subscribeCartNotice,
   toOrderLines,
+  MAX_QTY,
+  MIN_QTY,
 } from '../services/cartSync';
 import type { AddressItem } from '../types/profile';
 import './CheckoutPage.css';
@@ -137,9 +139,7 @@ export const CheckoutPage: FC<CheckoutPageProps> = ({
   const [addresses, setAddresses] = useState<AddressItem[]>([]);
   const [selectedAddressId, setSelectedAddressId] = useState<number | null>(null);
   const [tempAddressId, setTempAddressId] = useState<number | null>(null);
-  const [driverNote, setDriverNote] = useState(
-    'Gọi trước khi đến 10 phút, gửi bác bảo vệ tòa nhà nếu chưa kịp về.',
-  );
+  const [driverNote, setDriverNote] = useState('');
   const [showAddressModal, setShowAddressModal] = useState(false);
   const [isAddingNewAddress, setIsAddingNewAddress] = useState(false);
   const [newReceiverName, setNewReceiverName] = useState('');
@@ -162,6 +162,8 @@ export const CheckoutPage: FC<CheckoutPageProps> = ({
   const previewSeqRef = useRef(0);
   // Chữ ký (dòng + voucher) của preview đang hiển thị, để biết expectedTotal còn khớp không
   const previewSigRef = useRef<string | null>(null);
+  // Lỗi chung do preview báo (vd vượt tồn kho): tự ẩn khi lần preview sau thành công
+  const previewErrorRef = useRef<string | null>(null);
 
   const loggedIn = isLoggedIn();
 
@@ -187,7 +189,8 @@ export const CheckoutPage: FC<CheckoutPageProps> = ({
         const saved = sessionStorage.getItem('checkout_selected_items');
         if (saved) {
           const parsed = JSON.parse(saved);
-          if (Array.isArray(parsed) && parsed.length > 0) {
+          // Mảng rỗng nghĩa là khách đã xóa hết danh sách thanh toán: giữ trống, không tự lấy lại cả giỏ
+          if (Array.isArray(parsed)) {
             if (isMounted) {
               setItems(parsed);
               setLoadingItems(false);
@@ -256,7 +259,7 @@ export const CheckoutPage: FC<CheckoutPageProps> = ({
     setAddAddressError(null);
 
     const name = newReceiverName.trim();
-    const phone = newReceiverPhone.trim();
+    const phone = newReceiverPhone.replace(/\s+/g, '');
     const detail = newDetailAddress.trim();
 
     if (!name) {
@@ -292,27 +295,9 @@ export const CheckoutPage: FC<CheckoutPageProps> = ({
       setNewReceiverPhone('');
       setNewDetailAddress('');
       setNewIsDefault(false);
-    } catch {
-      // Local fallback if API fails or offline
-      const localId = Date.now();
-      const newAddr: AddressItem = {
-        id: localId,
-        receiverName: name,
-        receiverPhone: phone,
-        detailAddress: detail,
-        isDefault: newIsDefault || addresses.length === 0,
-      };
-      const updatedList = (newIsDefault || addresses.length === 0)
-        ? [newAddr, ...addresses.map((a) => ({ ...a, isDefault: false }))]
-        : [...addresses, newAddr];
-      setAddresses(updatedList);
-      setSelectedAddressId(localId);
-      setIsAddingNewAddress(false);
-      setShowAddressModal(false);
-      setNewReceiverName('');
-      setNewReceiverPhone('');
-      setNewDetailAddress('');
-      setNewIsDefault(false);
+    } catch (err) {
+      // Lưu thất bại: giữ nguyên modal và thông tin đã nhập để khách sửa rồi thử lại
+      setAddAddressError((err instanceof Error && err.message) || 'Không thể lưu địa chỉ. Vui lòng thử lại.');
     } finally {
       setIsSavingAddress(false);
     }
@@ -320,9 +305,18 @@ export const CheckoutPage: FC<CheckoutPageProps> = ({
 
   const previewSignature = (lines: OrderLine[], vCode?: string) => JSON.stringify({ lines, voucher: vCode || null });
 
+  const clearPreviewError = () => {
+    const resolvedError = previewErrorRef.current;
+    if (resolvedError) {
+      previewErrorRef.current = null;
+      setError((prev) => (prev === resolvedError ? null : prev));
+    }
+  };
+
   // Áp dụng kết quả tính tiền từ backend (sig: dòng + voucher mà preview này tính cho)
   const applyPreview = (preview: CheckoutPreview, sig: string) => {
     previewSigRef.current = sig;
+    clearPreviewError();
     setServerSubtotal(preview.subtotal);
     setServerShipping(preview.shippingFee);
     setShipGroups(preview.groups ?? []);
@@ -332,6 +326,21 @@ export const CheckoutPage: FC<CheckoutPageProps> = ({
       setVoucherApplied(true);
       setAppliedVoucherCode(preview.voucherCode);
     }
+  };
+
+  // Không còn sản phẩm nào: bỏ kết quả tính tiền và voucher cũ, kể cả preview đang chạy
+  const resetPreview = () => {
+    previewSeqRef.current++;
+    previewSigRef.current = null;
+    clearPreviewError();
+    setServerSubtotal(null);
+    setServerShipping(null);
+    setShipGroups([]);
+    setServerTotal(null);
+    setVoucherApplied(false);
+    setAppliedVoucherCode('');
+    setVoucherDiscount(0);
+    setVoucherError(null);
   };
 
   // Gọi preview; trả về null nếu đã có lần gọi mới hơn (bỏ kết quả cũ về muộn)
@@ -346,19 +355,29 @@ export const CheckoutPage: FC<CheckoutPageProps> = ({
     }
   };
 
-  const handlePreviewError = (err: unknown, vCode?: string) => {
-    if (isStaleCartError(err)) {
-      setStaleCart(true);
-      setError((err as Error).message);
+  const showPreviewError = (err: unknown) => {
+    if (isStaleCartError(err)) setStaleCart(true);
+    if (err instanceof Error) {
+      previewErrorRef.current = err.message;
+      setError(err.message);
+    }
+  };
+
+  const handlePreviewError = async (err: unknown, lines: OrderLine[], vCode?: string) => {
+    if (!vCode || isStaleCartError(err)) {
+      showPreviewError(err);
       return;
     }
-    if (vCode) {
+    // Lỗi có thể không do voucher (vd vượt tồn kho): tính lại một lần không kèm mã để phân biệt
+    try {
+      const preview = await requestPreview(undefined, lines);
+      if (!preview) return;
       setVoucherApplied(false);
       setAppliedVoucherCode('');
-      setVoucherDiscount(0);
+      applyPreview(preview, previewSignature(lines));
       setVoucherError(err instanceof Error ? err.message : 'Mã giảm giá không hợp lệ hoặc đã hết hạn');
-    } else if (err instanceof Error) {
-      setError(err.message);
+    } catch (retryErr) {
+      showPreviewError(retryErr);
     }
   };
 
@@ -369,7 +388,7 @@ export const CheckoutPage: FC<CheckoutPageProps> = ({
       const preview = await requestPreview(vCode, lines);
       if (preview) applyPreview(preview, previewSignature(lines, vCode));
     } catch (err) {
-      handlePreviewError(err, vCode);
+      await handlePreviewError(err, lines, vCode);
     }
   };
 
@@ -407,6 +426,16 @@ export const CheckoutPage: FC<CheckoutPageProps> = ({
     setItems(updated);
     sessionStorage.setItem('checkout_selected_items', JSON.stringify(updated));
     removeCartItem(item.productId, item.variantId);
+    if (updated.length === 0) resetPreview();
+  };
+
+  // Xóa tất cả: giống xóa từng dòng (khỏi danh sách thanh toán và khỏi giỏ)
+  const handleRemoveAll = () => {
+    if (!window.confirm('Xóa tất cả sản phẩm đang thanh toán khỏi giỏ hàng?')) return;
+    items.forEach((i) => removeCartItem(i.productId, i.variantId));
+    setItems([]);
+    sessionStorage.setItem('checkout_selected_items', '[]');
+    resetPreview();
   };
 
   // Xử lý áp dụng voucher trực tiếp từ API backend
@@ -436,15 +465,7 @@ export const CheckoutPage: FC<CheckoutPageProps> = ({
         setVoucherError(null);
       }
     } catch (err) {
-      setVoucherApplied(false);
-      setAppliedVoucherCode('');
-      setVoucherDiscount(0);
-      if (isStaleCartError(err)) {
-        setStaleCart(true);
-        setError((err as Error).message);
-      } else {
-        setVoucherError(err instanceof Error ? err.message : 'Mã giảm giá không hợp lệ hoặc đã hết hạn');
-      }
+      await handlePreviewError(err, orderLines, code);
     } finally {
       setIsValidatingVoucher(false);
     }
@@ -524,7 +545,7 @@ export const CheckoutPage: FC<CheckoutPageProps> = ({
         addressId: selectedAddressId,
         paymentMethod,
         voucherCode: voucher,
-        note: driverNote,
+        note: driverNote.trim() || undefined,
         items: lines,
         expectedTotal,
       };
@@ -690,13 +711,15 @@ export const CheckoutPage: FC<CheckoutPageProps> = ({
                   <span className="checkout-card__title-icon">☑</span>
                   <span>Giỏ hàng</span>
                 </h2>
-                <button
-                  type="button"
-                  className="checkout-card__link-btn"
-                  onClick={() => setItems([])}
-                >
-                  Xóa tất cả
-                </button>
+                {items.length > 0 && (
+                  <button
+                    type="button"
+                    className="checkout-card__link-btn"
+                    onClick={handleRemoveAll}
+                  >
+                    Xóa tất cả
+                  </button>
+                )}
               </div>
 
               {/* Items List */}
@@ -778,6 +801,7 @@ export const CheckoutPage: FC<CheckoutPageProps> = ({
                         <button
                           type="button"
                           className="checkout-item__qty-btn"
+                          disabled={item.quantity <= MIN_QTY}
                           onClick={() => handleUpdateQty(item, item.quantity - 1)}
                         >
                           −
@@ -786,6 +810,11 @@ export const CheckoutPage: FC<CheckoutPageProps> = ({
                         <button
                           type="button"
                           className="checkout-item__qty-btn"
+                          // Giới hạn như trang giỏ hàng: tối đa mỗi dòng và số tồn kho còn lại
+                          disabled={
+                            item.quantity >= MAX_QTY ||
+                            (item.stockQuantity != null && item.quantity + 1 > item.stockQuantity)
+                          }
                           onClick={() => handleUpdateQty(item, item.quantity + 1)}
                         >
                           +
@@ -911,7 +940,7 @@ export const CheckoutPage: FC<CheckoutPageProps> = ({
                 <input
                   type="text"
                   className="voucher-code-input"
-                  placeholder="Nhập mã voucher (vd: BIEPXANH20)"
+                  placeholder="Nhập mã voucher"
                   value={voucherCode}
                   disabled={voucherApplied}
                   onChange={(e) => {

@@ -301,6 +301,11 @@
   font-size: 14px;
 }
 
+.checkout-item__qty-btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
 .checkout-item__qty-val {
   flex: 1;
   text-align: center;
