@@ -292,27 +292,9 @@ export const CheckoutPage: FC<CheckoutPageProps> = ({
       setNewReceiverPhone('');
       setNewDetailAddress('');
       setNewIsDefault(false);
-    } catch {
-      // Local fallback if API fails or offline
-      const localId = Date.now();
-      const newAddr: AddressItem = {
-        id: localId,
-        receiverName: name,
-        receiverPhone: phone,
-        detailAddress: detail,
-        isDefault: newIsDefault || addresses.length === 0,
-      };
-      const updatedList = (newIsDefault || addresses.length === 0)
-        ? [newAddr, ...addresses.map((a) => ({ ...a, isDefault: false }))]
-        : [...addresses, newAddr];
-      setAddresses(updatedList);
-      setSelectedAddressId(localId);
-      setIsAddingNewAddress(false);
-      setShowAddressModal(false);
-      setNewReceiverName('');
-      setNewReceiverPhone('');
-      setNewDetailAddress('');
-      setNewIsDefault(false);
+    } catch (e) {
+      // Không tạo địa chỉ giả ở máy khách: id giả sẽ làm đặt hàng thất bại dù giao diện báo đã lưu
+      setAddAddressError(e instanceof Error && e.message ? e.message : 'Không lưu được địa chỉ, vui lòng thử lại');
     } finally {
       setIsSavingAddress(false);
     }
