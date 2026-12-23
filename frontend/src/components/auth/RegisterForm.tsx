@@ -1,6 +1,7 @@
 import { useState, type FC, type FormEvent } from 'react';
-import { User, Lock, Eye, EyeOff, ArrowRight, Gift, Check } from 'lucide-react';
+import { User, Lock, Eye, EyeOff, ArrowRight, Check } from 'lucide-react';
 import { TrustBadges } from './TrustBadges';
+import { isValidEmail } from '../../utils/email';
 import type { AuthTab, RegisterFormData } from '../../types/auth';
 import './RegisterForm.css';
 
@@ -35,8 +36,13 @@ export const RegisterForm: FC<RegisterFormProps> = ({
       setErrorMessage('Vui lòng nhập họ và tên của bạn.');
       return;
     }
-    if (!formData.identifier.trim()) {
-      setErrorMessage('Vui lòng nhập số điện thoại hoặc email.');
+    const identifier = formData.identifier.trim();
+    if (!identifier) {
+      setErrorMessage('Vui lòng nhập email.');
+      return;
+    }
+    if (!isValidEmail(identifier)) {
+      setErrorMessage('Email không đúng định dạng.');
       return;
     }
     if (!formData.password || formData.password.length < 6) {
@@ -50,7 +56,7 @@ export const RegisterForm: FC<RegisterFormProps> = ({
 
     setIsSubmitting(true);
     if (onSubmit) {
-      onSubmit(formData);
+      onSubmit({ ...formData, identifier });
     }
     setTimeout(() => {
       setIsSubmitting(false);
@@ -78,12 +84,6 @@ export const RegisterForm: FC<RegisterFormProps> = ({
           <span>Đăng ký tài khoản</span>
           {activeTab === 'register' && <div className="auth-tabs__indicator" />}
         </button>
-      </div>
-
-      {/* Bonus Callout */}
-      <div className="register-bonus-banner">
-        <Gift size={18} className="register-bonus-banner__icon" />
-        <span>Tặng ngay <strong>Voucher 50.000đ</strong> cho thành viên mới!</span>
       </div>
 
       {/* Headings */}
@@ -129,7 +129,7 @@ export const RegisterForm: FC<RegisterFormProps> = ({
         {/* Identifier */}
         <div className="form-group">
           <label htmlFor="register-identifier" className="form-label">
-            Số điện thoại hoặc Email
+            Email
           </label>
           <div className="form-input-wrapper">
             <span className="form-input-icon">
@@ -137,10 +137,10 @@ export const RegisterForm: FC<RegisterFormProps> = ({
             </span>
             <input
               id="register-identifier"
-              type="text"
+              type="email"
               name="identifier"
               className="form-input"
-              placeholder="Ví dụ: 0912 345 678 hoặc ban@gmail.com"
+              placeholder="Ví dụ: ban@gmail.com"
               value={formData.identifier}
               onChange={(e) =>
                 setFormData((prev) => ({ ...prev, identifier: e.target.value }))
