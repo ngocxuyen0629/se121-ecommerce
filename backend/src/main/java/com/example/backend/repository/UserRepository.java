@@ -12,7 +12,10 @@ import java.util.Optional;
 public interface UserRepository extends JpaRepository<User, Long> {
     Optional<User> findByEmail(String email);
 
-    boolean existsByEmail(String email);
+    // Có thể nhiều hơn 1: dữ liệu cũ có thể chứa các email chỉ khác nhau chữ hoa/thường
+    List<User> findAllByEmailIgnoreCase(String email);
+
+    boolean existsByEmailIgnoreCase(String email);
 
     Optional<User> findByPhoneNumber(String phoneNumber);
 
