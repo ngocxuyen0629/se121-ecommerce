@@ -1,10 +1,13 @@
 package com.example.backend.repository;
 
 import com.example.backend.entity.Product;
+import com.example.backend.enums.ProductStatus;
 import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 
 import java.util.List;
 
@@ -27,7 +30,20 @@ public interface ProductRepository extends JpaRepository<Product, Long>, JpaSpec
      * và Hibernate không nạp lại dữ liệu cho entity đó, nên đọc entity sẽ ra số cũ.
      */
     @Query(value = "select stock_quantity from products where id = :id for update", nativeQuery = true)
-    java.math.BigDecimal findStockByIdForUpdate(@org.springframework.data.repository.query.Param("id") Long id);
+    java.math.BigDecimal findStockByIdForUpdate(@Param("id") Long id);
+
+    /**
+     * Ghi thẳng tồn kho xuống DB (dòng đã được khóa). Không dựa vào Hibernate tự phát hiện thay đổi: entity nạp trước
+     * khi khóa giữ số cũ làm mốc, số mới tình cờ trùng số cũ đó thì Hibernate bỏ qua lệnh ghi.
+     */
+    @Modifying
+    @Query("update Product p set p.stockQuantity = :stock where p.id = :id")
+    int updateStock(@Param("id") Long id, @Param("stock") java.math.BigDecimal stock);
+
+    /** Đổi trạng thái chỉ khi trong DB vẫn đang là from (nhà vườn có thể vừa ẩn sản phẩm); trả về số dòng đã đổi */
+    @Modifying
+    @Query("update Product p set p.status = :to where p.id = :id and p.status = :from")
+    int updateStatusIfCurrent(@Param("id") Long id, @Param("from") ProductStatus from, @Param("to") ProductStatus to);
 
     boolean existsBySlug(String slug);
 
