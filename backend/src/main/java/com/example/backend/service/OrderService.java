@@ -394,6 +394,7 @@ public class OrderService {
             refundService.requestForCancelledOrder(order.getPayment());
             // validateTransition đã chặn CANCELLED → CANCELLED nên chỉ hoàn tồn kho một lần
             stockService.restore(order.getItems());
+            fulfillmentService.releaseVoucher(order);
         }
         if (newStatus == OrderStatus.DELIVERED && order.getPayment() != null) {
             order.getPayment().setStatus(PaymentStatus.SUCCESS);
@@ -423,7 +424,7 @@ public class OrderService {
      * Khách tự hủy đơn của mình. Chỉ cho phép khi mọi đơn con còn hiệu lực đang PENDING/CONFIRMED.
      * Từng đơn con được hủy qua đúng luồng chung {@link OrderFulfillmentService#changeStatus} (actor CUSTOMER),
      * nên hoàn tiền theo từng đơn con (đã thanh toán) và các hệ quả khác áp dụng giống nhà vườn/admin hủy;
-     * KHÔNG gọi thêm hoàn tiền cấp đơn cha để tránh hoàn hai lần. Trả lại lượt dùng voucher của đơn.
+     * KHÔNG gọi thêm hoàn tiền cấp đơn cha hay trả lượt voucher để tránh làm hai lần.
      */
     @Transactional
     public OrderResponse cancelByCustomer(Long customerId, Long orderId, String reason) {
@@ -451,7 +452,7 @@ public class OrderService {
      * Luồng hủy cả đơn dùng chung cho khách tự hủy và hệ thống tự hủy đơn quá hạn thanh toán.
      * Đơn phải đã được khóa ({@link OrderFulfillmentService#lockOrder}) và chưa bị hủy. Chỉ hủy khi mọi đơn con còn
      * hiệu lực đang PENDING/CONFIRMED; từng đơn con đi qua {@link OrderFulfillmentService#changeStatus} (hoàn tồn kho,
-     * hoàn tiền nếu đã thu, cập nhật đơn cha), đơn cũ chưa tách thì hủy cấp đơn. Cuối cùng trả lại lượt dùng voucher.
+     * hoàn tiền nếu đã thu, cập nhật đơn cha, trả lượt voucher khi phần cuối bị hủy), đơn cũ chưa tách thì hủy cấp đơn.
      * Người gọi tự lưu đơn.
      */
     void cancelWholeOrder(Order order, String reason, OrderFulfillmentService.Actor actor) {
@@ -463,6 +464,7 @@ public class OrderService {
             order.setStatus(OrderStatus.CANCELLED);
             refundService.requestForCancelledOrder(order.getPayment());
             stockService.restore(order.getItems());
+            fulfillmentService.releaseVoucher(order);
         } else {
             List<VendorOrder> active = order.getVendorOrders().stream().filter(VendorOrder::isActive).toList();
             if (active.isEmpty()) {
@@ -475,8 +477,6 @@ public class OrderService {
                 fulfillmentService.changeStatus(vo, OrderStatus.CANCELLED, reason, actor);
             }
         }
-
-        releaseVoucher(order.getVoucherCode());
     }
 
     static final String AUTO_CANCEL_REASON = "Tự động hủy do quá hạn thanh toán";
@@ -512,18 +512,6 @@ public class OrderService {
         }
         return order.getVendorOrders().stream().filter(VendorOrder::isActive)
                 .allMatch(vo -> CUSTOMER_CANCELLABLE.contains(vo.getStatus()));
-    }
-
-    // Trả lại một lượt dùng voucher (khóa dòng như khi đặt hàng để usedCount chính xác khi chạy đồng thời)
-    private void releaseVoucher(String voucherCode) {
-        if (voucherCode == null || voucherCode.isBlank()) {
-            return;
-        }
-        voucherRepository.findByCodeForUpdate(voucherCode).ifPresent(v -> {
-            int used = v.getUsedCount() == null ? 0 : v.getUsedCount();
-            v.setUsedCount(Math.max(0, used - 1));
-            voucherRepository.save(v);
-        });
     }
 
     // Vòng đời đơn: PENDING → CONFIRMED → PROCESSING → SHIPPING → DELIVERED; được hủy trước khi giao đi; DELIVERED/CANCELLED là trạng thái cuối

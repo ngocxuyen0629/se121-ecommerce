@@ -65,7 +65,7 @@ class OrderAutoCancelTest {
     @BeforeEach
     void setUp() {
         OrderFulfillmentService fulfillment = new OrderFulfillmentService(refundService, orderRepository, paymentRepository,
-                stockService);
+                stockService, voucherRepository);
         service = new OrderService(orderRepository, addressRepository, voucherRepository, cartService, voucherService,
                 paymentRepository, paymentService, refundService, fulfillment, stockService);
 

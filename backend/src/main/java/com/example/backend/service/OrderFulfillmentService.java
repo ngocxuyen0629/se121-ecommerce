@@ -9,6 +9,7 @@ import com.example.backend.enums.PaymentStatus;
 import com.example.backend.exception.ResourceNotFoundException;
 import com.example.backend.repository.OrderRepository;
 import com.example.backend.repository.PaymentRepository;
+import com.example.backend.repository.VoucherRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
@@ -19,7 +20,8 @@ import java.util.Set;
 
 /**
  * Đổi trạng thái một đơn con (phần của một nhà vườn) kèm các hệ quả: ghi mốc thời gian, hoàn tiền / giảm số tiền
- * cần thanh toán khi hủy, cập nhật trạng thái đơn cha và ghi nhận đã thu tiền COD khi mọi phần đã giao.
+ * cần thanh toán khi hủy, cập nhật trạng thái đơn cha, trả lại lượt voucher khi cả đơn bị hủy và ghi nhận đã thu tiền COD
+ * khi mọi phần đã giao.
  * Dùng chung cho nhà vườn (kênh người bán), admin và khách hàng (tự hủy đơn). Người gọi chịu trách nhiệm kiểm tra quyền và lưu.
  * Mọi hệ quả khi hủy một đơn con (hoàn tiền, giảm số tiền cần thanh toán...) đặt trong {@link #cancel} để áp dụng như nhau
  * cho mọi người hủy.
@@ -39,6 +41,7 @@ public class OrderFulfillmentService {
     private final OrderRepository orderRepository;
     private final PaymentRepository paymentRepository;
     private final StockService stockService;
+    private final VoucherRepository voucherRepository;
 
     /**
      * Khóa đơn cha trước khi đổi trạng thái đơn con: trạng thái đơn cha và số tiền cần thanh toán phụ thuộc mọi
@@ -83,6 +86,12 @@ public class OrderFulfillmentService {
         vo.setStatus(next);
         order.syncStatusFromVendorOrders();
 
+        // Phần cuối cùng vừa bị hủy (đơn cha chuyển sang CANCELLED): trả lại lượt voucher. Chỉ xảy ra một lần vì sau đó
+        // không còn đơn con nào đổi được trạng thái; đặt sau khi hoàn tồn kho để giữ thứ tự khóa tồn kho → voucher
+        if (order.getStatus() == OrderStatus.CANCELLED) {
+            releaseVoucher(order);
+        }
+
         // COD: mọi phần còn lại đã giao xong thì xem như đã thu đủ tiền
         if (order.getStatus() == OrderStatus.DELIVERED && payment != null && payment.getStatus() == PaymentStatus.PENDING) {
             payment.setStatus(PaymentStatus.SUCCESS);
@@ -90,6 +99,22 @@ public class OrderFulfillmentService {
                 payment.setPaidAt(now);
             }
         }
+    }
+
+    /**
+     * Trả lại một lượt dùng voucher của đơn (khóa dòng như khi đặt hàng để usedCount chính xác khi chạy đồng thời).
+     * Đơn đã tách được gọi tự động trong {@link #changeStatus}; người gọi chỉ tự gọi cho đơn cũ chưa tách, sau khi hoàn tồn kho.
+     */
+    void releaseVoucher(Order order) {
+        String voucherCode = order.getVoucherCode();
+        if (voucherCode == null || voucherCode.isBlank()) {
+            return;
+        }
+        voucherRepository.findByCodeForUpdate(voucherCode).ifPresent(v -> {
+            int used = v.getUsedCount() == null ? 0 : v.getUsedCount();
+            v.setUsedCount(Math.max(0, used - 1));
+            voucherRepository.save(v);
+        });
     }
 
     private void cancel(VendorOrder vo, String reason, Actor actor, LocalDateTime now) {
