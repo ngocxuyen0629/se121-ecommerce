@@ -106,6 +106,18 @@ class CategoryServiceTest {
     }
 
     @Test
+    void updateKeepsImageWhenNotProvided() {
+        rau.setImageUrl("https://cdn/rau.jpg");
+
+        CategoryResponse res = service.update(1L, CategoryRequest.builder().name("Rau").build());
+        assertEquals("https://cdn/rau.jpg", rau.getImageUrl());
+        assertEquals("https://cdn/rau.jpg", res.getImageUrl());
+
+        service.update(1L, CategoryRequest.builder().name("Rau").imageUrl("https://cdn/moi.jpg").build());
+        assertEquals("https://cdn/moi.jpg", rau.getImageUrl());
+    }
+
+    @Test
     void updateStatusPersistsNewStatus() {
         CategoryResponse res = service.updateStatus(1L, CategoryStatus.INACTIVE);
         assertEquals(CategoryStatus.INACTIVE, res.getStatus());

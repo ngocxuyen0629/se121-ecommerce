@@ -89,7 +89,9 @@ public class CategoryService {
             category.setSlug(uniqueSlug(name));
         }
         category.setDescription(request.getDescription());
-        category.setImageUrl(request.getImageUrl());
+        if (request.getImageUrl() != null) {
+            category.setImageUrl(request.getImageUrl());
+        }
         if (request.getStatus() != null) {
             category.setStatus(request.getStatus());
         }

@@ -76,6 +76,7 @@ export const AdminCategorySection: React.FC<AdminCategorySectionProps> = ({
       onUpdateCategory(editingCategory.id, {
         name: catName.trim(),
         description: catDesc.trim(),
+        imageUrl: editingCategory.imageUrl, // form không sửa ảnh: gửi lại ảnh đang có
         status: catStatus,
       });
     } else {
