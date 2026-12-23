@@ -18,6 +18,7 @@ public class CategoryRequest {
 
     private String description;
 
+    // Không truyền khi cập nhật = giữ ảnh hiện có
     private String imageUrl;
 
     // Không truyền: tạo mới = ACTIVE, cập nhật = giữ nguyên

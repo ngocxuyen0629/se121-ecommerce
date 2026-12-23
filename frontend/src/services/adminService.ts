@@ -98,7 +98,7 @@ export interface BackendCategoryResponse {
   name: string;
   slug: string;
   description: string;
-  imageUrl?: string;
+  imageUrl?: string | null;
   status?: 'ACTIVE' | 'INACTIVE';
   productCount?: number;
 }
@@ -310,6 +310,7 @@ export const adminService = {
       id: c.id,
       name: c.name,
       description: c.description || '',
+      imageUrl: c.imageUrl ?? null,
       status: c.status === 'INACTIVE' ? 'INACTIVE' : 'ACTIVE',
       productsCount: c.productCount || 0,
     }));
@@ -329,6 +330,7 @@ export const adminService = {
       id: c.id,
       name: c.name,
       description: c.description || '',
+      imageUrl: c.imageUrl ?? null,
       status: c.status === 'INACTIVE' ? 'INACTIVE' : 'ACTIVE',
       productsCount: 0,
     };
@@ -340,6 +342,7 @@ export const adminService = {
       body: JSON.stringify({
         name: data.name,
         description: data.description,
+        imageUrl: data.imageUrl,
         status: data.status,
       }),
     });
@@ -348,6 +351,7 @@ export const adminService = {
       id: c.id,
       name: c.name,
       description: c.description || '',
+      imageUrl: c.imageUrl ?? null,
       status: c.status === 'INACTIVE' ? 'INACTIVE' : 'ACTIVE',
       productsCount: c.productCount || 0,
     };
@@ -364,6 +368,7 @@ export const adminService = {
       id: c.id,
       name: c.name,
       description: c.description || '',
+      imageUrl: c.imageUrl ?? null,
       status: c.status === 'INACTIVE' ? 'INACTIVE' : 'ACTIVE',
       productsCount: c.productCount || 0,
     };

@@ -101,6 +101,7 @@ export interface AdminCategoryItem {
   id: number;
   name: string;
   description: string;
+  imageUrl?: string | null;
   status: 'ACTIVE' | 'INACTIVE';
   productsCount: number;
 }
