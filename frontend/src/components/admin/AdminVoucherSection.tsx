@@ -204,7 +204,7 @@ export const AdminVoucherSection: React.FC<AdminVoucherSectionProps> = ({
                 <div className="text-sm font-semibold text-leaf">
                   Giảm:{' '}
                   {v.discountType === 'PERCENT'
-                    ? `${v.discountValue}% (Tối đa ${formatCurrency(v.maxDiscountAmount)})`
+                    ? `${v.discountValue}%${v.maxDiscountAmount > 0 ? ` (Tối đa ${formatCurrency(v.maxDiscountAmount)})` : ''}`
                     : formatCurrency(v.discountValue)}
                 </div>
                 <div className="text-xs text-muted mt-1">
@@ -217,8 +217,8 @@ export const AdminVoucherSection: React.FC<AdminVoucherSectionProps> = ({
                 {/* Progress bar of usage */}
                 <div className="mt-3">
                   <div className="flex justify-between text-xs text-muted mb-1">
-                    <span>Đã dùng: {v.usedCount} / {v.usageLimit}</span>
-                    <span className="font-semibold text-ink">{usedPct}%</span>
+                    <span>Đã dùng: {v.usedCount} / {v.usageLimit > 0 ? v.usageLimit : 'Không giới hạn'}</span>
+                    {v.usageLimit > 0 && <span className="font-semibold text-ink">{usedPct}%</span>}
                   </div>
                   <div className="admin-cat-progress-track">
                     <div

@@ -103,7 +103,8 @@ public class VoucherService {
         if (voucher.getExpiryDate() != null && now.isAfter(voucher.getExpiryDate())) {
             throw new IllegalArgumentException("Mã giảm giá đã hết hạn");
         }
-        if (voucher.getUsageLimit() != null && voucher.getUsedCount() >= voucher.getUsageLimit()) {
+        if (voucher.getUsageLimit() != null && voucher.getUsageLimit() > 0
+                && voucher.getUsedCount() >= voucher.getUsageLimit()) {
             throw new IllegalArgumentException("Mã giảm giá đã hết lượt sử dụng");
         }
         if (voucher.getMinOrderAmount() != null && subtotal.compareTo(voucher.getMinOrderAmount()) < 0) {
@@ -119,7 +120,8 @@ public class VoucherService {
         } else {
             discount = voucher.getDiscountValue();
         }
-        if (voucher.getMaxDiscountAmount() != null && discount.compareTo(voucher.getMaxDiscountAmount()) > 0) {
+        if (voucher.getMaxDiscountAmount() != null && voucher.getMaxDiscountAmount().signum() > 0
+                && discount.compareTo(voucher.getMaxDiscountAmount()) > 0) {
             discount = voucher.getMaxDiscountAmount();
         }
         return discount.min(subtotal).max(BigDecimal.ZERO);
@@ -135,11 +137,12 @@ public class VoucherService {
         v.setDescription(r.getDescription());
         v.setDiscountType(r.getDiscountType());
         v.setDiscountValue(r.getDiscountValue());
-        v.setMinOrderAmount(r.getMinOrderAmount());
-        v.setMaxDiscountAmount(r.getMaxDiscountAmount());
+        v.setMinOrderAmount(r.getMinOrderAmount() != null && r.getMinOrderAmount().signum() > 0 ? r.getMinOrderAmount() : null);
+        // 0 hoặc trống nghĩa là không giới hạn
+        v.setMaxDiscountAmount(r.getMaxDiscountAmount() != null && r.getMaxDiscountAmount().signum() > 0 ? r.getMaxDiscountAmount() : null);
         v.setStartDate(r.getStartDate());
         v.setExpiryDate(r.getExpiryDate());
-        v.setUsageLimit(r.getUsageLimit());
+        v.setUsageLimit(r.getUsageLimit() != null && r.getUsageLimit() > 0 ? r.getUsageLimit() : null);
         if (r.getActive() != null) {
             v.setActive(r.getActive());
         }
